@@ -40,6 +40,7 @@ import { OverviewPage } from "./components/Overview";
 import { ResourceDetails } from "./components/ResourceDetails";
 import { SettingsPage } from "./components/Settings";
 import { Login } from "./components/Login";
+import { Assistant } from "./components/Assistant";
 
 const pages = [
   "Overview",
@@ -76,6 +77,7 @@ function App() {
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false),
     [selected, setSelected] = useState<Resource>(),
+    [investigationTarget, setInvestigationTarget] = useState<Resource>(),
     [lastUpdate, setLastUpdate] = useState("");
   useEffect(() => {
     if (!token) return;
@@ -179,7 +181,6 @@ function App() {
               >
                 <Icon size={19} />
                 {p}
-                {p === "AI assistant" && <span className="soon">soon</span>}
               </button>
             );
           })}
@@ -187,8 +188,8 @@ function App() {
         <div className="sidebar-bottom">
           <ShieldCheck size={19} />
           <div>
-            <b>Observe with confidence</b>
-            <small>Read-only cluster access</small>
+            <b>Read-only access</b>
+            <small>Kubernetes inventory and diagnostics</small>
           </div>
         </div>
         <button
@@ -201,6 +202,11 @@ function App() {
             setResources([]);
             setGraph(undefined);
             setSelected(undefined);
+            setInvestigationTarget(undefined);
+            setNamespaces([]);
+            setNamespace("");
+            setLastUpdate("");
+            setPage("Overview");
           }}
         >
           <LogOut size={16} /> Disconnect
@@ -218,25 +224,24 @@ function App() {
               : lastUpdate
                 ? "Updated " + lastUpdate
                 : "Connecting"}{" "}
-            <Badge color="gray">v{status?.version ?? "0.1.0"}</Badge>
+            <Badge color="gray">v{status?.version ?? "…"}</Badge>
           </div>
         </header>
         <section className="content">
           <div className="page-heading">
             <div>
-              <div className="eyebrow">YOUR CLUSTER, IN CONTEXT</div>
               <h1>{page === "Overview" ? "Cluster overview" : page}</h1>
               <p>
                 {page === "Overview"
-                  ? "A clear picture of your infrastructure. Built from live Kubernetes evidence."
+                  ? "Nodes, workloads, and recent events."
                   : page === "Workloads"
-                    ? "Explore workload health, conditions, and the resources behind each application."
+                    ? "Workload status, conditions, and containers."
                     : page === "Services & topology"
-                      ? "Follow the relationships declared by your cluster."
+                      ? "Resource relationships from Kubernetes metadata."
                       : page === "Resource explorer"
-                        ? "Browse a deliberately sanitized view of your Kubernetes resources."
+                        ? "Resource summaries with sensitive fields excluded."
                         : page === "AI assistant"
-                          ? "Investigations grounded in evidence. Coming after the read-only foundation."
+                          ? "Investigate a selected resource with bounded tools and inspectable evidence."
                           : "Installation capabilities and security boundaries."}
               </p>
             </div>
@@ -381,26 +386,19 @@ function App() {
               <Topology graph={graph} select={setSelected} />
             </Suspense>
           )}
-          {page === "AI assistant" && (
-            <article className="panel empty-feature">
-              <span className="feature-icon">
-                <BrainCircuit size={38} />
-              </span>
-              <Badge color="gray">AI disabled</Badge>
-              <h2>Evidence before answers.</h2>
-              <p>
-                The cluster explorer and topology are available now. Provider
-                configuration, bounded investigation tools, citations, and
-                data-sharing controls are planned together for the next
-                milestone.
-              </p>
-              <p>No cluster information is being sent to a model provider.</p>
-              <Button onClick={() => navigate("Workloads")}>
-                Explore cluster evidence <ChevronRight size={16} />
-              </Button>
-            </article>
+          <div hidden={page !== "AI assistant"}>
+            <Assistant
+              token={token}
+              namespace={namespace}
+              active={page === "AI assistant"}
+              contextualTarget={investigationTarget}
+              onInspect={setSelected}
+              onSettings={() => navigate("Settings")}
+            />
+          </div>
+          {page === "Settings" && (
+            <SettingsPage status={status} token={token} />
           )}
-          {page === "Settings" && <SettingsPage status={status} />}
           <footer>
             <ShieldCheck size={14} /> Read-only. Evidence from the Kubernetes
             API. <span>CLUSTER BRAIN · OPEN SOURCE</span>
@@ -412,6 +410,11 @@ function App() {
         token={token}
         onClose={() => setSelected(undefined)}
         onTopology={() => navigate("Services & topology")}
+        logsEnabled={!!status?.logsEnabled}
+        onInvestigate={(r) => {
+          setInvestigationTarget(r);
+          navigate("AI assistant");
+        }}
       />
     </div>
   );

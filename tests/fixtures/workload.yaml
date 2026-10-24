@@ -1,4 +1,4 @@
-# Real resources for a disposable cluster; never loaded as application mock data.
+# Integration test workload.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

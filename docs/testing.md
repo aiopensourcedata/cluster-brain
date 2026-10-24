@@ -1,0 +1,46 @@
+# Testing
+
+## Local checks
+
+```sh
+go test -race ./...
+go vet ./...
+make build
+cd apps/web
+npm ci
+npm run build
+npm run format:check
+```
+
+Go tests cover inventory synchronization and shutdown, graph relationships, authorization, provider isolation, log bounds/redaction, consent, evidence, rate limits, and cancellation. They use Kubernetes test clients and HTTP test servers; no running cluster or model is required.
+
+## Integration tests
+
+Use a disposable cluster and an explicitly selected kubeconfig. Build and install the chart using the [installation instructions](installation.md).
+
+```sh
+KUBECONFIG=/path/to/test-kubeconfig \
+CB_TEST_TOKEN_FILE=/path/to/operator-token \
+  bash tests/installation.sh
+```
+
+The script creates `tests/fixtures/workload.yaml` resources and checks inventory, topology, API authentication, and denied Kubernetes permissions. Run it with default chart settings, including logs disabled.
+
+After enabling `features.logs=true`, open a port-forward on 18080 and run `CB_TEST_TOKEN_FILE=/path/to/operator-token python3 tests/logs_smoke.py`.
+
+For browser tests, keep the port-forward open:
+
+```sh
+cd apps/web
+CB_TEST_TOKEN_FILE=/path/to/operator-token npm run test:e2e -- dashboard.spec.ts
+```
+
+The runner uses `/usr/bin/google-chrome`; set `CB_TEST_CHROME` for another Chromium executable. `CB_TEST_URL` overrides the default `http://127.0.0.1:18080`.
+
+For live inference, run a local backend with logs enabled, an approved Ollama endpoint, and an installed model. `tests/ai_smoke.py` defaults to backend port 18081 and model `gemma3:1b`. The browser equivalent is `CB_TEST_AI=1 npm run test:e2e -- assistant.spec.ts`; set the token file and backend URL as above. Both tests change provider configuration and should only target a test installation.
+
+## Tested environment
+
+Inventory, Helm installation/upgrades, RBAC, logs, and browser flows have been exercised on a single-node Kubernetes 1.34 kind cluster. Live inference was tested with Ollama 0.12.10 and `gemma3:1b` through a local backend; Pod inventory/log access was tested separately using the chart's ServiceAccount.
+
+NetworkPolicy enforcement, an in-cluster Ollama deployment, TLS gateways, other Kubernetes versions, and large-cluster performance have not been verified. Small-model answers can omit citations or misinterpret evidence; citation validation does not establish semantic correctness.

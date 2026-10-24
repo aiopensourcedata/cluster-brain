@@ -14,7 +14,7 @@ This is an interface and documentation review, not a deployment benchmark. No im
 
 Standalone React/TypeScript/Vite UI and Go modular monolith using client-go dynamic informers. Kubernetes remains the live source of truth. Sanitized public DTOs are a whitelist, not arbitrary object JSON. Derive a small graph in memory; no database or broker required. Build the core with AI disabled before adding providers. PostgreSQL/history and third-party analysis adapters remain optional later work.
 
-The first provider will use a maintained vendor SDK behind a provider interface, followed by an OpenAI-compatible local endpoint adapter. The first milestone deliberately makes no model calls: provider credentials, authorization, data minimization, bounded tool invocation and streaming tests must land together before enabling AI. We do not reimplement K8sGPT analyzers or HolmesGPT's observability ecosystem.
+Ollama is integrated through its official Go SDK behind a provider interface. K8sGPT and HolmesGPT remain candidates for external adapters rather than code reuse.
 
 ## Remaining uncertainty
 

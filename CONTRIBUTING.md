@@ -1,9 +1,9 @@
 # Contributing
 
-Start with [local development](docs/development.md), the [API contract](docs/api.md) and [threat model](docs/security/threat-model.md). Use a disposable Kubernetes cluster. Keep changes small, document user-visible behavior and update limitations when a feature becomes available.
+See [local development](docs/development.md) for setup and [testing](docs/testing.md) for checks. Use a disposable cluster for integration tests.
 
-Run `go test -race ./...`, `go vet ./...`, `go build -buildvcs=false ./cmd/api`, and `npm ci && npm run build` in `apps/web`. Run `npm run format:check` for frontend formatting. Lint/render the Helm chart with a test auth Secret name. For Kubernetes behavior, add meaningful informer/API tests and run the disposable installation smoke test when deployment or RBAC changes. Run the Playwright browser test against the installed release as described in the development guide.
+Keep changes focused. Update the API contract and documentation when behavior changes. Add tests for authorization, data handling, and Kubernetes behavior affected by a change.
 
-Do not add cluster write verbs, provider credentials in browser responses, raw Secrets/specs, shell tools or fake dashboard data. New AI tools require authorization, validated inputs, bounded output and evidence references. Review third-party licenses before reuse and preserve required notices. Contributions are licensed under Apache-2.0.
+Kubernetes operations must remain read-only. Investigation tools require validated inputs, authorization, bounded results, and evidence references. Provider credentials and Secret contents must not appear in API responses or model context.
 
-For a security issue, do not post credentials, kubeconfigs or raw logs in an issue. Until this project has a dedicated private disclosure channel, report privately to the repository maintainer using their hosting profile's contact method. Do not assume this workspace has an established security response team.
+Review dependency licenses and preserve required notices. Contributions use Apache-2.0. Report security issues privately to the maintainers without including credentials or unredacted cluster logs.

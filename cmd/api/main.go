@@ -4,15 +4,20 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/aiopensourcedata/cluster-brain/internal/ai"
 	"github.com/aiopensourcedata/cluster-brain/internal/api"
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
+	"github.com/aiopensourcedata/cluster-brain/internal/policy"
+	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
@@ -37,7 +42,7 @@ func run() error {
 	if err != nil {
 		return errors.New("Kubernetes configuration unavailable; use in-cluster credentials or explicit KUBECONFIG")
 	}
-	cfg.UserAgent = "cluster-brain/0.1.0"
+	cfg.UserAgent = "cluster-brain/0.2.0"
 	cfg.QPS = 20
 	cfg.Burst = 30
 	client, err := dynamic.NewForConfig(cfg)
@@ -47,6 +52,47 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	store := cluster.New()
+	registry := &tools.Registry{Store: store, LogsEnabled: os.Getenv("CB_LOGS_ENABLED") == "true"}
+	if registry.LogsEnabled {
+		reader, err := cluster.NewLogs(cfg, token, os.Getenv("CB_AI_API_KEY"))
+		if err != nil {
+			return err
+		}
+		registry.Logs = reader
+	}
+	allowed := []string{}
+	for _, origin := range strings.Split(os.Getenv("CB_AI_ALLOWED_ENDPOINTS"), ",") {
+		if strings.TrimSpace(origin) != "" {
+			if _, err := ai.Origin(strings.TrimSpace(origin)); err != nil {
+				return errors.New("invalid CB_AI_ALLOWED_ENDPOINTS")
+			}
+			allowed = append(allowed, strings.TrimSpace(origin))
+		}
+	}
+	intelligence := ai.New(registry, allowed, token)
+	defer intelligence.Close()
+	initial := intelligence.Config().Settings
+	initial.Enabled = os.Getenv("CB_AI_ENABLED") == "true"
+	initial.Model = os.Getenv("CB_AI_MODEL")
+	if provider := os.Getenv("CB_AI_PROVIDER"); provider != "" {
+		initial.Provider = provider
+	}
+	if value := os.Getenv("CB_AI_CONTEXT_TOKENS"); value != "" {
+		tokens, err := strconv.Atoi(value)
+		if err != nil {
+			return errors.New("invalid CB_AI_CONTEXT_TOKENS")
+		}
+		initial.ContextTokens = tokens
+	}
+	if endpoint := os.Getenv("CB_AI_ENDPOINT"); endpoint != "" {
+		initial.Endpoint = endpoint
+	}
+	if err := intelligence.Configure(policy.Operator(), initial, os.Getenv("CB_AI_API_KEY")); err != nil {
+		return err
+	}
+	if os.Getenv("CB_AI_DISABLED") == "true" {
+		intelligence.Disable()
+	}
 	done := make(chan struct{})
 	go func() { defer close(done); store.Run(ctx, client) }()
 	addr := os.Getenv("CB_LISTEN")
@@ -57,9 +103,12 @@ func run() error {
 	if dir == "" {
 		dir = "apps/web/dist"
 	}
-	srv := &http.Server{Addr: addr, Handler: (&api.Server{Store: store, Token: token, StaticDir: dir}).Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
+	srv := &http.Server{Addr: addr, Handler: (&api.Server{Store: store, Token: token, StaticDir: dir, Tools: registry, AI: intelligence}).Handler(), BaseContext: func(net.Listener) context.Context { return ctx }, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	errch := make(chan error, 1)
-	go func() { slog.Info("listening", "address", addr, "aiEnabled", false); errch <- srv.ListenAndServe() }()
+	go func() {
+		slog.Info("listening", "address", addr, "aiEnabled", intelligence.Config().Enabled)
+		errch <- srv.ListenAndServe()
+	}()
 	select {
 	case err := <-errch:
 		stop()

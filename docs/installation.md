@@ -31,6 +31,6 @@ Keep the same existing Secret to preserve access; chart upgrades never generate 
 - **ImagePullBackOff**: build/push an image reachable by the cluster, or load it into kind. This project has not published an official image.
 - **Empty graph**: select the correct namespace and check whether related objects are cached. The graph cannot prove traffic, external services, CRD dependencies or missing reference targets.
 - **Resource not found**: the object may have been deleted or the informers have not synchronized. Only supported resource kinds are exposed.
-- **No metrics, logs, AI or history**: these are not implemented; their absence is not a connectivity error.
+- **No metrics or history**: these are not implemented. **AI or logs disabled**: enable and configure the optional features as described in [AI setup](ai.md); defaults intentionally require no provider/log permissions.
 
 Uninstall with `helm uninstall cluster-brain -n cluster-brain`. The externally managed auth Secret and namespace remain. Delete only the test namespace/cluster you created when cleaning up a disposable environment.

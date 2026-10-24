@@ -24,7 +24,8 @@ export type Status = {
   synced: boolean;
   resources: Record<string, boolean>;
   watchErrorAt: Record<string, string>;
-  ai: { enabled: boolean; reason: string };
+  ai: { enabled: boolean; reason?: string; provider?: string; model?: string };
+  logsEnabled: boolean;
   access: string;
 };
 export type Overview = {
@@ -50,12 +51,107 @@ export async function request<T>(
   path: string,
   token: string,
   signal?: AbortSignal,
+  body?: unknown,
 ): Promise<T> {
   const response = await fetch("/api/v1/" + path, {
-    headers: { Authorization: "Bearer " + token },
+    headers: {
+      Authorization: "Bearer " + token,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    method: body ? "PUT" : "GET",
+    body: body ? JSON.stringify(body) : undefined,
     signal,
   });
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error?.message ?? "Request failed");
-  return body as T;
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error?.message ?? "Request failed");
+  return result as T;
+}
+
+export type AIConfig = {
+  contextTokens: number;
+  available: boolean;
+  enabled: boolean;
+  provider: string;
+  model: string;
+  endpoint: string;
+  credentialConfigured: boolean;
+  allowedEndpoints: string[];
+  logsEnabled: boolean;
+  notice: string;
+};
+export type Evidence = {
+  id: string;
+  tool: string;
+  target: { kind: string; namespace: string; name: string };
+  collectedAt: string;
+  version: string;
+  data: unknown;
+  notice?: string;
+};
+export type LogResult = { text: string; truncated: boolean; notice: string };
+export type ToolObservation = { text: string; evidenceId: string };
+export type ChatTurn = {
+  observations: ToolObservation[];
+  question: string;
+  answer: string;
+  evidence: Evidence[];
+  warnings: string[];
+  error?: string;
+  progress?: string;
+  cancelled?: boolean;
+};
+export async function streamInvestigation(
+  token: string,
+  body: unknown,
+  signal: AbortSignal,
+  onEvent: (event: string, data: unknown) => void,
+): Promise<void> {
+  const response = await fetch("/api/v1/ai/chat", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error?.message ?? "Investigation failed");
+  }
+  if (!response.body) throw new Error("Streaming is unavailable");
+  const reader = response.body.getReader(),
+    decoder = new TextDecoder();
+  let pending = "",
+    complete = false;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      pending += decoder.decode(value, { stream: true });
+      if (pending.length > 256 * 1024)
+        throw new Error("Stream event exceeded its limit");
+      let end;
+      while ((end = pending.indexOf("\n\n")) >= 0) {
+        const frame = pending.slice(0, end);
+        pending = pending.slice(end + 2);
+        let event = "message",
+          data = "";
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("event: ")) event = line.slice(7);
+          if (line.startsWith("data: ")) data += line.slice(6);
+        }
+        if (data) {
+          const parsed = JSON.parse(data);
+          onEvent(event, parsed);
+          if (event === "done" || event === "error") complete = true;
+        }
+      }
+    }
+    if (!complete)
+      throw new Error("The stream ended before the investigation completed");
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
 }

@@ -44,6 +44,29 @@ spec:
               value: '0.0.0.0:8080'
             - name: CB_WEB_DIR
               value: /app/web
+            - name: CB_LOGS_ENABLED
+              value: {{ .Values.features.logs | quote }}
+            - name: CB_AI_DISABLED
+              value: {{ .Values.ai.disabled | quote }}
+            - name: CB_AI_ENABLED
+              value: {{ .Values.ai.enabled | quote }}
+            - name: CB_AI_ENDPOINT
+              value: {{ .Values.ai.endpoint | quote }}
+            - name: CB_AI_MODEL
+              value: {{ .Values.ai.model | quote }}
+            - name: CB_AI_PROVIDER
+              value: {{ .Values.ai.provider | quote }}
+            - name: CB_AI_CONTEXT_TOKENS
+              value: {{ .Values.ai.contextTokens | quote }}
+            - name: CB_AI_ALLOWED_ENDPOINTS
+              value: {{ join "," .Values.ai.allowedEndpoints | quote }}
+            {{- if .Values.ai.credentialsSecret }}
+            - name: CB_AI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.ai.credentialsSecret | quote }}
+                  key: api-key
+            {{- end }}
             - name: CB_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:

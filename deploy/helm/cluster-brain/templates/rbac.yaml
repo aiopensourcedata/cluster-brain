@@ -3,6 +3,11 @@ kind: ClusterRole
 metadata:
   name: {{ .Release.Namespace }}-{{ .Release.Name }}
 rules:
+  {{- if .Values.features.logs }}
+  - apiGroups: ['']
+    resources: [pods/log]
+    verbs: [get]
+  {{- end }}
   - apiGroups: ['']
     resources: [nodes, namespaces, pods, services, events]
     verbs: [get, list, watch]

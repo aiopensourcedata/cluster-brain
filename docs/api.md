@@ -1,6 +1,6 @@
 # REST contract (v1)
 
-All `/api/v1` endpoints require `Authorization: Bearer <CB_AUTH_TOKEN>`. Only GET is supported. Errors: `{"error":{"code":"unauthorized","message":"..."}}`. No CORS access is enabled. Public health endpoints reveal no inventory. This milestone has a single installation-scoped operator identity. Namespace filters select data, not identity permissions.
+All `/api/v1` endpoints require `Authorization: Bearer <CB_AUTH_TOKEN>`. Kubernetes inventory endpoints support GET only. Provider settings use PUT and investigations use POST; neither modifies Kubernetes. JSON request bodies require `Content-Type: application/json`, reject unknown fields and are limited to 24 KiB. Errors: `{"error":{"code":"unauthorized","message":"..."}}`. No CORS access is enabled. Public health endpoints reveal no inventory. This milestone has a single installation-scoped operator/administrator identity. Namespace filters select data, not identity permissions.
 
 | Endpoint | Contract |
 |---|---|
@@ -12,7 +12,12 @@ All `/api/v1` endpoints require `Authorization: Bearer <CB_AUTH_TOKEN>`. Only GE
 | `/api/v1/resource?kind=Pod&namespace=default&name=example` | `{resource,events}`; 404 when absent, 400 if missing kind/name. Events matched by resource UID. |
 | `/api/v1/events?namespace=` | `{items}`; most recent 100 cached core/v1 Events, messages at most 2048 bytes |
 | `/api/v1/topology?namespace=` | `{nodes,edges,truncated,notice}`; at most 500 nodes / 2000 edges. Edge has source/target resource ID, evidence, confidence (`confirmed` or `inferred`). |
+| `GET /api/v1/logs?namespace=&name=&container=&lines=100&previous=false` | Optional, installation-gated Pod logs; 1–500 lines, max 32 KiB, last hour, ten-second deadline. `{text,truncated,notice}` with best-effort redaction. |
+| `GET /api/v1/ai/config` | `{available,enabled,provider,model,endpoint,contextTokens,credentialConfigured,allowedEndpoints,logsEnabled,notice}`. Never returns keys. |
+| `PUT /api/v1/ai/config` | `{enabled,provider:"ollama",model,endpoint,contextTokens?:4096,apiKey?}`. Context 2048–16384, operator only, exact endpoint allowlist, in-memory configuration. |
+| `GET /api/v1/ai/models` | `{items:[model names]}`, at most 100 installed models from the saved endpoint. |
+| `POST /api/v1/ai/chat` | `{question,target:{kind,namespace,name},shareContext:true,includeLogs:false,history?:[{role,content}]}`. SSE `progress`, `evidence`, `observation`, `token`, `done`, `error`; observations are platform-derived facts with an evidence ID, separate from generated interpretation. Explicit target and consent, deadline/cancellation/concurrency/rate/context/output bounds. |
 
 Resource DTO: `id`, `kind`, `namespace`, `name`, Kubernetes `version`, `created`, `status`, `conditions[{type,status,reason}]`, `containers[{name,image}]`, optional deployment `revision`. ID is `Kind/namespace/name` (empty namespace for cluster resources). Conditions exclude arbitrary messages. Pod Running becomes Ready/NotReady using its Ready condition. Unknown and incomplete states remain visible.
 
-Details are **sanitized summaries**, not full Kubernetes YAML. There is no Secret or ConfigMap content endpoint, log endpoint, write API, AI chat API, history endpoint or metrics integration yet. The UI refreshes its API snapshot every 10 seconds; Kubernetes synchronization itself uses watches. Status is initial-sync readiness, not an API availability SLA. Last watch errors remain visible after reconnect; they are historical warnings.
+Details are **sanitized summaries**, not full Kubernetes YAML. There is no Secret or ConfigMap content endpoint, Kubernetes write API, durable history endpoint or metrics integration yet. The UI refreshes inventory snapshots every 10 seconds; Kubernetes synchronization itself uses watches. AI answers use a separate cancellable SSE stream with JSON event payloads. Mid-stream failures use an `error` event; incomplete streams must not be treated as successful. See [AI configuration and evidence](ai.md). Status is initial-sync readiness, not an API availability SLA. Last watch errors remain visible after reconnect; they are historical warnings.

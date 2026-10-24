@@ -1,12 +1,26 @@
 # Build and push your image before installation; no published image is assumed.
 image:
   repository: cluster-brain
-  tag: 0.1.0
+  tag: 0.2.0
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 auth:
   # Required pre-existing Secret with key "token" (at least 32 characters).
   existingSecret: ''
+features:
+  logs: false
+ai:
+  # Hard disable: the UI cannot enable AI or contact the model endpoint.
+  disabled: false
+  enabled: false
+  provider: ollama
+  endpoint: http://127.0.0.1:11434
+  model: ''
+  contextTokens: 4096
+  # Explicit trusted origins reachable FROM THE POD. Defaults permit loopback only.
+  allowedEndpoints: []
+  # Optional existing Secret containing key "api-key". Never inline credentials.
+  credentialsSecret: ''
 resources:
   requests:
     cpu: 100m

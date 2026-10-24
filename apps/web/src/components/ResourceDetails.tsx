@@ -2,16 +2,21 @@ import { useEffect, useState } from "react";
 import { Badge, Button, Dialog } from "@radix-ui/themes";
 import { request, type Resource, type Event } from "../api";
 import { State, Events } from "./Resources";
+import { LogViewer } from "./LogViewer";
 export function ResourceDetails({
   selected,
   token,
   onClose,
   onTopology,
+  onInvestigate,
+  logsEnabled,
 }: {
   selected?: Resource;
   token: string;
   onClose: () => void;
   onTopology: () => void;
+  onInvestigate: (r: Resource) => void;
+  logsEnabled: boolean;
 }) {
   const [detailEvents, setDetailEvents] = useState<Event[]>([]);
   const [detailError, setDetailError] = useState("");
@@ -98,6 +103,17 @@ export function ResourceDetails({
             ) : (
               <Events items={detailEvents} />
             )}
+            {resource.kind === "Pod" && (
+              <>
+                <h3>Container logs</h3>
+                <LogViewer
+                  key={resource.id}
+                  resource={resource}
+                  token={token}
+                  enabled={logsEnabled}
+                />
+              </>
+            )}
             <details>
               <summary>Sanitized JSON</summary>
               <pre>{JSON.stringify(resource, null, 2)}</pre>
@@ -115,6 +131,16 @@ export function ResourceDetails({
               <Dialog.Close>
                 <Button>Close</Button>
               </Dialog.Close>
+              <Button
+                variant="soft"
+                disabled={resource.status === "Reference only"}
+                onClick={() => {
+                  onClose();
+                  onInvestigate(resource);
+                }}
+              >
+                Investigate
+              </Button>
             </div>
           </>
         )}

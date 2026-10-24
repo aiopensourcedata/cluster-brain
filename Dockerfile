@@ -5,7 +5,7 @@ RUN npm ci
 COPY apps/web/ ./
 RUN npm run build
 
-FROM golang:1.26.2-alpine AS backend
+FROM golang:1.26.10-alpine AS backend
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -18,6 +18,7 @@ WORKDIR /app
 COPY --from=backend /out/cluster-brain /app/cluster-brain
 COPY --from=web /src/apps/web/dist /app/web
 COPY LICENSE /app/LICENSE
+COPY licenses /app/licenses
 ENV CB_LISTEN=0.0.0.0:8080 CB_WEB_DIR=/app/web
 USER 65532:65532
 EXPOSE 8080

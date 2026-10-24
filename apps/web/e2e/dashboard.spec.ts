@@ -8,7 +8,7 @@ test("installed dashboard displays real evidence without AI", async ({
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Meet your cluster." }),
+    page.getByRole("heading", { name: "Cluster Brain" }),
   ).toBeVisible();
   await page
     .getByLabel("Operator access token")
@@ -64,7 +64,7 @@ test("installed dashboard displays real evidence without AI", async ({
   expect(errors).toEqual([]);
   await page.getByRole("button", { name: "Disconnect" }).click();
   await expect(
-    page.getByRole("heading", { name: "Meet your cluster." }),
+    page.getByRole("heading", { name: "Cluster Brain" }),
   ).toBeVisible();
 });
 
@@ -81,6 +81,6 @@ test("rejects invalid credentials and keeps credentials out of reloads", async (
   );
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Meet your cluster." }),
+    page.getByRole("heading", { name: "Cluster Brain" }),
   ).toBeVisible();
 });

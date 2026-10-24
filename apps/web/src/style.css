@@ -1,6 +1,161 @@
 * {
   box-sizing: border-box;
 }
+.provider-settings {
+  grid-column: 1/-1;
+}
+.provider-settings form,
+.assistant-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.provider-settings label,
+.assistant-compose > label {
+  font-size: 12px;
+  color: #536e68;
+}
+.provider-settings form > small,
+.assistant-compose > small,
+.log-viewer small {
+  font-size: 11px;
+  color: #7e8c87;
+  line-height: 1.7;
+}
+.form-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.form-error {
+  font-size: 12px;
+  color: #a94444;
+  line-height: 1.7;
+}
+.form-message {
+  font-size: 12px;
+  color: #287b68;
+  line-height: 1.7;
+}
+.panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+.check-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #62766e;
+}
+.check-label .rt-CheckboxRoot {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.assistant {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.assistant-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 24px;
+  flex-wrap: wrap;
+}
+.assistant-header > svg {
+  color: #369b86;
+}
+.assistant-header > div {
+  flex: 1;
+  min-width: 200px;
+}
+.assistant-header p {
+  margin: 8px 0 0;
+}
+.assistant-compose,
+.chat-turn {
+  padding: 26px;
+}
+.model-answer {
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  margin: 18px 0;
+}
+.tool-observations {
+  padding: 16px 18px;
+  border: 1px solid #d2e9df;
+  background: #f2faf6;
+  border-radius: 8px;
+  margin: 18px 0;
+}
+.tool-observations h4 {
+  margin-top: 0;
+}
+.tool-observations p {
+  font-size: 12px;
+  line-height: 1.8;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.chat-turn h3 {
+  font-size: 15px;
+  color: #31534a;
+}
+.chat-turn h4 {
+  font-size: 12px;
+  color: #677d74;
+  margin-top: 22px;
+}
+.evidence-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+.evidence-list details {
+  padding: 14px;
+  border: 1px solid #e1ebe5;
+  border-radius: 7px;
+  margin-top: 0;
+}
+.evidence-list summary {
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.evidence-list small {
+  font-size: 10px;
+  color: #849087;
+  display: block;
+  margin: 12px 0;
+}
+.log-viewer {
+  border: 1px solid #e5ebe8;
+  padding: 16px;
+  border-radius: 7px;
+  margin: 15px 0;
+}
+.logs-output {
+  background: #132329;
+  color: #c1ded0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 360px;
+}
 body {
   margin: 0;
   background: #f6f8fa;
@@ -148,13 +303,6 @@ nav button.active {
   color: #6ee2ca;
   box-shadow: inset 3px 0 #38c4a8;
 }
-.soon {
-  margin-left: auto;
-  font-size: 9px;
-  border: 1px solid #3c4a58;
-  border-radius: 3px;
-  padding: 1px 4px;
-}
 .sidebar-bottom {
   margin-top: auto;
   padding: 24px 8px 18px;
@@ -222,13 +370,6 @@ header b {
   align-items: center;
   margin-bottom: 30px;
   gap: 20px;
-}
-.eyebrow {
-  font-size: 9px;
-  letter-spacing: 1.8px;
-  color: #789084;
-  font-weight: 650;
-  margin-bottom: 12px;
 }
 .page-heading p {
   color: #788392;
@@ -407,7 +548,7 @@ tbody tr:hover {
 }
 .availability {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   margin-top: 24px;
   gap: 20px;
 }
@@ -553,34 +694,6 @@ dd {
 }
 .setting .muted {
   margin-top: 26px;
-}
-.empty-feature {
-  text-align: center;
-  padding: 64px 28px;
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  gap: 18px;
-}
-.empty-feature p {
-  max-width: 560px;
-  font-size: 13px;
-  color: #819089;
-  margin-bottom: 0;
-}
-.empty-feature h2 {
-  font-size: 25px;
-  margin-top: 4px;
-}
-.feature-icon {
-  width: 86px;
-  height: 86px;
-  border-radius: 22px;
-  background: #edf7f3;
-  color: #32a68f;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 .notice,
 .alert {

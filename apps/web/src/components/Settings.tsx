@@ -1,6 +1,13 @@
 import { Badge } from "@radix-ui/themes";
 import type { Status } from "../api";
-export function SettingsPage({ status }: { status?: Status }) {
+import { ProviderSettings } from "./ProviderSettings";
+export function SettingsPage({
+  status,
+  token,
+}: {
+  status?: Status;
+  token: string;
+}) {
   return (
     <div className="settings-grid">
       <article className="panel setting">
@@ -11,17 +18,25 @@ export function SettingsPage({ status }: { status?: Status }) {
           <dt>Access mode</dt>
           <dd>Read-only operator token</dd>
           <dt>AI provider</dt>
-          <dd>Disabled · not implemented</dd>
+          <dd>
+            {status?.ai.enabled
+              ? status.ai.provider + " · " + status.ai.model
+              : "Disabled"}
+          </dd>
           <dt>Metrics integration</dt>
           <dd>Unavailable</dd>
           <dt>Durable history</dt>
           <dd>Disabled</dd>
-          <dt>Credential management</dt>
-          <dd>Kubernetes Secret / server environment</dd>
+          <dt>Pod logs</dt>
+          <dd>
+            {status?.logsEnabled
+              ? "Bounded read access enabled"
+              : "Disabled by installation"}
+          </dd>
         </dl>
         <p className="muted">
-          Provider keys cannot be configured in this release. No credentials are
-          returned by this API.
+          Provider credentials remain server-side. Configuration changes do not
+          grant Kubernetes write permissions.
         </p>
       </article>
       <article className="panel setting">
@@ -40,6 +55,7 @@ export function SettingsPage({ status }: { status?: Status }) {
           </p>
         ))}
       </article>
+      <ProviderSettings token={token} />
     </div>
   );
 }

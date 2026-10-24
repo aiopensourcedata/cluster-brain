@@ -9,9 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aiopensourcedata/cluster-brain/internal/ai"
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
 	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
 	"github.com/aiopensourcedata/cluster-brain/internal/policy"
+	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 	"github.com/aiopensourcedata/cluster-brain/internal/topology"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/util/validation"
@@ -21,6 +23,8 @@ type Server struct {
 	Store     *cluster.Store
 	Token     string
 	StaticDir string
+	AI        *ai.Service
+	Tools     *tools.Registry
 }
 
 func write(w http.ResponseWriter, status int, v interface{}) {
@@ -38,8 +42,12 @@ func (s *Server) Handler() http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
-		if r.Method != "GET" {
-			fail(w, 405, "read_only", "Only GET requests are supported")
+		if r.Method != "GET" && r.Method != "PUT" && r.Method != "POST" {
+			fail(w, 405, "method_not_allowed", "Unsupported HTTP method")
+			return
+		}
+		if !strings.HasPrefix(r.URL.Path, "/api/") && r.Method != "GET" {
+			fail(w, 405, "method_not_allowed", "Only GET is supported here")
 			return
 		}
 		switch r.URL.Path {
@@ -61,7 +69,18 @@ func (s *Server) Handler() http.Handler {
 				fail(w, 401, "unauthorized", "A valid operator token is required")
 				return
 			}
+			if s.intelligence(w, r) {
+				return
+			}
+			if r.Method != "GET" {
+				fail(w, 405, "read_only", "Kubernetes operations are read-only")
+				return
+			}
 			s.route(w, r)
+			return
+		}
+		if r.Method != "GET" {
+			fail(w, 405, "method_not_allowed", "Only GET is supported for static content")
 			return
 		}
 		if s.StaticDir == "" {
@@ -110,7 +129,14 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/api/v1/status":
 		ready, states, warnings := s.Store.SyncStatus()
-		write(w, 200, map[string]interface{}{"version": "0.1.0", "synced": ready, "resources": states, "watchErrorAt": warnings, "observedAt": time.Now().UTC(), "ai": map[string]interface{}{"enabled": false, "reason": "AI investigation is not implemented in this milestone"}, "metrics": map[string]string{"status": "unavailable", "reason": "No metrics integration configured"}, "history": map[string]bool{"enabled": false}, "access": "installation-scoped operator; read-only"})
+		aiState := map[string]interface{}{"enabled": false, "reason": "Configure a provider in Settings"}
+		if s.AI != nil {
+			cfg := s.AI.Config()
+			aiState["enabled"] = cfg.Enabled
+			aiState["provider"] = cfg.Provider
+			aiState["model"] = cfg.Model
+		}
+		write(w, 200, map[string]interface{}{"version": "0.2.0", "synced": ready, "resources": states, "watchErrorAt": warnings, "observedAt": time.Now().UTC(), "ai": aiState, "logsEnabled": s.Tools != nil && s.Tools.LogsEnabled, "metrics": map[string]string{"status": "unavailable", "reason": "No metrics integration configured"}, "history": map[string]bool{"enabled": false}, "access": "installation-scoped operator; read-only Kubernetes; provider administration"})
 	case "/api/v1/resources":
 		limit, offset := 100, 0
 		var err error

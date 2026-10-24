@@ -9,11 +9,8 @@ export function Login({ onConnect }: { onConnect: (token: string) => void }) {
         <div className="brand-mark">
           <BrainCircuit size={32} />
         </div>
-        <h1>Meet your cluster.</h1>
-        <p>
-          Cluster Brain brings your Kubernetes resources, relationships, and
-          operational evidence into focus.
-        </p>
+        <h1>Cluster Brain</h1>
+        <p>Sign in to inspect your Kubernetes cluster.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -36,8 +33,7 @@ export function Login({ onConnect }: { onConnect: (token: string) => void }) {
           </Button>
         </form>
         <small>
-          <ShieldCheck size={15} /> Read-only by design. Token stays in this
-          tab’s memory.
+          <ShieldCheck size={15} /> Your token is stored in memory for this tab.
         </small>
       </div>
     </div>

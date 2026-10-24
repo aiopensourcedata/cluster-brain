@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   Box,
   Boxes,
-  BrainCircuit,
   GitBranch,
   Layers,
   Server,
@@ -103,11 +102,6 @@ export function OverviewPage({
           <GitBranch size={22} />
           <h3>Change history</h3>
           <p>History is not enabled in this release.</p>
-        </div>
-        <div>
-          <BrainCircuit size={22} />
-          <h3>Intelligence, on your terms</h3>
-          <p>Core visibility works without an AI provider.</p>
         </div>
       </div>
     </>

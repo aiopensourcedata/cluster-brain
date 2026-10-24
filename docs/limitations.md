@@ -1,17 +1,18 @@
 # Supported scope and remaining work
 
-This release implements the first read-only foundation. It is not a complete production control plane.
+The dashboard supports inventory, topology, optional Ollama investigations, and bounded Pod logs. Current constraints:
 
-- No AI orchestration/provider SDK, model settings, chat, investigations, conversations or automated tool calls. The AI page explicitly shows a disabled state. Next milestone: one SDK provider with bounded typed tools, validated evidence references, streaming/cancellation, provider failure tests and sharing policy.
-- No logs endpoint yet; no pod/log permission is granted. Log redaction and explicit data-sharing policy must precede AI log retrieval.
-- No metrics integration; utilization is unavailable. No invented CPU/memory data.
+- Ollama is the only provider adapter. No cloud providers or external K8sGPT/HolmesGPT adapters yet. Only the explicitly selected resource is investigable; the model selects bounded tool names, not arbitrary targets/API paths. Citation validation checks IDs, not the semantic truth of a claim. Redaction is best effort. The configured inference server may route data elsewhere.
+- Provider configuration is in memory (environment/Secret defaults for restarts). Conversations stay in browser memory with at most six bounded prior messages sent per request; no durable conversations, shared sessions or investigation audit store yet.
+- Pod logs require an opt-in feature flag and `get pods/log`. Viewer: 100 lines; API: up to 500 lines; both max 32 KiB / last hour. AI uses the first regular container, only with separate consent. No following, log persistence or aggregate multi-Pod log retrieval.
+- No metrics integration; utilization is unavailable.
 - No history database, change feed, rollout timeline or incident persistence. Current deployment revision is metadata, not historical storage.
 - No arbitrary resource types/CRDs, YAML/spec editor or writes. Sanitized summaries intentionally exclude potentially secret-bearing specifications.
-- Installation-scoped shared token only; no OIDC, per-namespace browser authorization or audit identities. Namespace filters are navigation. No rate limiting or multitenant service guarantee.
-- Browser refresh uses REST every ten seconds; backend uses Kubernetes list/watch informers. SSE browser updates are deferred.
+- Installation-scoped shared operator/administrator token only; no OIDC, per-namespace browser authorization or individual audit identities. Namespace filters are navigation. AI has per-installation rate/concurrency limits, but general inventory/log APIs do not yet have per-client rate limits or a multitenant service guarantee.
+- Browser inventory refresh uses REST every ten seconds; backend uses Kubernetes list/watch informers. AI answers stream over SSE. SSE inventory updates are deferred.
 - Initial sync status does not establish current API reachability. Watch-error timestamps remain visible after reconnect. No watch-age SLO or resource-specific degraded readiness yet.
 - Graph capped at 500 nodes / 2000 edges; namespace selector capped to first 200 namespaces in UI, while API pagination can retrieve the remainder. Graph type filtering hides other kinds and their edges. No service traffic/traces. Missing referenced objects are not fetched to prove existence.
 - Snapshots are copied from the in-memory cache per request. This is suitable for an initial small cluster; large-cluster memory/performance and admission/API disablement behavior need measurement.
 - Images are built locally; no published registry image, signed release, SBOM, Helm repository or supported upgrade compatibility policy yet.
 
-See `docs/verification.md` for executed checks and environmental limitations. No unexecuted check should be treated as passed.
+See [testing](testing.md) for coverage and tested environments.
