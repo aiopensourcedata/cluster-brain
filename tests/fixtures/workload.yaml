@@ -1,0 +1,60 @@
+# Real resources for a disposable cluster; never loaded as application mock data.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: evidence-test
+  labels:
+    app: evidence-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: evidence-test
+  template:
+    metadata:
+      labels:
+        app: evidence-test
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.28-alpine
+          ports:
+            - containerPort: 80
+          env:
+            - name: EXCLUDED_LITERAL
+              value: TEST-SENSITIVE-SENTINEL
+            - name: EXCLUDED_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: nonexistent-reference
+                  key: password
+                  optional: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: evidence-test
+spec:
+  selector:
+    app: evidence-test
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: evidence-test
+spec:
+  defaultBackend:
+    service:
+      name: evidence-test
+      port:
+        number: 80

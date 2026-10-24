@@ -1,0 +1,33 @@
+# Build and push your image before installation; no published image is assumed.
+image:
+  repository: cluster-brain
+  tag: 0.1.0
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+auth:
+  # Required pre-existing Secret with key "token" (at least 32 characters).
+  existingSecret: ''
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: '1'
+    memory: 512Mi
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: [ALL]
+networkPolicy:
+  enabled: false
+  # With policy enabled, UI ingress is denied except matching rules below.
+  ingress: []
+  # Set explicit Kubernetes API CIDRs/ports for your cluster. Empty denies egress.
+  egress: []
+nodeSelector: {}
+tolerations: []
+affinity: {}

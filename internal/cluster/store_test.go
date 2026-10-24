@@ -1,0 +1,99 @@
+package cluster
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/dynamic/fake"
+	clienttesting "k8s.io/client-go/testing"
+)
+
+func TestSummaryExcludesSensitiveFields(t *testing.T) {
+	u := &unstructured.Unstructured{Object: map[string]interface{}{"kind": "Pod", "metadata": map[string]interface{}{"name": "example", "namespace": "a", "annotations": map[string]interface{}{"sensitive": "CREDENTIAL-SENTINEL"}}, "spec": map[string]interface{}{"containers": []interface{}{map[string]interface{}{"name": "app", "image": "app:v1", "env": []interface{}{map[string]interface{}{"name": "PASSWORD", "value": "CREDENTIAL-SENTINEL"}}}}}, "status": map[string]interface{}{"phase": "Running", "conditions": []interface{}{map[string]interface{}{"type": "Ready", "status": "True", "message": "CREDENTIAL-SENTINEL"}}}}}
+	r := Summary(u)
+	raw, _ := json.Marshal(r)
+	if strings.Contains(string(raw), "CREDENTIAL-SENTINEL") {
+		t.Fatal("sensitive field leaked")
+	}
+	if r.Status != "Ready" || len(r.Containers) != 1 {
+		t.Fatalf("bad summary: %+v", r)
+	}
+	u.Object["status"] = map[string]interface{}{"phase": "Running"}
+	if Summary(u).Status != "NotReady" {
+		t.Fatal("running pod without readiness reported as ready")
+	}
+}
+
+func TestForbiddenInformerRemainsUnsynced(t *testing.T) {
+	lists := map[schema.GroupVersionResource]string{}
+	for _, d := range Definitions {
+		lists[d.GVR] = d.Kind + "List"
+	}
+	client := fake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), lists)
+	client.PrependReactor("list", "pods", func(action clienttesting.Action) (bool, runtime.Object, error) {
+		return true, nil, apierrors.NewForbidden(schema.GroupResource{Resource: "pods"}, "", nil)
+	})
+	store := New()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { store.Run(ctx, client); close(done) }()
+	defer func() { cancel(); <-done }()
+	waitFor(t, func() bool { _, _, errors := store.SyncStatus(); return errors["Pod"] != "" })
+	ready, states, _ := store.SyncStatus()
+	if ready || states["Pod"] {
+		t.Fatal("forbidden informer reported ready")
+	}
+}
+func TestInformerIntegrationWatchAndShutdown(t *testing.T) {
+	lists := map[schema.GroupVersionResource]string{}
+	for _, d := range Definitions {
+		lists[d.GVR] = d.Kind + "List"
+	}
+	client := fake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), lists)
+	store := New()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() { store.Run(ctx, client); close(done) }()
+	waitFor(t, func() bool { ready, _, _ := store.SyncStatus(); return ready })
+	gvr := schema.GroupVersionResource{Version: "v1", Resource: "pods"}
+	pod := &unstructured.Unstructured{Object: map[string]interface{}{"apiVersion": "v1", "kind": "Pod", "metadata": map[string]interface{}{"name": "live", "namespace": "default", "uid": "test-uid"}, "status": map[string]interface{}{"phase": "Pending"}}}
+	if _, err := client.Resource(gvr).Namespace("default").Create(ctx, pod, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return len(store.Objects()) == 1 && Summary(store.Objects()[0]).Status == "Pending" })
+	pod.Object["status"] = map[string]interface{}{"phase": "Failed"}
+	if _, err := client.Resource(gvr).Namespace("default").Update(ctx, pod, metav1.UpdateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { objs := store.Objects(); return len(objs) == 1 && Summary(objs[0]).Status == "Failed" })
+	if err := client.Resource(gvr).Namespace("default").Delete(ctx, "live", metav1.DeleteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return len(store.Objects()) == 0 })
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("informers failed to shut down")
+	}
+}
+func waitFor(t *testing.T, f func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if f() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("timed out")
+}

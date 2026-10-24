@@ -1,0 +1,13 @@
+**/node_modules
+apps/web/dist
+.git
+.env
+bin
+docs
+tests
+.codex
+.agents
+.aws
+**/test-results
+**/playwright-report
+**/__pycache__

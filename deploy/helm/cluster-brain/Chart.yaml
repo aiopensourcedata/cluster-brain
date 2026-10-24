@@ -1,0 +1,7 @@
+apiVersion: v2
+name: cluster-brain
+description: Read-only Kubernetes inventory and evidence topology
+type: application
+version: 0.1.0
+appVersion: 0.1.0
+kubeVersion: '>=1.30.0-0'

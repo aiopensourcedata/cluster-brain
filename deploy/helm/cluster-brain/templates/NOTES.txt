@@ -1,0 +1,8 @@
+Cluster Brain is a private, read-only installation.
+
+Open a local tunnel:
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ .Release.Name }} 8081:80
+
+Visit http://127.0.0.1:8081 and enter the operator token from your configured Secret.
+All token holders can read inventory across the cluster. Do not expose this service
+publicly. See docs/security/threat-model.md before configuring ingress or shared access.

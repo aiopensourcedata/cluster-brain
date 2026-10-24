@@ -1,0 +1,230 @@
+// Package cluster owns informer lifecycle and Kubernetes connectivity.
+package cluster
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/dynamic/dynamicinformer"
+	"k8s.io/client-go/tools/cache"
+)
+
+type Definition struct {
+	Kind string
+	GVR  schema.GroupVersionResource
+}
+
+var Definitions = []Definition{
+	{"Node", schema.GroupVersionResource{Version: "v1", Resource: "nodes"}},
+	{"Namespace", schema.GroupVersionResource{Version: "v1", Resource: "namespaces"}},
+	{"Pod", schema.GroupVersionResource{Version: "v1", Resource: "pods"}},
+	{"Service", schema.GroupVersionResource{Version: "v1", Resource: "services"}},
+	{"Deployment", schema.GroupVersionResource{Group: "apps", Version: "v1", Resource: "deployments"}},
+	{"ReplicaSet", schema.GroupVersionResource{Group: "apps", Version: "v1", Resource: "replicasets"}},
+	{"StatefulSet", schema.GroupVersionResource{Group: "apps", Version: "v1", Resource: "statefulsets"}},
+	{"DaemonSet", schema.GroupVersionResource{Group: "apps", Version: "v1", Resource: "daemonsets"}},
+	{"Job", schema.GroupVersionResource{Group: "batch", Version: "v1", Resource: "jobs"}},
+	{"CronJob", schema.GroupVersionResource{Group: "batch", Version: "v1", Resource: "cronjobs"}},
+	{"Ingress", schema.GroupVersionResource{Group: "networking.k8s.io", Version: "v1", Resource: "ingresses"}},
+	{"EndpointSlice", schema.GroupVersionResource{Group: "discovery.k8s.io", Version: "v1", Resource: "endpointslices"}},
+	{"Event", schema.GroupVersionResource{Version: "v1", Resource: "events"}},
+}
+
+type Store struct {
+	mu          sync.RWMutex
+	objects     map[string]*unstructured.Unstructured
+	informers   map[string]cache.SharedIndexInformer
+	watchErrors map[string]string
+}
+
+func New() *Store {
+	return &Store{objects: map[string]*unstructured.Unstructured{}, informers: map[string]cache.SharedIndexInformer{}, watchErrors: map[string]string{}}
+}
+func ID(kind, ns, name string) string { return kind + "/" + ns + "/" + name }
+func (s *Store) Upsert(kind string, u *unstructured.Unstructured) {
+	c := u.DeepCopy()
+	c.SetKind(kind)
+	s.mu.Lock()
+	s.objects[ID(kind, c.GetNamespace(), c.GetName())] = c
+	s.mu.Unlock()
+}
+func (s *Store) remove(kind string, obj interface{}) {
+	if t, ok := obj.(cache.DeletedFinalStateUnknown); ok {
+		obj = t.Obj
+	}
+	if u, ok := obj.(*unstructured.Unstructured); ok {
+		s.mu.Lock()
+		delete(s.objects, ID(kind, u.GetNamespace(), u.GetName()))
+		s.mu.Unlock()
+	}
+}
+func (s *Store) Run(ctx context.Context, client dynamic.Interface) {
+	factory := dynamicinformer.NewDynamicSharedInformerFactory(client, 0)
+	for _, d := range Definitions {
+		kind := d.Kind
+		inf := factory.ForResource(d.GVR).Informer()
+		_, _ = inf.AddEventHandler(cache.ResourceEventHandlerFuncs{
+			AddFunc:    func(o interface{}) { s.Upsert(kind, o.(*unstructured.Unstructured)) },
+			UpdateFunc: func(_, o interface{}) { s.Upsert(kind, o.(*unstructured.Unstructured)) },
+			DeleteFunc: func(o interface{}) { s.remove(kind, o) },
+		})
+		_ = inf.SetWatchErrorHandler(func(_ *cache.Reflector, err error) {
+			s.mu.Lock()
+			s.watchErrors[kind] = time.Now().UTC().Format(time.RFC3339)
+			s.mu.Unlock()
+		})
+		s.mu.Lock()
+		s.informers[kind] = inf
+		s.mu.Unlock()
+	}
+	factory.Start(ctx.Done())
+	<-ctx.Done()
+	factory.Shutdown()
+}
+func (s *Store) SyncStatus() (bool, map[string]bool, map[string]string) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	states := map[string]bool{}
+	warnings := map[string]string{}
+	ready := len(s.informers) == len(Definitions)
+	for k, inf := range s.informers {
+		states[k] = inf.HasSynced()
+		ready = ready && states[k]
+	}
+	for k, v := range s.watchErrors {
+		warnings[k] = v
+	}
+	return ready, states, warnings
+}
+func (s *Store) Objects() []*unstructured.Unstructured {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]*unstructured.Unstructured, 0, len(s.objects))
+	for _, u := range s.objects {
+		out = append(out, u.DeepCopy())
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return ID(out[i].GetKind(), out[i].GetNamespace(), out[i].GetName()) < ID(out[j].GetKind(), out[j].GetNamespace(), out[j].GetName())
+	})
+	return out
+}
+func Text(u *unstructured.Unstructured, fields ...string) string {
+	v, _, _ := unstructured.NestedString(u.Object, fields...)
+	return v
+}
+func Number(u *unstructured.Unstructured, fields ...string) int64 {
+	v, _, _ := unstructured.NestedInt64(u.Object, fields...)
+	return v
+}
+func Summary(u *unstructured.Unstructured) inventory.Resource {
+	r := inventory.Resource{ID: ID(u.GetKind(), u.GetNamespace(), u.GetName()), Kind: u.GetKind(), Namespace: u.GetNamespace(), Name: u.GetName(), Version: u.GetResourceVersion(), Created: u.GetCreationTimestamp().Time.UTC().Format(time.RFC3339), Status: "Unknown", Conditions: []inventory.Condition{}, Containers: []inventory.Container{}}
+	conditions, _, _ := unstructured.NestedSlice(u.Object, "status", "conditions")
+	for _, c := range conditions {
+		if m, ok := c.(map[string]interface{}); ok {
+			r.Conditions = append(r.Conditions, inventory.Condition{Type: stringValue(m["type"]), Status: stringValue(m["status"]), Reason: stringValue(m["reason"])})
+		}
+	}
+	switch u.GetKind() {
+	case "Pod":
+		r.Status = Text(u, "status", "phase")
+		statuses, _, _ := unstructured.NestedSlice(u.Object, "status", "containerStatuses")
+		for _, v := range statuses {
+			m, _ := v.(map[string]interface{})
+			state, _ := m["state"].(map[string]interface{})
+			for _, k := range []string{"waiting", "terminated"} {
+				if x, ok := state[k].(map[string]interface{}); ok && stringValue(x["reason"]) != "" && stringValue(x["reason"]) != "Completed" {
+					r.Status = stringValue(x["reason"])
+				}
+			}
+		}
+		if r.Status == "Running" {
+			r.Status = "NotReady"
+			for _, c := range r.Conditions {
+				if c.Type == "Ready" && c.Status == "True" {
+					r.Status = "Ready"
+				}
+			}
+		}
+	case "Node":
+		r.Status = "NotReady"
+		for _, c := range r.Conditions {
+			if c.Type == "Ready" && c.Status == "True" {
+				r.Status = "Ready"
+			}
+		}
+	case "Deployment", "StatefulSet", "ReplicaSet":
+		desired := int64(1)
+		if n, ok, _ := unstructured.NestedInt64(u.Object, "spec", "replicas"); ok {
+			desired = n
+		}
+		r.Status = fmt.Sprintf("%d/%d ready", Number(u, "status", "readyReplicas"), desired)
+		if Number(u, "status", "observedGeneration") < u.GetGeneration() {
+			r.Status = "Reconciling"
+		}
+	case "DaemonSet":
+		r.Status = fmt.Sprintf("%d/%d ready", Number(u, "status", "numberReady"), Number(u, "status", "desiredNumberScheduled"))
+	case "Job":
+		r.Status = "Active"
+		for _, c := range r.Conditions {
+			if c.Status == "True" && (c.Type == "Complete" || c.Type == "Failed") {
+				r.Status = c.Type
+			}
+		}
+	case "Namespace":
+		r.Status = Text(u, "status", "phase")
+	case "CronJob":
+		r.Status = "Scheduled"
+		if b, _, _ := unstructured.NestedBool(u.Object, "spec", "suspend"); b {
+			r.Status = "Suspended"
+		}
+	default:
+		r.Status = "Observed"
+	}
+	path := []string{"spec", "template", "spec", "containers"}
+	if u.GetKind() == "Pod" {
+		path = []string{"spec", "containers"}
+	}
+	if u.GetKind() == "CronJob" {
+		path = []string{"spec", "jobTemplate", "spec", "template", "spec", "containers"}
+	}
+	cs, _, _ := unstructured.NestedSlice(u.Object, path...)
+	for _, v := range cs {
+		m, _ := v.(map[string]interface{})
+		r.Containers = append(r.Containers, inventory.Container{Name: stringValue(m["name"]), Image: stringValue(m["image"])})
+	}
+	r.Revision = u.GetAnnotations()["deployment.kubernetes.io/revision"]
+	return r
+}
+func stringValue(v interface{}) string { s, _ := v.(string); return s }
+func Events(objects []*unstructured.Unstructured, ns, uid string) []inventory.Event {
+	out := []inventory.Event{}
+	for _, u := range objects {
+		if u.GetKind() != "Event" || (ns != "" && u.GetNamespace() != ns) || (uid != "" && Text(u, "involvedObject", "uid") != uid) {
+			continue
+		}
+		msg := Text(u, "message")
+		if len(msg) > 2048 {
+			msg = msg[:2048]
+		}
+		at := Text(u, "lastTimestamp")
+		if at == "" {
+			at = Text(u, "eventTime")
+		}
+		if at == "" {
+			at = u.GetCreationTimestamp().Time.UTC().Format(time.RFC3339)
+		}
+		out = append(out, inventory.Event{ID: string(u.GetUID()), Namespace: u.GetNamespace(), ResourceID: ID(Text(u, "involvedObject", "kind"), u.GetNamespace(), Text(u, "involvedObject", "name")), Type: Text(u, "type"), Reason: Text(u, "reason"), Message: msg, Time: at})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Time > out[j].Time })
+	if len(out) > 100 {
+		out = out[:100]
+	}
+	return out
+}
