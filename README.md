@@ -19,10 +19,10 @@ Requires Docker, Helm, kubectl, and a Kubernetes cluster. Tested with Kubernetes
 ```sh
 git clone https://github.com/aiopensourcedata/cluster-brain.git
 cd cluster-brain
-docker build -t cluster-brain:0.3.1 .
+docker build -t cluster-brain:0.4.0 .
 
 # For kind; otherwise push the image to a registry your cluster can reach.
-kind load docker-image cluster-brain:0.3.1 --name YOUR_CLUSTER
+kind load docker-image cluster-brain:0.4.0 --name YOUR_CLUSTER
 
 kubectl create namespace cluster-brain
 umask 077
@@ -37,20 +37,30 @@ kubectl -n cluster-brain port-forward service/cluster-brain 8081:80
 
 Open **http://127.0.0.1:8081** and enter the token. Save it securely and remove the temporary file. All token holders have cluster-wide read access and provider administration; namespace filters do not restrict permissions. Keep the service private.
 
-## Upgrade to 0.3.1
+## Upgrade to 0.4.0
 
 Earlier images do not contain these changes. Build a new image from the latest code and upgrade the deployment; changing a tag alone does not rebuild an image. No registry image is published yet.
 
+Version 0.4.0 includes evidence capture/inspection, freshness checks, budgeted
+retrieval and optional structured answers. The scenario runner is a separate
+developer command. Keep your existing authentication Secret when upgrading.
+
 ```sh
 git pull --ff-only
-docker build -t cluster-brain:0.3.1 .
-kind load docker-image cluster-brain:0.3.1 --name YOUR_CLUSTER
+docker build -t cluster-brain:0.4.0 .
+kind load docker-image cluster-brain:0.4.0 --name YOUR_CLUSTER
 helm upgrade cluster-brain deploy/helm/cluster-brain \
   -n cluster-brain --reset-then-reuse-values \
-  --set image.tag=0.3.1 --wait --timeout 3m
+  --set image.tag=0.4.0 --wait --timeout 3m
 ```
 
 For other clusters, push the image to your registry and set `image.repository` accordingly. The upgrade preserves existing settings while merging new chart defaults. If your release explicitly pins `ai.endpoint` or `ai.allowedEndpoints`, update them before using OpenRouter. Optional metrics require `--set features.metrics=true` and an installed compatible Metrics API. See [installation and upgrades](docs/installation.md).
+
+Restart your port-forward after the Pods change. Provider settings entered only
+through the UI are held in memory and must be configured again after a restart.
+
+For step-by-step kind upgrades and the next incident checks, see the
+[quick walkthrough](docs/quick-start.md).
 
 ## Documentation
 

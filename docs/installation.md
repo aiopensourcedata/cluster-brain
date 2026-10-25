@@ -17,13 +17,17 @@ Use loopback `kubectl port-forward` for the first release. To share a deployment
 ```sh
 helm upgrade cluster-brain deploy/helm/cluster-brain \
   -n cluster-brain --reset-then-reuse-values \
-  --set image.repository=YOUR_REGISTRY/cluster-brain --set image.tag=0.3.1 \
+  --set image.repository=YOUR_REGISTRY/cluster-brain --set image.tag=0.4.0 \
   --wait --timeout 3m
 ```
 
-Build and load/push the new image before upgrading. Version 0.3.1 adds the refreshed light/dark interface and verifies tokens before opening the workspace; it also includes the OpenRouter, health, metrics and scoped-investigation features from 0.3.0. An existing 0.2.0 image will not gain those features when the chart changes. `--reset-then-reuse-values` merges the new chart defaults with your saved release settings and explicit overrides; check `helm upgrade --help` if your Helm installation does not recognize this flag.
+Build and load/push the new image before upgrading. Version 0.4.0 adds evidence capture/inspection, freshness and identity checks, budgeted retrieval, and optional structured answers. The separate scenario runner is built from source. Existing 0.3.1 and earlier images do not contain these features. Build the new image and change the deployed tag to replace the running Pods. `--reset-then-reuse-values` merges the new chart defaults with your saved release settings and explicit overrides; check `helm upgrade --help` if your Helm installation does not recognize this flag.
 
 Keep the same existing Secret to preserve access; chart upgrades never generate a new token. To rotate, replace the Secret's `token` data and run `kubectl -n cluster-brain rollout restart deployment/cluster-brain`; environment credentials change only after Pods restart. Existing sessions must reconnect with the new token. In-memory inventory is rebuilt after every restart. Helm rollback can restore manifests but cannot restore the old contents of an externally managed Secret.
+
+The 0.4.0 image build and disconnected startup/authentication/shutdown checks
+passed. A live 0.4.0 cluster upgrade has not been verified. For a short sequence
+with explicit kind context selection, see the [quick walkthrough](quick-start.md).
 
 ## Troubleshooting
 

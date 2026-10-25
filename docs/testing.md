@@ -100,6 +100,12 @@ For live inference, run a local backend with logs enabled, an approved Ollama en
 
 ## Tested environment
 
+The 0.4.0 production image was built and checked in a temporary container with an
+unreachable Kubernetes endpoint: startup and UI serving worked, `/api/v1/status`
+reported 0.4.0, unauthenticated API access was denied, readiness was 503, optional
+data stayed unavailable/partial, AI was disabled and shutdown exited 0. Chart
+lint passed. This does not verify a live 0.4.0 cluster upgrade.
+
 Inventory, Helm installation/upgrades, RBAC, logs, and browser flows have been exercised on a single-node Kubernetes 1.34 kind cluster. Live inference was tested with Ollama 0.12.10 and `gemma3:1b` through a local backend; Pod inventory/log access was tested separately using the chart's ServiceAccount.
 
 Related investigations are tested end-to-end through the HTTP/SSE boundary with a controlled provider and Kubernetes inventory, including consent, scope changes, identity checks, bounds and child evidence. Browser fixtures cover scope review, streaming and child-resource inspection.
