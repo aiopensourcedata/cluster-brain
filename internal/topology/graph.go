@@ -1,6 +1,7 @@
 package topology
 
 import (
+	"fmt"
 	"sort"
 
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
@@ -23,16 +24,23 @@ type Graph struct {
 }
 
 // Build derives relationships only within the supplied authorized snapshot.
-func Build(objects []*unstructured.Unstructured) Graph {
-	g := Graph{Nodes: []inventory.Resource{}, Edges: []Edge{}, Notice: "Owner and endpoint evidence describes Kubernetes relationships, not application traffic. Reference targets may be absent. Selector matches are inferred. Graph limited to 500 nodes and 2000 edges."}
+func Build(objects []*unstructured.Unstructured) Graph { return build(objects, 500, 2000, false) }
+
+// Confirmed excludes selector inference and unverified configuration references.
+// It is used only on an already scoped snapshot, never as an authorization gate.
+func Confirmed(objects []*unstructured.Unstructured) Graph { return build(objects, 5000, 10000, true) }
+
+func build(objects []*unstructured.Unstructured, nodeLimit, edgeLimit int, confirmedOnly bool) Graph {
+	g := Graph{Nodes: []inventory.Resource{}, Edges: []Edge{}, Notice: fmt.Sprintf("Kubernetes relationships do not prove application traffic. Reference targets may be absent. Selector matches, when included, are inferred. Graph limited to %d nodes and %d edges.", nodeLimit, edgeLimit)}
 	uids := map[string]*unstructured.Unstructured{}
+	objectsByID := map[string]*unstructured.Unstructured{}
 	nodes := map[string]bool{}
 	edges := map[string]bool{}
 	addNode := func(r inventory.Resource) bool {
 		if nodes[r.ID] {
 			return true
 		}
-		if len(g.Nodes) >= 500 {
+		if len(g.Nodes) >= nodeLimit {
 			g.Truncated = true
 			return false
 		}
@@ -47,6 +55,7 @@ func Build(objects []*unstructured.Unstructured) Graph {
 		if u.GetUID() != "" {
 			uids[string(u.GetUID())] = u
 		}
+		objectsByID[cluster.ID(u.GetKind(), u.GetNamespace(), u.GetName())] = u
 		addNode(cluster.Summary(u))
 	}
 	add := func(a, b, e, c string) {
@@ -54,7 +63,7 @@ func Build(objects []*unstructured.Unstructured) Graph {
 		if !nodes[a] || !nodes[b] || edges[key] {
 			return
 		}
-		if len(g.Edges) >= 2000 {
+		if len(g.Edges) >= edgeLimit {
 			g.Truncated = true
 			return
 		}
@@ -75,7 +84,7 @@ func Build(objects []*unstructured.Unstructured) Graph {
 				add(cluster.ID(owner.GetKind(), owner.GetNamespace(), owner.GetName()), id, "metadata.ownerReferences.uid", "confirmed")
 			}
 		}
-		if kind == "Service" {
+		if kind == "Service" && !confirmedOnly {
 			selector, _, _ := unstructured.NestedStringMap(u.Object, "spec", "selector")
 			if len(selector) > 0 {
 				for _, p := range objects {
@@ -87,6 +96,20 @@ func Build(objects []*unstructured.Unstructured) Graph {
 		}
 		if kind == "EndpointSlice" {
 			svc := cluster.ID("Service", ns, u.GetLabels()["kubernetes.io/service-name"])
+			if confirmedOnly {
+				staleOwner := false
+				for _, owner := range u.GetOwnerReferences() {
+					if owner.Kind == "Service" {
+						service := objectsByID[svc]
+						if service == nil || string(owner.UID) != string(service.GetUID()) || owner.Name != service.GetName() {
+							staleOwner = true
+						}
+					}
+				}
+				if staleOwner {
+					continue
+				}
+			}
 			endpoints, _, _ := unstructured.NestedSlice(u.Object, "endpoints")
 			for _, v := range endpoints {
 				ep, _ := v.(map[string]interface{})
@@ -110,7 +133,7 @@ func Build(objects []*unstructured.Unstructured) Graph {
 				}
 			})
 		}
-		if kind == "Pod" || kind == "Deployment" || kind == "StatefulSet" || kind == "DaemonSet" || kind == "ReplicaSet" || kind == "Job" || kind == "CronJob" {
+		if !confirmedOnly && (kind == "Pod" || kind == "Deployment" || kind == "StatefulSet" || kind == "DaemonSet" || kind == "ReplicaSet" || kind == "Job" || kind == "CronJob") {
 			walk(u.Object["spec"], func(k string, m map[string]interface{}) {
 				refKind, field := "", "name"
 				switch k {

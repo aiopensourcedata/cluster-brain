@@ -115,7 +115,22 @@ export type Evidence = {
 };
 export type LogResult = { text: string; truncated: boolean; notice: string };
 export type ToolObservation = { text: string; evidenceId: string };
+export type InvestigationScope = {
+  root: { kind: string; namespace: string; name: string };
+  resources: Resource[];
+  relationships: {
+    source: string;
+    target: string;
+    evidence: string;
+    confidence: string;
+  }[];
+  version: string;
+  truncated: boolean;
+  partial: boolean;
+  notice: string;
+};
 export type ChatTurn = {
+  scope?: InvestigationScope;
   observations: ToolObservation[];
   question: string;
   answer: string;

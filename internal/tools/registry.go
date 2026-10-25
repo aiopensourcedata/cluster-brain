@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
+	"github.com/aiopensourcedata/cluster-brain/internal/findings"
 	"github.com/aiopensourcedata/cluster-brain/internal/metrics"
 	"github.com/aiopensourcedata/cluster-brain/internal/policy"
 	"github.com/aiopensourcedata/cluster-brain/internal/sanitize"
@@ -19,7 +20,7 @@ import (
 
 var ErrForbidden = errors.New("investigation access denied")
 var ErrNotFound = errors.New("target is not in the inventory")
-var Names = []string{"resource_status", "related_resources", "events", "rollout", "logs", "metrics", "recent_changes"}
+var Names = []string{"resource_status", "health_findings", "related_resources", "events", "rollout", "logs", "metrics", "recent_changes"}
 
 type Target struct {
 	Kind      string `json:"kind"`
@@ -70,10 +71,8 @@ func (r *Registry) Find(p policy.Principal, t Target) (*unstructured.Unstructure
 	if err := t.Validate(); err != nil {
 		return nil, err
 	}
-	for _, u := range r.Store.Objects() {
-		if cluster.ID(u.GetKind(), u.GetNamespace(), u.GetName()) == t.ID() {
-			return u, nil
-		}
+	if u, ok := r.Store.Get(t.Kind, t.Namespace, t.Name); ok {
+		return u, nil
 	}
 	return nil, ErrNotFound
 }
@@ -114,6 +113,10 @@ func (r *Registry) Execute(ctx context.Context, p policy.Principal, name string,
 	if err != nil {
 		return Evidence{}, err
 	}
+	return r.execute(ctx, p, name, t, shareLogs, u, nil, known...)
+}
+func (r *Registry) execute(ctx context.Context, p policy.Principal, name string, t Target, shareLogs bool, u *unstructured.Unstructured, approved map[string]string, known ...string) (Evidence, error) {
+	var err error
 	e := Evidence{Tool: name, Target: t, CollectedAt: time.Now().UTC(), Version: u.GetResourceVersion()}
 	var data interface{}
 	switch name {
@@ -121,6 +124,17 @@ func (r *Registry) Execute(ctx context.Context, p policy.Principal, name string,
 		ready, _, watchErrors := r.Store.SyncStatus()
 		data = map[string]interface{}{"resource": cluster.Summary(u), "inventory": map[string]interface{}{"initialSyncComplete": ready, "watchErrorAt": watchErrors}}
 		e.Notice = "Initial sync is not a continuous freshness guarantee. Watch-error timestamps are historical; data may be stale during disconnection."
+	case "health_findings":
+		_, states, _ := r.Store.SyncStatus()
+		items := findings.Scan(r.Store.Objects(), states, time.Now())
+		selected := []findings.Finding{}
+		for _, finding := range items {
+			if finding.Resource.ID == t.ID() && len(selected) < 20 {
+				selected = append(selected, finding)
+			}
+		}
+		data = selected
+		e.Notice = "At most 20 deterministic cached health findings for this target; observations, not root-cause diagnoses."
 	case "events":
 		e.Notice = "Most recent 20 cached events matched by resource UID; retention and synchronization may be incomplete."
 		events := cluster.Events(r.Store.Objects(), t.Namespace, string(u.GetUID()))
@@ -166,6 +180,12 @@ func (r *Registry) Execute(ctx context.Context, p policy.Principal, name string,
 			if o.GetKind() != "ReplicaSet" || o.GetNamespace() != t.Namespace {
 				continue
 			}
+			if approved != nil {
+				uid, ok := approved[cluster.ID(o.GetKind(), o.GetNamespace(), o.GetName())]
+				if !ok || uid != string(o.GetUID()) {
+					continue
+				}
+			}
 			for _, owner := range o.GetOwnerReferences() {
 				if owner.UID == u.GetUID() && owner.Name == t.Name && owner.Kind == t.Kind {
 					if len(sets) < 20 {
@@ -210,23 +230,28 @@ func (r *Registry) Execute(ctx context.Context, p policy.Principal, name string,
 	default:
 		return Evidence{}, errors.New("unknown investigation tool")
 	}
-	raw, err := json.Marshal(data)
+	e.Data, err = encodeData(data, known...)
 	if err != nil {
 		return Evidence{}, err
 	}
-	// Redact string values without changing the JSON structure.
-	var clean interface{}
-	if err = json.Unmarshal(raw, &clean); err != nil {
-		return Evidence{}, err
-	}
-	clean = redact(clean, known...)
-	e.Data, _ = json.Marshal(clean)
 	if len(e.Data) > 48<<10 {
 		e.Data = json.RawMessage(`{"status":"truncated","reason":"Evidence exceeded the 48 KiB per-tool bound"}`)
 		e.Notice = "Narrow the target or use the resource explorer"
 	}
 	return e, nil
 }
+func encodeData(data interface{}, known ...string) (json.RawMessage, error) {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return nil, err
+	}
+	var clean interface{}
+	if err = json.Unmarshal(raw, &clean); err != nil {
+		return nil, err
+	}
+	return json.Marshal(redact(clean, known...))
+}
+
 func redact(v interface{}, known ...string) interface{} {
 	switch x := v.(type) {
 	case string:

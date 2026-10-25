@@ -1,0 +1,194 @@
+import { test, expect } from "@playwright/test";
+
+test("review related scope, consent, stream evidence and inspect a child", async ({
+  page,
+}) => {
+  const root = {
+    id: "Deployment/team/web",
+    kind: "Deployment",
+    namespace: "team",
+    name: "web",
+    version: "1",
+    created: "2026-01-01T00:00:00Z",
+    status: "0/1 ready",
+    conditions: [],
+    containers: [],
+  };
+  const pod = {
+    ...root,
+    id: "Pod/team/web-pod",
+    kind: "Pod",
+    name: "web-pod",
+    status: "CrashLoopBackOff",
+    containers: [{ name: "app", image: "app:v1" }],
+  };
+  const scope = {
+    root: { kind: root.kind, namespace: root.namespace, name: root.name },
+    resources: [root, pod],
+    relationships: [],
+    version: "a".repeat(64),
+    partial: false,
+    truncated: false,
+    notice: "Confirmed relationships; no selector inference.",
+  };
+  let chats = 0;
+  await page.route("**/api/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/ai/chat")) {
+      const input = route.request().postDataJSON();
+      chats++;
+      expect(input).toMatchObject({
+        target: scope.root,
+        includeRelated: true,
+        scopeVersion: scope.version,
+        shareContext: true,
+        includeLogs: false,
+      });
+      const evidence = {
+        id: "E2",
+        tool: "resource_status",
+        target: { kind: "Pod", namespace: "team", name: "web-pod" },
+        collectedAt: new Date().toISOString(),
+        version: "1",
+        data: { resource: pod },
+      };
+      const events = [
+        ["scope", scope],
+        ["evidence", evidence],
+        [
+          "observation",
+          {
+            text: "Pod/team/web-pod is reported as CrashLoopBackOff",
+            evidenceId: "E2",
+          },
+        ],
+        ["token", { text: "The related Pod is crashing [E2]." }],
+        ["done", { warnings: [] }],
+      ];
+      await route.fulfill({
+        contentType: "text/event-stream",
+        body: events
+          .map(
+            ([event, data]) =>
+              `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
+          )
+          .join(""),
+      });
+      return;
+    }
+    let json: unknown = { items: [], total: 0 };
+    if (path.endsWith("/status"))
+      json = {
+        version: "test",
+        synced: true,
+        resources: {},
+        watchErrorAt: {},
+        ai: { enabled: true },
+        logsEnabled: true,
+      };
+    if (path.endsWith("/overview"))
+      json = {
+        counts: {},
+        podStates: {},
+        nodeStates: {},
+        workloads: [],
+        warnings: [],
+        workloadsTruncated: false,
+      };
+    if (path.endsWith("/resources")) json = { items: [root, pod], total: 2 };
+    if (path.endsWith("/ai/config"))
+      json = {
+        enabled: true,
+        available: true,
+        provider: "ollama",
+        model: "test",
+        endpoint: "http://127.0.0.1:11434",
+        contextTokens: 4096,
+        logsEnabled: true,
+        credentialConfigured: false,
+        allowPaidModels: false,
+        allowedEndpoints: [],
+        notice: "",
+      };
+    if (path.endsWith("/ai/scope")) json = scope;
+    if (path.endsWith("/resource")) json = { resource: pod, events: [] };
+    if (path.endsWith("/metrics"))
+      json = {
+        status: "disabled",
+        reason: "Metrics disabled",
+        items: [],
+        total: 0,
+        kinds: {},
+        notice: "No metrics are fabricated.",
+      };
+    await route.fulfill({ json });
+  });
+  await page.goto("/");
+  await page.getByLabel("Operator access token").fill("test-operator-token");
+  await page.getByRole("button", { name: "Connect to cluster" }).click();
+  await page
+    .getByRole("button", { name: "AI assistant", exact: false })
+    .click();
+  await page.getByRole("combobox", { name: "Investigation target" }).click();
+  await page
+    .getByRole("option", { name: "Deployment · team / web", exact: true })
+    .click();
+  await page
+    .getByRole("checkbox", {
+      name: "Include confirmed related resources",
+      exact: false,
+    })
+    .check();
+  await expect(
+    page.getByRole("heading", { name: "Investigation scope", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".investigation-scope")).toContainText(
+    "Pod/team/web-pod",
+  );
+  await page
+    .getByLabel("Cluster question")
+    .fill("Why is this Deployment unhealthy?");
+  const investigate = page.getByRole("button", {
+    name: "Investigate",
+    exact: true,
+  });
+  await expect(investigate).toBeDisabled();
+  const logs = page.getByRole("checkbox", {
+    name: "Also share recent sanitized logs from Pods",
+    exact: false,
+  });
+  await expect(logs).toBeEnabled();
+  await expect(logs).not.toBeChecked();
+  await page
+    .getByRole("checkbox", {
+      name: "Send sanitized resource evidence",
+      exact: false,
+    })
+    .check();
+  await investigate.click();
+  await expect(
+    page.getByText("The related Pod is crashing [E2].", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Approved investigation scope (2 resources)", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(chats).toBe(1);
+  const child = page
+    .locator(".evidence-list details")
+    .filter({ hasText: "Pod/web-pod" });
+  await child.locator("summary").click();
+  await child.getByRole("button", { name: "Inspect target" }).click();
+  await expect(page.getByRole("dialog")).toContainText("web-pod");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page
+    .getByRole("checkbox", {
+      name: "Include confirmed related resources",
+      exact: false,
+    })
+    .uncheck();
+  await expect(
+    page.getByText("The related Pod is crashing [E2].", { exact: true }),
+  ).toHaveCount(0);
+});

@@ -14,11 +14,11 @@ npm run format:check
 
 Go tests cover inventory synchronization and shutdown, graph relationships, authorization, provider isolation, log bounds/redaction, consent, evidence, rate limits, and cancellation. They use Kubernetes test clients and HTTP test servers; no running cluster or model is required.
 
-The OpenRouter settings browser test uses API fixtures and needs only the Vite dev server:
+Browser fixtures for provider settings, health findings, resource metrics and related investigations need only the Vite dev server:
 
 ```sh
 # With npm run dev running on its default port:
-CB_TEST_URL=http://127.0.0.1:5173 npm run test:e2e -- provider-settings.spec.ts health.spec.ts metrics.spec.ts
+CB_TEST_URL=http://127.0.0.1:5173 npm run test:e2e -- provider-settings.spec.ts health.spec.ts metrics.spec.ts related-investigation.spec.ts
 ```
 
 The Go adapter tests exercise the official SDK with controlled HTTP responses, including free-price routing, credential isolation, rate limits, cancellation and incomplete streams. To check the live public catalog without a key or cluster data:
@@ -57,6 +57,8 @@ For live inference, run a local backend with logs enabled, an approved Ollama en
 ## Tested environment
 
 Inventory, Helm installation/upgrades, RBAC, logs, and browser flows have been exercised on a single-node Kubernetes 1.34 kind cluster. Live inference was tested with Ollama 0.12.10 and `gemma3:1b` through a local backend; Pod inventory/log access was tested separately using the chart's ServiceAccount.
+
+Related investigations are tested end-to-end through the HTTP/SSE boundary with a controlled provider and Kubernetes inventory, including consent, scope changes, identity checks, bounds and child evidence. Browser fixtures cover scope review, streaming and child-resource inspection.
 
 Current metrics collection is covered with Kubernetes test clients, HTTP integration tests and browser fixtures. A live Metrics Server installation has not yet been verified.
 

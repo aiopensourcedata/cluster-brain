@@ -5,6 +5,7 @@ import {
   request,
   streamInvestigation,
   type AIConfig,
+  type InvestigationScope,
   type ChatTurn,
   type ToolObservation,
   type Evidence,
@@ -32,6 +33,11 @@ export function Assistant({
     [question, setQuestion] = useState(""),
     [consent, setConsent] = useState(false),
     [logs, setLogs] = useState(false),
+    [related, setRelated] = useState(false),
+    [scope, setScope] = useState<InvestigationScope>(),
+    [scopeError, setScopeError] = useState(""),
+    [scopeLoading, setScopeLoading] = useState(false),
+    [scopeRefresh, setScopeRefresh] = useState(0),
     [turns, setTurns] = useState<ChatTurn[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -82,12 +88,54 @@ export function Assistant({
     }
   }, [contextualTarget]);
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (!active || !related || !target) {
+      setScope(undefined);
+      return;
+    }
+    const c = new AbortController();
+    setScope(undefined);
+    setScopeError("");
+    setScopeLoading(true);
+    setConsent(false);
+    setLogs(false);
+    request<InvestigationScope>(
+      "ai/scope?" +
+        new URLSearchParams({
+          kind: target.kind,
+          namespace: target.namespace,
+          name: target.name,
+        }),
+      token,
+      c.signal,
+    )
+      .then((value) => {
+        if (!c.signal.aborted) {
+          setScope(value);
+          setTurns([]);
+        }
+      })
+      .catch((e) => {
+        if (!c.signal.aborted) setScopeError((e as Error).message);
+      })
+      .finally(() => {
+        if (!c.signal.aborted) setScopeLoading(false);
+      });
+    return () => c.abort();
+  }, [active, related, target?.id, token, scopeRefresh]);
   const patch = (index: number, change: (turn: ChatTurn) => ChatTurn) =>
     setTurns((old) =>
       old.map((turn, i) => (i === index ? change(turn) : turn)),
     );
   async function send() {
-    if (!target || !consent || busy || !config?.enabled || turns.length >= 20)
+    if (
+      !target ||
+      !consent ||
+      busy ||
+      !config?.enabled ||
+      turns.length >= 20 ||
+      (related && (!scope || scopeLoading))
+    )
       return;
     const c = new AbortController();
     controller.current = c;
@@ -127,11 +175,15 @@ export function Assistant({
           },
           shareContext: consent,
           includeLogs: logs,
+          includeRelated: related,
+          ...(related ? { scopeVersion: scope?.version } : {}),
           history,
         },
         c.signal,
         (event, data) => {
           const payload = data as Record<string, unknown>;
+          if (event === "scope")
+            patch(index, (t) => ({ ...t, scope: data as InvestigationScope }));
           if (event === "progress")
             patch(index, (t) => ({ ...t, progress: String(payload.message) }));
           if (event === "evidence")
@@ -224,6 +276,7 @@ export function Assistant({
           onValueChange={(id) => {
             setTarget(choices.find((r) => r.id === id));
             setConsent(false);
+            setLogs(false);
             setTurns([]);
           }}
         >
@@ -243,6 +296,68 @@ export function Assistant({
           Showing up to 200 resources. Use the namespace filter or open
           “Investigate” from resource details.
         </small>
+        <label className="check-label">
+          <Checkbox
+            checked={related}
+            disabled={!config?.enabled || busy}
+            onCheckedChange={(v) => {
+              setRelated(v === true);
+              setConsent(false);
+              setLogs(false);
+              setTurns([]);
+              setScope(undefined);
+            }}
+          />{" "}
+          Include confirmed related resources (review scope below)
+        </label>
+        {related && (
+          <div className="investigation-scope">
+            <h3>Investigation scope</h3>
+            {scopeLoading && <p>Loading confirmed relationships…</p>}
+            {scopeError && (
+              <p className="form-error" role="alert">
+                {scopeError}
+              </p>
+            )}
+            {scope && (
+              <>
+                <p>
+                  Up to eight resources, within three confirmed relationship
+                  hops:
+                </p>
+                <ul>
+                  {scope.resources.map((resource) => (
+                    <li key={resource.id}>
+                      {resource.kind}/
+                      {resource.namespace && `${resource.namespace}/`}
+                      {resource.name}
+                    </li>
+                  ))}
+                </ul>
+                <p className="muted">{scope.notice}</p>
+                {(scope.partial || scope.truncated) && (
+                  <p className="notice">
+                    Scope or inventory is incomplete. Other resources may have
+                    relevant evidence.
+                  </p>
+                )}
+              </>
+            )}
+            <Button
+              type="button"
+              variant="soft"
+              disabled={busy || scopeLoading || !target}
+              onClick={() => {
+                setConsent(false);
+                setLogs(false);
+                setTurns([]);
+                setScopeRefresh((v) => v + 1);
+              }}
+            >
+              Refresh scope
+            </Button>
+          </div>
+        )}
         <label htmlFor="investigation-question">Your question</label>
         <TextArea
           id="investigation-question"
@@ -257,7 +372,9 @@ export function Assistant({
         <label className="check-label">
           <Checkbox
             checked={consent}
-            disabled={!config?.enabled || busy}
+            disabled={
+              !config?.enabled || busy || (related && (!scope || scopeLoading))
+            }
             onCheckedChange={(v) => setConsent(v === true)}
           />{" "}
           Send sanitized resource evidence and recent chat context to{" "}
@@ -267,10 +384,18 @@ export function Assistant({
         <label className="check-label">
           <Checkbox
             checked={logs}
-            disabled={!config?.logsEnabled || target?.kind !== "Pod" || busy}
+            disabled={
+              !config?.logsEnabled ||
+              busy ||
+              (related
+                ? !scope?.resources.some((resource) => resource.kind === "Pod")
+                : target?.kind !== "Pod")
+            }
             onCheckedChange={(v) => setLogs(v === true)}
           />{" "}
-          Also share recent sanitized logs (Pod target; separate opt-in).
+          {related
+            ? "Also share recent sanitized logs from Pods in this scope (separate opt-in)."
+            : "Also share recent sanitized logs (Pod target; separate opt-in)."}
         </label>
         <p className="muted">
           {config?.provider === "openrouter"
@@ -285,6 +410,7 @@ export function Assistant({
               !config?.enabled ||
               !target ||
               !consent ||
+              (related && (!scope || scopeLoading)) ||
               !question.trim() ||
               turns.length >= 20 ||
               busy
@@ -324,6 +450,27 @@ export function Assistant({
                   </p>
                 ))}
               </div>
+            )}
+            {turn.scope && (
+              <details>
+                <summary>
+                  Approved investigation scope ({turn.scope.resources.length}{" "}
+                  resources)
+                </summary>
+                <ul>
+                  {turn.scope.resources.map((resource) => (
+                    <li key={resource.id}>
+                      {resource.kind}/
+                      {resource.namespace && `${resource.namespace}/`}
+                      {resource.name}
+                    </li>
+                  ))}
+                </ul>
+                <p className="muted">
+                  Approved resources may have missing or truncated evidence;
+                  inspect the tool outputs below.
+                </p>
+              </details>
             )}
             <h4>Model interpretation</h4>
             <div className="model-answer">
@@ -368,7 +515,10 @@ export function Assistant({
                         size="1"
                         variant="soft"
                         onClick={() => {
-                          const r = resources.find(
+                          const r = [
+                            ...(turn.scope?.resources ?? []),
+                            ...resources,
+                          ].find(
                             (r) =>
                               r.kind === e.target.kind &&
                               r.namespace === e.target.namespace &&

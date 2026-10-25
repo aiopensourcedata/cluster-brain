@@ -103,6 +103,17 @@ func (s *Store) SyncStatus() (bool, map[string]bool, map[string]string) {
 	}
 	return ready, states, warnings
 }
+
+// Get returns an isolated snapshot without copying unrelated resources.
+func (s *Store) Get(kind, namespace, name string) (*unstructured.Unstructured, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	u, ok := s.objects[ID(kind, namespace, name)]
+	if !ok {
+		return nil, false
+	}
+	return u.DeepCopy(), true
+}
 func (s *Store) Objects() []*unstructured.Unstructured {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

@@ -141,6 +141,30 @@ func (s *Server) intelligence(w http.ResponseWriter, r *http.Request) bool {
 		}
 		write(w, 200, map[string]interface{}{"items": ids, "models": models})
 		return true
+	case "/api/v1/ai/scope":
+		if r.Method != "GET" {
+			fail(w, 405, "method_not_allowed", "Use GET to preview investigation scope")
+			return true
+		}
+		if s.AI == nil {
+			fail(w, 503, "ai_unavailable", "AI service is unavailable")
+			return true
+		}
+		target := tools.Target{Kind: r.URL.Query().Get("kind"), Namespace: r.URL.Query().Get("namespace"), Name: r.URL.Query().Get("name")}
+		scope, err := s.AI.Preview(principal, target)
+		if err != nil {
+			status := 400
+			if errors.Is(err, tools.ErrNotFound) {
+				status = 404
+			}
+			if errors.Is(err, tools.ErrForbidden) {
+				status = 403
+			}
+			fail(w, status, "scope_unavailable", err.Error())
+			return true
+		}
+		write(w, 200, scope)
+		return true
 	case "/api/v1/ai/chat":
 		if r.Method != "POST" {
 			fail(w, 405, "method_not_allowed", "Use POST to start an investigation")
@@ -158,6 +182,9 @@ func (s *Server) intelligence(w http.ResponseWriter, r *http.Request) bool {
 			status := 400
 			if errors.Is(err, ai.ErrDisabled) {
 				status = 503
+			}
+			if errors.Is(err, tools.ErrScopeChanged) {
+				status = 409
 			}
 			if errors.Is(err, tools.ErrNotFound) {
 				status = 404

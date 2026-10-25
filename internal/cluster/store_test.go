@@ -97,3 +97,20 @@ func waitFor(t *testing.T, f func() bool) {
 	}
 	t.Fatal("timed out")
 }
+
+func TestGetReturnsIsolatedSnapshot(t *testing.T) {
+	store := New()
+	store.Upsert("Pod", &unstructured.Unstructured{Object: map[string]interface{}{"metadata": map[string]interface{}{"name": "app", "namespace": "team"}}})
+	u, ok := store.Get("Pod", "team", "app")
+	if !ok {
+		t.Fatal("cached object missing")
+	}
+	u.SetName("changed")
+	current, _ := store.Get("Pod", "team", "app")
+	if current.GetName() != "app" {
+		t.Fatal("caller mutated cache")
+	}
+	if _, ok := store.Get("Pod", "other", "app"); ok {
+		t.Fatal("lookup crossed namespace")
+	}
+}
