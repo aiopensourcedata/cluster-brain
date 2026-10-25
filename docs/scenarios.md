@@ -132,9 +132,18 @@ timeout, cancellation, authorization mismatches, artifact sanitization, image
 metadata and namespace cleanup. The fixture image was built and run as a non-root,
 read-only container: `/`, `/ready`, `/live` returned 200 and `/absent` returned 404.
 
-The latest disposable Kubernetes 1.34 kind bootstrap failed before API startup:
-systemd reported `Failed to create control group inotify object: Too many open files`.
-Its failed test node was removed; existing clusters and host limits were untouched.
-Consequently the five-phase runner, real observer RBAC and recovery behavior are
-**not yet verified on a live cluster**. Resolve host capacity separately or run
-on another suitable development machine. No live result set is included.
+A live single-node Kubernetes 1.34 kind run completed on 2026-10-25: all five
+phases were verified, all five exported bundles passed offline validation, and
+the owned namespace was deleted. The cluster remained running with a Ready node.
+The full run took about 55 seconds including setup and cleanup; this is not a
+recovery-performance measurement. The observer's authorization gate completed;
+individual access-review responses were not archived separately.
+
+Four snapshots reported bounded related-scope truncation. The runner binary was
+built from a modified working tree, as recorded in its report; repeat comparison
+runs should use a clean, pinned build. No model was called and no diagnosis
+accuracy was measured. Raw local artifacts remain private and are not committed.
+
+An earlier bootstrap failed allocating a systemd inotify object. After the host
+limits were raised by the operator, the test cluster booted successfully. The
+runner never changes host limits or removes existing clusters.

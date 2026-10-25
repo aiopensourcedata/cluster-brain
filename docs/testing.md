@@ -56,7 +56,7 @@ failure/timeout/cancellation, observer authorization refusal and identity-guarde
 cleanup. A controlled HTTP test verifies that the observer never inherits admin
 credentials or exec plugins. These tests simulate controller outputs and do not
 verify real scheduler/kubelet behavior. See [incident checks](scenarios.md) for
-fixture image commands, artifact format and the pending live kind validation.
+fixture image commands, artifact format and the first successful live kind run.
 
 Browser fixtures for sign-in, themes/layouts, provider settings, health findings, resource metrics and related investigations need only the Vite dev server:
 
@@ -104,7 +104,8 @@ The 0.4.0 production image was built and checked in a temporary container with a
 unreachable Kubernetes endpoint: startup and UI serving worked, `/api/v1/status`
 reported 0.4.0, unauthenticated API access was denied, readiness was 503, optional
 data stayed unavailable/partial, AI was disabled and shutdown exited 0. Chart
-lint passed. This does not verify a live 0.4.0 cluster upgrade.
+lint passed. A subsequent read-only check observed the deployed 0.4.0 image with
+1/1 ready replicas; it did not retest every UI or provider flow.
 
 Inventory, Helm installation/upgrades, RBAC, logs, and browser flows have been exercised on a single-node Kubernetes 1.34 kind cluster. Live inference was tested with Ollama 0.12.10 and `gemma3:1b` through a local backend; Pod inventory/log access was tested separately using the chart's ServiceAccount.
 

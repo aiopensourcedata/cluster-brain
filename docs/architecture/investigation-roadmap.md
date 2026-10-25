@@ -20,8 +20,7 @@ continuous cache freshness. A capture is not a full inference replay yet.
 Implemented by `internal/evidence` and `cmd/investigation`; usage and schema are
 documented in [evidence capture](../investigations.md). Verified with the full Go
 race suite, `go vet`, and builds for both API and CLI. Integration coverage uses
-the authenticated API, real registry, and a controlled provider endpoint. Live
-incident scenarios are not yet implemented or run.
+the authenticated API, real registry, and a controlled provider endpoint. The initial live incident pilot is recorded below.
 
 ## 2. Freshness and identity assessment (offline checks implemented)
 
@@ -89,7 +88,7 @@ The dashboard exposes a format option; capture/import preserve and validate the
 structured object. See [structured answers](../structured-answers.md). Semantic
 correctness and live model compatibility remain unverified.
 
-## 5. Reproducible incident harness (initial pilot implemented; live validation pending)
+## 5. Reproducible incident harness (initial live pilot verified)
 
 Evaluate reuse of AIOpsLab/ITBench before building deployment and fault plumbing.
 Start with one disposable application and a few controlled failure scenarios;
@@ -109,10 +108,16 @@ failure and recovery checks, with UID-guarded cleanup and a separate read-only
 observer. It exports evidence-only bundles and private controller outcomes; no
 model is called. See [usage and limits](../scenarios.md),
 [tooling decision](scenario-tooling.md), and [security](../security/scenarios.md).
-Controlled client tests and a real fixture-container smoke passed. A new kind
-node could not boot because of an inotify allocation failure; live lifecycle/RBAC
-validation remains pending. Additional applications, model capture, missing-data
-cases and external adapters are not implemented by this pilot.
+Controlled client tests, a fixture-container smoke, and a live Kubernetes 1.34
+kind run passed. The live run verified all five phases, passed the observer access
+review gate, and deleted its namespace. Scope bounds and modified-build provenance
+limit the result; see the scenario documentation. Additional applications, model
+capture, missing-data cases and external adapters remain work.
+
+The next slice is a fixed-context interpretation of saved evidence-only bundles.
+It must exclude controller plans, outcomes and filenames from model input, retain
+source timestamps, require sharing consent, and save validated structured answers
+or explicit failures separately. This does not replace live retrieval comparisons.
 
 ## 6. Comparisons, validation, and open artifacts
 

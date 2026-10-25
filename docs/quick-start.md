@@ -74,7 +74,7 @@ On the Linux Docker host, inspect the inotify limits:
 sysctl fs.inotify.max_user_instances fs.inotify.max_user_watches
 ```
 
-The last test-node boot failed while allocating an inotify object. On this host
+An earlier test-node boot failed while allocating an inotify object. On this host
 the values were 128 instances and 65536 watches. If they are still below these
 values, kind documents this temporary host adjustment:
 
@@ -86,7 +86,8 @@ sudo sysctl -w fs.inotify.max_user_watches=524288
 These are host-wide changes until reboot; they raise limits and do not restart
 Docker or stop clusters. Keep any already-higher settings. See
 [kind's troubleshooting guide](https://kind.sigs.k8s.io/docs/user/known-issues/#pod-errors-due-to-too-many-open-files).
-This adjustment is a documented next attempt, not a verified fix for this host.
+The next test cluster booted successfully after the operator raised these limits.
+The runner does not apply host changes itself.
 
 ## 6. Run the incident checks
 

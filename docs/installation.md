@@ -26,7 +26,7 @@ Build and load/push the new image before upgrading. Version 0.4.0 adds evidence 
 Keep the same existing Secret to preserve access; chart upgrades never generate a new token. To rotate, replace the Secret's `token` data and run `kubectl -n cluster-brain rollout restart deployment/cluster-brain`; environment credentials change only after Pods restart. Existing sessions must reconnect with the new token. In-memory inventory is rebuilt after every restart. Helm rollback can restore manifests but cannot restore the old contents of an externally managed Secret.
 
 The 0.4.0 image build and disconnected startup/authentication/shutdown checks
-passed. A live 0.4.0 cluster upgrade has not been verified. For a short sequence
+passed. The deployed 0.4.0 image was subsequently observed with 1/1 ready replicas; full UI/provider regression checks were not repeated. For a short sequence
 with explicit kind context selection, see the [quick walkthrough](quick-start.md).
 
 ## Troubleshooting
