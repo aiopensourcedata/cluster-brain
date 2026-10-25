@@ -163,7 +163,7 @@ func (r *Registry) ExecuteInScope(ctx context.Context, p policy.Principal, name 
 			resources = append(resources, map[string]string{"id": resource.ID, "kind": resource.Kind, "status": resource.Status})
 		}
 		data, err := encodeData(map[string]interface{}{"resources": resources, "relationships": scope.Relationships, "truncated": scope.Truncated, "partial": scope.Partial}, known...)
-		return Evidence{Tool: name, Target: t, Version: u.GetResourceVersion(), CollectedAt: time.Now().UTC(), Data: data, Notice: scope.Notice}, err
+		return Evidence{Tool: name, Target: t, Version: u.GetResourceVersion(), UID: string(u.GetUID()), Source: "reviewed-scope", CollectedAt: time.Now().UTC(), Data: data, Notice: scope.Notice}, err
 	}
 	e, err := r.execute(ctx, p, name, t, logs, u, scope.UIDs, known...)
 	if err != nil {

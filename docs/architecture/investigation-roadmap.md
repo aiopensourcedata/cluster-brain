@@ -4,7 +4,7 @@ This roadmap strengthens investigation reliability and repeatable testing. The
 dashboard remains useful without AI. Validation runs are opt-in, read-only on
 the investigation side, and must not change production clusters.
 
-## 1. Versioned evidence capture (in progress)
+## 1. Versioned evidence capture (implemented)
 
 Add resource identity and collection-source provenance to tool evidence. Emit
 non-secret run metadata through the existing authenticated investigation stream.
@@ -16,6 +16,12 @@ truncation and unavailable evidence; reject incomplete streams and unsupported
 schemas; never overwrite output files; test credential exclusion and bounds.
 Inspection measures citation references and collection age, not semantic truth or
 continuous cache freshness. A capture is not a full inference replay yet.
+
+Implemented by `internal/evidence` and `cmd/investigation`; usage and schema are
+documented in [evidence capture](../investigations.md). Verified with the full Go
+race suite, `go vet`, and builds for both API and CLI. Integration coverage uses
+the authenticated API, real registry, and a controlled provider endpoint; live
+live incident scenarios are not yet implemented or run.
 
 ## 2. Freshness and identity assessment
 

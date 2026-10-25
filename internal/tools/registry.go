@@ -54,6 +54,8 @@ type Evidence struct {
 	Target      Target          `json:"target"`
 	CollectedAt time.Time       `json:"collectedAt"`
 	Version     string          `json:"version"`
+	UID         string          `json:"uid,omitempty"`
+	Source      string          `json:"source,omitempty"`
 	Data        json.RawMessage `json:"data"`
 	Notice      string          `json:"notice,omitempty"`
 }
@@ -117,7 +119,7 @@ func (r *Registry) Execute(ctx context.Context, p policy.Principal, name string,
 }
 func (r *Registry) execute(ctx context.Context, p policy.Principal, name string, t Target, shareLogs bool, u *unstructured.Unstructured, approved map[string]string, known ...string) (Evidence, error) {
 	var err error
-	e := Evidence{Tool: name, Target: t, CollectedAt: time.Now().UTC(), Version: u.GetResourceVersion()}
+	e := Evidence{Tool: name, Target: t, CollectedAt: time.Now().UTC(), Version: u.GetResourceVersion(), UID: string(u.GetUID()), Source: "kubernetes-informer-cache"}
 	var data interface{}
 	switch name {
 	case "resource_status":
@@ -197,6 +199,7 @@ func (r *Registry) execute(ctx context.Context, p policy.Principal, name string,
 		data = map[string]interface{}{"current": cluster.Summary(u), "replicaSets": sets}
 		e.Notice = "Current revision and at most 20 retained owned ReplicaSets only; no durable rollout or change history."
 	case "logs":
+		e.Source = "kubernetes-pod-logs"
 		if !shareLogs {
 			return Evidence{}, ErrForbidden
 		}
@@ -220,12 +223,14 @@ func (r *Registry) execute(ctx context.Context, p policy.Principal, name string,
 		}
 		data = result
 	case "metrics":
+		e.Source = "metrics-cache"
 		if t.Kind != "Pod" && t.Kind != "Node" {
 			data = map[string]string{"status": "not_applicable", "reason": "Current metrics are available for Pod and Node targets; inspect related Pods for workloads"}
 		} else {
 			data = r.Metrics.Snapshot(t.Kind, t.Namespace, t.Name, 1, 0)
 		}
 	case "recent_changes":
+		e.Source = "unavailable"
 		data = map[string]string{"status": "unavailable", "reason": "Durable history is not enabled"}
 	default:
 		return Evidence{}, errors.New("unknown investigation tool")

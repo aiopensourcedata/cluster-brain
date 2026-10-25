@@ -56,6 +56,8 @@ For other clusters, push the image to your registry and set `image.repository` a
 - [Installation and upgrades](docs/installation.md)
 - [Local development](docs/development.md) and [testing](docs/testing.md)
 - [AI provider and log configuration](docs/ai.md)
+- [Evidence capture and offline inspection](docs/investigations.md)
+- [Reliable investigation roadmap](docs/architecture/investigation-roadmap.md)
 - [API](docs/api.md) and [architecture](docs/architecture/overview.md)
 - [Project comparison](docs/architecture/competitive-analysis.md)
 - [Security](docs/security/threat-model.md) and [permissions](docs/security/permissions.md)

@@ -14,6 +14,13 @@ npm run format:check
 
 Go tests cover inventory synchronization and shutdown, graph relationships, authorization, provider isolation, log bounds/redaction, consent, evidence, rate limits, and cancellation. They use Kubernetes test clients and HTTP test servers; no running cluster or model is required.
 
+`cmd/investigation` tests exercise capture and offline inspection through the
+authenticated API, real tool registry, and Ollama SDK against a controlled HTTP
+provider. They cover terminal provider failures, private files, overwrite refusal,
+consent, redirects, authentication and incomplete streams. `internal/evidence`
+tests cover schema validation, bounds, provenance and structural inspection.
+These are controlled integration checks, not live incident or accuracy results.
+
 Browser fixtures for sign-in, themes/layouts, provider settings, health findings, resource metrics and related investigations need only the Vite dev server:
 
 ```sh

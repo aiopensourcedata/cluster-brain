@@ -213,7 +213,7 @@ func (s *Server) intelligence(w http.ResponseWriter, r *http.Request) bool {
 			return r.Context().Err()
 		}
 		if err := s.AI.Investigate(r.Context(), principal, input, emit); err != nil && r.Context().Err() == nil {
-			_ = emit("error", map[string]string{"message": s.AI.Redact(err.Error())})
+			_ = emit("error", map[string]interface{}{"message": s.AI.Redact(err.Error()), "finishedAt": time.Now().UTC()})
 		}
 		return true
 	}

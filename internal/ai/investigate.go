@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aiopensourcedata/cluster-brain/internal/evidence"
 	"github.com/aiopensourcedata/cluster-brain/internal/policy"
 	"github.com/aiopensourcedata/cluster-brain/internal/sanitize"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
@@ -162,6 +164,17 @@ func (s *Service) Investigate(ctx context.Context, p policy.Principal, r Investi
 	safeTarget.Name = sanitize.Text(safeTarget.Name, known...)
 	safeTarget.Namespace = sanitize.Text(safeTarget.Namespace, known...)
 	question := sanitize.Text(r.Question, known...)
+	scopeVersion := ""
+	if r.IncludeRelated {
+		scopeVersion = scope.Version
+	}
+	if err := emit("run", evidence.Run{
+		SchemaVersion: evidence.SchemaVersion, ID: rand.Text(), StartedAt: time.Now().UTC(), Target: safeTarget,
+		Provider: cfg.Provider, ModelRequested: sanitize.Text(cfg.Model, known...), ContextTokens: cfg.ContextTokens,
+		IncludeLogs: r.IncludeLogs, IncludeRelated: r.IncludeRelated, ScopeVersion: scopeVersion,
+	}); err != nil {
+		return err
+	}
 	if r.IncludeRelated {
 		public, err := scope.Public(known...)
 		if err != nil {
@@ -278,7 +291,7 @@ func (s *Service) Investigate(ctx context.Context, p policy.Principal, r Investi
 			break
 		}
 	}
-	return emit("done", map[string]interface{}{"warnings": warnings, "target": safeTarget, "evidenceCount": len(evidence)})
+	return emit("done", map[string]interface{}{"warnings": warnings, "target": safeTarget, "evidenceCount": len(evidence), "finishedAt": time.Now().UTC()})
 }
 func selectTools(raw string, err error, logs bool) []string {
 	plan := struct {
