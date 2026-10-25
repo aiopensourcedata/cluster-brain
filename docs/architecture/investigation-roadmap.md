@@ -111,7 +111,7 @@ model is called. See [usage and limits](../scenarios.md),
 Controlled client tests, a fixture-container smoke, and a live Kubernetes 1.34
 kind run passed. The live run verified all five phases, passed the observer access
 review gate, and deleted its namespace. Scope bounds and modified-build provenance
-limit the result; see the scenario documentation. Additional applications, model
+limit the result; see the scenario documentation. Additional applications, live model
 capture, missing-data cases and external adapters remain work.
 
 The source-built `investigation diagnose` command now provides a fixed-context
@@ -121,6 +121,11 @@ capture timestamps, requires sharing consent, and saves validated structured
 answers or explicit failures separately. It has no Kubernetes client. See
 [snapshot diagnosis](../snapshot-diagnosis.md). This does not replace live-phase
 capture, retrieval comparisons or independent semantic annotation.
+
+Two clean-build local snapshot attempts reached the inference deadline without a
+valid diagnosis; failures were preserved separately. A successful live provider
+run remains necessary before diagnosis comparisons. See the snapshot guide for
+the executed checks and limits.
 
 ## 6. Comparisons, validation, and open artifacts
 

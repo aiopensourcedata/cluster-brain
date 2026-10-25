@@ -66,6 +66,11 @@ output creation and compact-input fingerprints. These tests do not establish
 live model compatibility or diagnostic correctness. See
 [snapshot diagnosis](snapshot-diagnosis.md).
 
+Two subsequent live snapshot interpretations with Ollama 0.12.10 / `gemma3:1b`
+and zero reported VRAM allocation reached the 120-second limit. Failed results
+were preserved with clean build provenance. This verifies timeout recording,
+not successful live structured interpretation; see the linked executed checks.
+
 Browser fixtures for sign-in, themes/layouts, provider settings, health findings, resource metrics and related investigations need only the Vite dev server:
 
 ```sh

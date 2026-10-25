@@ -106,3 +106,25 @@ Live-phase model capture, retrieval-strategy comparisons, independent outcome
 annotation and automated scoring remain separate follow-up work. This local CLI
 does not inherit dashboard installation settings or its HTTP rate limiter;
 the operator controls invocations and sharing consent.
+
+## Executed checks
+
+The full Go race suite passed during implementation. Final changes passed the
+affected AI/CLI race tests, `go vet ./...`, and all three binary builds. The
+controlled SDK tests cover valid assessments, abstention, invalid output and
+provider errors; they do not measure diagnosis accuracy.
+
+On 2026-10-25, two separate local Ollama 0.12.10 / `gemma3:1b` attempts used the
+saved readiness-failure snapshot and clean CLI build `a0d55c6`. The projected
+input was about 13 KiB with a 16384-token requested context. Ollama reported a
+loaded model with zero VRAM allocation. Both attempts hit the 120-second deadline
+and saved `timed_out` results with the same input hash and `buildModified: false`.
+No valid diagnosis was produced. An earlier sandbox-restricted attempt failed
+immediately and was retained separately; it is not a model-quality result.
+
+These attempts verify bounded failure recording, not successful live-model
+interpretation or the cause of the timeout. Raw local artifacts remain private
+and uncommitted. Live OpenRouter inference has not been tested by this command.
+A successful live provider run and independent review of its claims are still
+required before comparing diagnosis outcomes. Do not count failed provider runs
+as successful diagnoses or omit them from subsequent comparisons.
