@@ -52,9 +52,53 @@ test("review related scope, consent, stream evidence and inspect a child", async
         version: "1",
         data: { resource: pod },
       };
+      const entryBytes = JSON.stringify(evidence).length;
       const events = [
+        [
+          "run",
+          {
+            schemaVersion: "cluster-brain/evidence/v1",
+            id: "fixture-run",
+            startedAt: evidence.collectedAt,
+            target: scope.root,
+            provider: "ollama",
+            modelRequested: "test",
+            contextTokens: 4096,
+            includeLogs: false,
+            includeRelated: true,
+            scopeVersion: scope.version,
+            retrievalStrategy: "status-first-v1",
+          },
+        ],
         ["scope", scope],
         ["evidence", evidence],
+        [
+          "retrieval",
+          {
+            strategy: "status-first-v1",
+            byteBudget: 4096,
+            maxToolCalls: 23,
+            plannedCalls: 1,
+            attemptedCalls: 1,
+            evidenceBytes: JSON.stringify([evidence]).length,
+            returnedBytes: entryBytes,
+            elapsedMillis: 1,
+            stopReason: "completed",
+            records: [
+              {
+                attempted: true,
+                tool: evidence.tool,
+                target: evidence.target,
+                selectionReason: "approved_status",
+                outcome: "included",
+                evidenceId: evidence.id,
+                returnedBytes: entryBytes,
+                includedBytes: entryBytes,
+                elapsedMillis: 1,
+              },
+            ],
+          },
+        ],
         [
           "observation",
           {

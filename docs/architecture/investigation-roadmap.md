@@ -45,10 +45,10 @@ Single-target tools now check the original UID before every invocation, matching
 the related-scope identity guard. Replacement objects yield unavailable evidence;
 they are not automatically approved. These cache checks are not atomic with
 upstream log requests. Offline conflict findings do not automatically refresh
-evidence, choose a winning version, or change the model answer. Live refresh and
-retry decisions remain part of bounded retrieval in stage 3.
+evidence, choose a winning version, or change the model answer. Bounded cache
+version rechecks are implemented by stage 3; synchronous API refresh is deferred.
 
-## 3. Budgeted evidence retrieval
+## 3. Budgeted evidence retrieval (implemented)
 
 Keep current retrieval as a named baseline. Add a deterministic strategy that
 prioritizes relevant status, warnings, and counter-evidence within approved scope.
@@ -58,6 +58,18 @@ scope silently; ask for new approval when the relevant dependency is outside it.
 Acceptance: reproducible strategy comparisons using the same scope and budgets;
 tests for deterministic ordering, exhaustion, cancellation, and denied access.
 Token estimates must be distinguished from measured provider token usage.
+
+The default `status-first-v1` retains existing ordering; opt-in `priority-v1`
+checks root/affected resources, a healthy comparison peer when available, and
+warnings before larger optional output. Both enforce exact serialized evidence
+byte limits and the same maximum registry calls. Priority schedules at most one
+UID-pinned cache status recheck per resource when tool versions differ; it cannot
+expand approved scope or refresh unavailable upstream sources.
+
+SSE/capture/inspection now preserve structured collection records with attempts,
+omissions, timings, byte counters and stopping reasons. Bounds and counters are
+validated on import. See [retrieval](../retrieval.md). No strategy quality or
+performance advantage is established by controlled integration checks alone.
 
 ## 4. Structured diagnostic claims
 

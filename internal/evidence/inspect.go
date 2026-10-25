@@ -9,6 +9,7 @@ import (
 // Inspection is deliberately structural. Collection age says nothing about how
 // recently an informer or upstream metrics source actually observed a resource.
 type Inspection struct {
+	Retrieval               *Retrieval `json:"retrieval,omitempty"`
 	Assessment              Assessment `json:"assessment"`
 	RunID                   string     `json:"runId"`
 	Outcome                 string     `json:"outcome"`
@@ -86,5 +87,6 @@ func InspectWithPolicy(b Bundle, policy AssessmentPolicy) (Inspection, error) {
 		return Inspection{}, err
 	}
 	r.Assessment = assessment
+	r.Retrieval = b.Retrieval
 	return r, nil
 }

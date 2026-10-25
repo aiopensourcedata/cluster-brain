@@ -8,12 +8,12 @@ Implemented:
 - Reviewed related-resource investigations with scope fingerprints, bounded tools and per-resource evidence.
 - Read-only Helm deployment with operator-token authentication.
 - Optional Pod logs and Ollama/OpenRouter investigations with bounded tools, evidence references, and cancellation.
+- Versioned evidence capture, offline freshness/identity checks, and budgeted retrieval with collection records.
 
 Next priorities:
 
-Follow the [reliable investigation roadmap](investigation-roadmap.md): versioned
-evidence capture, freshness assessment, budgeted retrieval, structured claims,
-and a repeatable incident harness with comparable baselines.
+Continue the [reliable investigation roadmap](investigation-roadmap.md) with
+structured claims and a repeatable incident harness with comparable baselines.
 
 Durable history, OIDC/namespace-scoped authorization, and additional integrations
 remain product backlog items; they are not prerequisites for offline evaluation.

@@ -40,11 +40,15 @@ func inputs(t *testing.T) (string, string, string) {
 // cluster or model is required; diagnostic accuracy is checked separately.
 func TestCaptureAndInspectAcrossAPI(t *testing.T) {
 	t.Setenv("OLLAMA_AUTH", "false")
-	for _, fail := range []bool{false, true} {
-		t.Run(map[bool]string{false: "success", true: "provider failure"}[fail], func(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		fail     bool
+		strategy string
+	}{{"success", false, ai.StatusFirst}, {"priority", false, ai.Priority}, {"provider failure", true, ai.StatusFirst}} {
+		t.Run(tc.name, func(t *testing.T) {
 			var calls atomic.Int32
 			model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if fail {
+				if tc.fail {
 					http.Error(w, "unavailable", 503)
 					return
 				}
@@ -66,9 +70,19 @@ func TestCaptureAndInspectAcrossAPI(t *testing.T) {
 			server := httptest.NewServer((&api.Server{Store: store, Tools: registry, AI: service, Token: strings.Repeat("t", 32)}).Handler())
 			defer server.Close()
 			request, token, output := inputs(t)
+			if tc.strategy == ai.Priority {
+				raw, _ := os.ReadFile(request)
+				var input map[string]any
+				_ = json.Unmarshal(raw, &input)
+				input["retrievalStrategy"], input["maxToolCalls"], input["evidenceBudgetBytes"] = tc.strategy, 1, 2048
+				raw, _ = json.Marshal(input)
+				if err := os.WriteFile(request, raw, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
 			var stdout bytes.Buffer
 			err := run(context.Background(), []string{"capture", "-url", server.URL, "-request", request, "-token-file", token, "-out", output}, &stdout)
-			if (err != nil) != fail {
+			if (err != nil) != tc.fail {
 				t.Fatalf("unexpected capture result: %v", err)
 			}
 			raw, err := os.ReadFile(output)
@@ -87,6 +101,12 @@ func TestCaptureAndInspectAcrossAPI(t *testing.T) {
 			if len(b.Evidence) == 0 || b.Evidence[0].UID != "uid-app" || b.Evidence[0].Source != "kubernetes-informer-cache" || b.Run.ModelRequested != "fixed-test" {
 				t.Fatal(b)
 			}
+			if b.Retrieval == nil || b.Retrieval.Strategy != tc.strategy || b.Run.RetrievalStrategy != tc.strategy || len(b.Retrieval.Records) == 0 {
+				t.Fatal("missing collection trace", b)
+			}
+			if tc.strategy == ai.Priority && (b.Retrieval.AttemptedCalls != 1 || b.Retrieval.MaxToolCalls != 1 || b.Retrieval.ByteBudget != 2048) {
+				t.Fatal("request bounds were not honored", b.Retrieval)
+			}
 			info, _ := os.Stat(output)
 			if info.Mode().Perm() != 0600 {
 				t.Fatal("export is not private", info.Mode())
@@ -96,7 +116,7 @@ func TestCaptureAndInspectAcrossAPI(t *testing.T) {
 				t.Fatal(err)
 			}
 			var report evidence.Inspection
-			if err := json.Unmarshal(stdout.Bytes(), &report); err != nil || report.EvidenceCount != len(b.Evidence) {
+			if err := json.Unmarshal(stdout.Bytes(), &report); err != nil || report.EvidenceCount != len(b.Evidence) || report.Retrieval == nil {
 				t.Fatal(err, stdout.String())
 			}
 			stdout.Reset()

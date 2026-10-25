@@ -17,17 +17,29 @@ import (
 )
 
 type Investigation struct {
-	IncludeRelated bool         `json:"includeRelated"`
-	ScopeVersion   string       `json:"scopeVersion,omitempty"`
-	Question       string       `json:"question"`
-	Target         tools.Target `json:"target"`
-	ShareContext   bool         `json:"shareContext"`
-	IncludeLogs    bool         `json:"includeLogs"`
-	History        []Message    `json:"history,omitempty"`
+	RetrievalStrategy   string       `json:"retrievalStrategy,omitempty"`
+	EvidenceBudgetBytes int          `json:"evidenceBudgetBytes,omitempty"`
+	MaxToolCalls        int          `json:"maxToolCalls,omitempty"`
+	IncludeRelated      bool         `json:"includeRelated"`
+	ScopeVersion        string       `json:"scopeVersion,omitempty"`
+	Question            string       `json:"question"`
+	Target              tools.Target `json:"target"`
+	ShareContext        bool         `json:"shareContext"`
+	IncludeLogs         bool         `json:"includeLogs"`
+	History             []Message    `json:"history,omitempty"`
 }
 type Emit func(string, interface{}) error
 
 func (r Investigation) Validate() error {
+	if r.RetrievalStrategy != "" && r.RetrievalStrategy != StatusFirst && r.RetrievalStrategy != Priority {
+		return errors.New("retrievalStrategy must be status-first-v1 or priority-v1")
+	}
+	if r.EvidenceBudgetBytes != 0 && (r.EvidenceBudgetBytes < 512 || r.EvidenceBudgetBytes > 32768) {
+		return errors.New("evidenceBudgetBytes must be 512–32768 or omitted")
+	}
+	if r.MaxToolCalls < 0 || r.MaxToolCalls > 23 {
+		return errors.New("maxToolCalls must be 1–23 or omitted")
+	}
 	if r.IncludeRelated {
 		if len(r.ScopeVersion) != 64 {
 			return errors.New("preview and approve the related-resource scope before investigating")
@@ -172,6 +184,7 @@ func (s *Service) Investigate(ctx context.Context, p policy.Principal, r Investi
 		SchemaVersion: evidence.SchemaVersion, ID: rand.Text(), StartedAt: time.Now().UTC(), Target: safeTarget,
 		Provider: cfg.Provider, ModelRequested: sanitize.Text(cfg.Model, known...), ContextTokens: cfg.ContextTokens,
 		IncludeLogs: r.IncludeLogs, IncludeRelated: r.IncludeRelated, ScopeVersion: scopeVersion,
+		RetrievalStrategy: r.strategy(),
 	}); err != nil {
 		return err
 	}
@@ -216,6 +229,9 @@ func (s *Service) Investigate(ctx context.Context, p policy.Principal, r Investi
 		budget -= len(m.Content)
 	}
 	budget = max(512, budget)
+	if r.EvidenceBudgetBytes > 0 {
+		budget = min(budget, r.EvidenceBudgetBytes)
+	}
 	evidence, err = s.collectEvidence(ctx, p, r, scope, plan, known, budget, emit)
 	if err != nil {
 		return err
@@ -287,7 +303,7 @@ func (s *Service) Investigate(ctx context.Context, p policy.Principal, r Investi
 	}
 	for _, item := range evidence {
 		if strings.Contains(string(item.Data), `"status":"truncated"`) {
-			warnings = append(warnings, "Some evidence exceeded the context budget. Inspect resource details or use a larger context budget.")
+			warnings = append(warnings, "Some evidence was omitted or truncated by retrieval limits. Inspect the collection record or resource details.")
 			break
 		}
 	}

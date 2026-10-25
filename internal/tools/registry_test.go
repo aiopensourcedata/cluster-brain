@@ -11,10 +11,16 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-type fakeLogs struct{ calls int }
+type fakeLogs struct {
+	calls  int
+	onRead func()
+}
 
 func (f *fakeLogs) Read(context.Context, cluster.LogRequest) (cluster.LogResult, error) {
 	f.calls++
+	if f.onRead != nil {
+		f.onRead()
+	}
 	return cluster.LogResult{Text: "password=not-shared"}, nil
 }
 func fixture() *Registry {
@@ -100,5 +106,18 @@ func TestSingleResourceToolsPinUIDAndStillAuthorize(t *testing.T) {
 	cancel()
 	if _, err := r.ExecuteForUID(canceled, policy.Operator(), "resource_status", target, "replacement", false); !errors.Is(err, context.Canceled) {
 		t.Fatal("ignored cancellation", err)
+	}
+}
+
+func TestToolDiscardsOutputWhenCachedUIDChangesDuringRead(t *testing.T) {
+	r := fixture()
+	r.Logs.(*fakeLogs).onRead = func() {
+		u, _ := r.Store.Get("Pod", "team", "app")
+		u.SetUID("replacement")
+		r.Store.Upsert("Pod", u)
+	}
+	e, err := r.ExecuteForUID(context.Background(), policy.Operator(), "logs", Target{Kind: "Pod", Namespace: "team", Name: "app"}, "team", true)
+	if !errors.Is(err, ErrScopeChanged) || len(e.Data) != 0 {
+		t.Fatal("output from an overlapping replacement was retained", e, err)
 	}
 }

@@ -266,6 +266,15 @@ func (r *Registry) execute(ctx context.Context, p policy.Principal, name string,
 	default:
 		return Evidence{}, errors.New("unknown investigation tool")
 	}
+	// Some tools consult another cache snapshot or an upstream source. Discard
+	// their result if the target was replaced while the tool was running.
+	current, err := r.Find(p, t)
+	if err != nil {
+		return Evidence{}, err
+	}
+	if current.GetUID() != u.GetUID() {
+		return Evidence{}, ErrScopeChanged
+	}
 	e.Data, err = encodeData(data, known...)
 	if err != nil {
 		return Evidence{}, err

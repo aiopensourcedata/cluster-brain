@@ -57,6 +57,15 @@ func Capture(reader io.Reader) (Bundle, error) {
 				if len(b.Evidence) > 24 {
 					return b, errors.New("too many evidence entries")
 				}
+			case "retrieval":
+				if b.Retrieval != nil {
+					return b, errors.New("duplicate retrieval report")
+				}
+				b.Retrieval = &Retrieval{}
+				err = json.Unmarshal(raw, b.Retrieval)
+				if len(b.Retrieval.Records) > MaxRetrievalRecords {
+					return b, errors.New("too many retrieval records")
+				}
 			case "token":
 				var token struct {
 					Text string `json:"text"`

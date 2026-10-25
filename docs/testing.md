@@ -29,6 +29,18 @@ replacement content is not shared. A controlled Metrics API test verifies sample
 timestamp/window propagation and collector shutdown. No live metrics installation
 or incident scenario is implied by these checks.
 
+Retrieval tests compare deterministic candidate ordering under the same approved
+scope and budgets, check exact serialized evidence bounds, denied access,
+oversized outputs, cancellation, stream failures and bounded version rechecks
+during continued churn. API tests reject invalid options before streaming.
+CLI integration covers both strategies and preserves reports across provider
+failures. Import tests reject inconsistent byte/attempt accounting and invalid
+evidence references. These checks do not measure diagnostic quality or strategy
+performance on live incidents.
+
+The related-investigation browser fixture includes additive `run` and `retrieval`
+events to verify that existing chat rendering and child inspection still work.
+
 Browser fixtures for sign-in, themes/layouts, provider settings, health findings, resource metrics and related investigations need only the Vite dev server:
 
 ```sh

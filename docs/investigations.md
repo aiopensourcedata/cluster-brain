@@ -75,12 +75,13 @@ Schema: `cluster-brain/evidence/v1` (both envelope and run metadata).
 
 | Field | Meaning |
 |---|---|
-| `run` | Random run ID, server start time, target, configured provider/model, context setting, sharing flags and approved scope fingerprint |
+| `run` | Random run ID, server start time, target, configured provider/model, context setting, sharing flags, approved scope fingerprint and retrieval strategy |
 | `finishedAt` | Server terminal-event time; independent of the capture machine's clock |
 | `outcome`, `failure` | Complete or failed stream and sanitized terminal failure message |
 | `scope` | Public reviewed scope, when related resources were requested |
 | `evidence` | Bounded tool results with IDs, target UID/resource version when available, collection time, source, optional upstream `observation`, and notices |
 | `answer`, `warnings` | Sanitized text actually emitted and platform warnings |
+| `retrieval` | Optional strategy, effective limits, attempted/omitted tool records, serialized evidence sizes and collection timings |
 
 The source labels distinguish informer inventory, reviewed scope, Pod logs,
 metrics cache, and unavailable history. UID and resource version identify the
@@ -152,6 +153,10 @@ Git; controlled fixtures must live separately from real captures.
 
 These records support offline inspection, not exact inference replay: resolved
 router model identity, weights/build digests, full prompts, token accounting,
-per-tool attempts/timing, and hidden fault expectations are not recorded yet.
+and hidden fault expectations are not recorded yet.
 No server-side capture history or UI download is introduced. See the
 [roadmap](architecture/investigation-roadmap.md) for the next stages.
+
+See [budgeted retrieval](retrieval.md) for opt-in priority ordering, request limits,
+bounded version rechecks, and collection records. Inspection preserves this
+report when present. The byte counts are not provider token usage.

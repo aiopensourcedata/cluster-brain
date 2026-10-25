@@ -19,16 +19,17 @@ const MaxBundleBytes = 2 << 20
 // Run excludes credentials, endpoints, questions and chat history. ModelRequested
 // is configuration, not a claim about the model ultimately selected by a router.
 type Run struct {
-	SchemaVersion  string       `json:"schemaVersion"`
-	ID             string       `json:"id"`
-	StartedAt      time.Time    `json:"startedAt"`
-	Target         tools.Target `json:"target"`
-	Provider       string       `json:"provider"`
-	ModelRequested string       `json:"modelRequested"`
-	ContextTokens  int          `json:"contextTokens"`
-	IncludeLogs    bool         `json:"includeLogs"`
-	IncludeRelated bool         `json:"includeRelated"`
-	ScopeVersion   string       `json:"scopeVersion,omitempty"`
+	SchemaVersion     string       `json:"schemaVersion"`
+	ID                string       `json:"id"`
+	StartedAt         time.Time    `json:"startedAt"`
+	Target            tools.Target `json:"target"`
+	Provider          string       `json:"provider"`
+	ModelRequested    string       `json:"modelRequested"`
+	ContextTokens     int          `json:"contextTokens"`
+	IncludeLogs       bool         `json:"includeLogs"`
+	IncludeRelated    bool         `json:"includeRelated"`
+	ScopeVersion      string       `json:"scopeVersion,omitempty"`
+	RetrievalStrategy string       `json:"retrievalStrategy,omitempty"`
 }
 
 type Bundle struct {
@@ -41,6 +42,7 @@ type Bundle struct {
 	Answer        string           `json:"answer"`
 	Warnings      []string         `json:"warnings"`
 	Failure       string           `json:"failure,omitempty"`
+	Retrieval     *Retrieval       `json:"retrieval,omitempty"`
 }
 
 var evidenceID = regexp.MustCompile(`^E[1-9][0-9]*$`)
@@ -64,6 +66,9 @@ func (b Bundle) Validate() error {
 	if len(b.Evidence) > 24 || len(b.Answer) > 16<<10 {
 		return errors.New("bundle exceeds investigation bounds")
 	}
+	if b.Retrieval != nil && len(b.Retrieval.Records) > MaxRetrievalRecords {
+		return errors.New("too many retrieval records")
+	}
 	seen := map[string]bool{}
 	for _, e := range b.Evidence {
 		if !evidenceID.MatchString(e.ID) || seen[e.ID] || e.Tool == "" || e.CollectedAt.IsZero() || !json.Valid(e.Data) {
@@ -71,7 +76,7 @@ func (b Bundle) Validate() error {
 		}
 		seen[e.ID] = true
 	}
-	return nil
+	return b.validateRetrieval(seen)
 }
 
 func Decode(r io.Reader) (Bundle, error) {
