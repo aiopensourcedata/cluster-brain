@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import {
   request,
+  APIError,
   type Resource,
   type Status,
   type Overview,
@@ -62,6 +63,7 @@ const kinds = [
 ];
 function App() {
   const [token, setToken] = useState(""),
+    [loginMessage, setLoginMessage] = useState(""),
     [page, setPage] = useState<Page>("Overview"),
     [namespace, setNamespace] = useState(""),
     [namespaces, setNamespaces] = useState<string[]>([]),
@@ -129,6 +131,10 @@ function App() {
           setLastUpdate(new Date().toLocaleTimeString());
         }
       } catch (e) {
+        if (active && e instanceof APIError && e.status === 401) {
+          disconnect("Your access token is no longer valid. Sign in again.");
+          return;
+        }
         if (active && !(e instanceof DOMException && e.name === "AbortError"))
           setError((e as Error).message);
       } finally {
@@ -150,7 +156,32 @@ function App() {
     setKind(p === "Workloads" ? "Deployment" : "");
     setStatusFilter("");
   }
-  if (!token) return <Login onConnect={setToken} />;
+  function disconnect(message = "") {
+    setToken("");
+    setStatus(undefined);
+    setOverview(undefined);
+    setResources([]);
+    setGraph(undefined);
+    setSelected(undefined);
+    setInvestigationTarget(undefined);
+    setNamespaces([]);
+    setNamespace("");
+    setLastUpdate("");
+    setPage("Overview");
+    setError("");
+    setLoginMessage(message);
+  }
+  if (!token)
+    return (
+      <Login
+        message={loginMessage}
+        onConnect={(verified, status) => {
+          setStatus(status);
+          setLoginMessage("");
+          setToken(verified);
+        }}
+      />
+    );
   return (
     <div className="app-shell">
       <aside>
@@ -192,23 +223,7 @@ function App() {
             <small>Kubernetes inventory and diagnostics</small>
           </div>
         </div>
-        <button
-          className="signout"
-          onClick={() => {
-            setToken("");
-            setStatus(undefined);
-            setError("");
-            setOverview(undefined);
-            setResources([]);
-            setGraph(undefined);
-            setSelected(undefined);
-            setInvestigationTarget(undefined);
-            setNamespaces([]);
-            setNamespace("");
-            setLastUpdate("");
-            setPage("Overview");
-          }}
-        >
+        <button className="signout" onClick={() => disconnect()}>
           <LogOut size={16} /> Disconnect
         </button>
       </aside>
@@ -270,7 +285,7 @@ function App() {
             <div className="alert" role="alert">
               <TriangleAlert size={18} />
               {error}{" "}
-              <Button variant="ghost" onClick={() => setToken("")}>
+              <Button variant="ghost" onClick={() => disconnect()}>
                 Reconnect
               </Button>
             </div>

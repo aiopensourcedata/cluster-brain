@@ -64,6 +64,15 @@ export type Graph = {
   truncated: boolean;
   notice: string;
 };
+export class APIError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "APIError";
+  }
+}
 export async function request<T>(
   path: string,
   token: string,
@@ -79,8 +88,14 @@ export async function request<T>(
     body: body ? JSON.stringify(body) : undefined,
     signal,
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error?.message ?? "Request failed");
+  const result = await response.json().catch(() => undefined);
+  if (!response.ok)
+    throw new APIError(
+      response.status,
+      result?.error?.message ?? "Request failed",
+    );
+  if (result === undefined)
+    throw new Error("The server returned an invalid response");
   return result as T;
 }
 
