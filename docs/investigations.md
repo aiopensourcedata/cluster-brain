@@ -82,6 +82,7 @@ Schema: `cluster-brain/evidence/v1` (both envelope and run metadata).
 | `evidence` | Bounded tool results with IDs, target UID/resource version when available, collection time, source, optional upstream `observation`, and notices |
 | `answer`, `warnings` | Sanitized text actually emitted and platform warnings |
 | `retrieval` | Optional strategy, effective limits, attempted/omitted tool records, serialized evidence sizes and collection timings |
+| `diagnosis` | Optional validated structured interpretation; available with `responseFormat: structured-v1` |
 
 The source labels distinguish informer inventory, reviewed scope, Pod logs,
 metrics cache, and unavailable history. UID and resource version identify the
@@ -160,3 +161,9 @@ No server-side capture history or UI download is introduced. See the
 See [budgeted retrieval](retrieval.md) for opt-in priority ordering, request limits,
 bounded version rechecks, and collection records. Inspection preserves this
 report when present. The byte counts are not provider token usage.
+
+To capture structured interpretations, add `responseFormat: structured-v1` to
+the request. Offline inspection summarizes disposition and claim/check counts.
+Complete imports verify the diagnosis and its text projection against recorded
+evidence. See [structured answers](structured-answers.md) for the contract and
+validation limits.

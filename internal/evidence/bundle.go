@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/aiopensourcedata/cluster-brain/internal/diagnosis"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 )
 
@@ -30,19 +31,21 @@ type Run struct {
 	IncludeRelated    bool         `json:"includeRelated"`
 	ScopeVersion      string       `json:"scopeVersion,omitempty"`
 	RetrievalStrategy string       `json:"retrievalStrategy,omitempty"`
+	ResponseFormat    string       `json:"responseFormat,omitempty"`
 }
 
 type Bundle struct {
-	SchemaVersion string           `json:"schemaVersion"`
-	Run           Run              `json:"run"`
-	FinishedAt    time.Time        `json:"finishedAt"`
-	Outcome       string           `json:"outcome"`
-	Scope         json.RawMessage  `json:"scope,omitempty"`
-	Evidence      []tools.Evidence `json:"evidence"`
-	Answer        string           `json:"answer"`
-	Warnings      []string         `json:"warnings"`
-	Failure       string           `json:"failure,omitempty"`
-	Retrieval     *Retrieval       `json:"retrieval,omitempty"`
+	SchemaVersion string            `json:"schemaVersion"`
+	Run           Run               `json:"run"`
+	FinishedAt    time.Time         `json:"finishedAt"`
+	Outcome       string            `json:"outcome"`
+	Scope         json.RawMessage   `json:"scope,omitempty"`
+	Evidence      []tools.Evidence  `json:"evidence"`
+	Answer        string            `json:"answer"`
+	Warnings      []string          `json:"warnings"`
+	Failure       string            `json:"failure,omitempty"`
+	Retrieval     *Retrieval        `json:"retrieval,omitempty"`
+	Diagnosis     *diagnosis.Answer `json:"diagnosis,omitempty"`
 }
 
 var evidenceID = regexp.MustCompile(`^E[1-9][0-9]*$`)
@@ -76,6 +79,22 @@ func (b Bundle) Validate() error {
 		}
 		seen[e.ID] = true
 	}
+	if b.Run.ResponseFormat != "" && b.Run.ResponseFormat != "text" && b.Run.ResponseFormat != "structured-v1" {
+		return errors.New("unsupported run response format")
+	}
+	if b.Diagnosis != nil {
+		if b.Run.ResponseFormat != "structured-v1" {
+			return errors.New("diagnosis does not match run response format")
+		}
+		if err := b.Diagnosis.Validate(b.Evidence); err != nil {
+			return err
+		}
+		if b.Outcome == "complete" && b.Answer != b.Diagnosis.Render() {
+			return errors.New("answer projection does not match structured diagnosis")
+		}
+	} else if b.Run.ResponseFormat == "structured-v1" && b.Outcome == "complete" {
+		return errors.New("completed structured run is missing its diagnosis")
+	}
 	return b.validateRetrieval(seen)
 }
 
@@ -90,6 +109,17 @@ func Decode(r io.Reader) (Bundle, error) {
 	}
 	if err := json.Unmarshal(raw, &b); err != nil {
 		return b, errors.New("invalid evidence bundle JSON")
+	}
+	var envelope struct {
+		Diagnosis json.RawMessage `json:"diagnosis"`
+	}
+	_ = json.Unmarshal(raw, &envelope)
+	if len(envelope.Diagnosis) > 0 && string(envelope.Diagnosis) != "null" {
+		answer, err := diagnosis.Decode(envelope.Diagnosis, b.Evidence)
+		if err != nil {
+			return b, err
+		}
+		b.Diagnosis = &answer
 	}
 	return b, b.Validate()
 }

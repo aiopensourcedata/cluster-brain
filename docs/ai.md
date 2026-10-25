@@ -93,3 +93,5 @@ The server redacts common secret-like assignments, bearer tokens, API key patter
 - **Plan timeout**: a cold model may take longer to load; the safe default tool plan is used if planning fails. The overall deadline still applies.
 - **Incomplete stream / cancelled**: partial output is not a completed investigation. Retry explicitly; configuration updates also cancel in-flight work.
 - **Logs disabled / Forbidden**: enable `features.logs`, verify `get pods/log` RBAC, and select a real Pod/container. Container restarts or missing logs can produce an unavailable result.
+
+Select **Structured answer** to organize model observations, possible causes, uncertainty and next checks. Output appears after validation; malformed output returns an error while keeping collected evidence. Plain streaming remains the default. See [structured answers](structured-answers.md). Reference checks do not establish diagnostic truth, and suggested checks are not executed.

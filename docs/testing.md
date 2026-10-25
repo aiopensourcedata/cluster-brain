@@ -41,6 +41,15 @@ performance on live incidents.
 The related-investigation browser fixture includes additive `run` and `retrieval`
 events to verify that existing chat rendering and child inspection still work.
 
+Structured answer checks cover bounded/strict JSON, duplicate and unknown fields,
+missing references, unavailable causal support, redaction, abstention and readable
+projection consistency. Service tests verify buffering, cancellation and delivery
+failure without unvalidated output. HTTP tests use the official Ollama SDK against
+a controlled endpoint for assessment, abstention and malformed output; capture
+keeps the evidence on rejection. The CLI round-trips structured bundles, and
+browser fixtures cover both plain and structured interpretation flows. These are
+format/integration checks, not diagnostic accuracy or live model evaluations.
+
 Browser fixtures for sign-in, themes/layouts, provider settings, health findings, resource metrics and related investigations need only the Vite dev server:
 
 ```sh

@@ -145,6 +145,7 @@ export type InvestigationScope = {
   notice: string;
 };
 export type ChatTurn = {
+  structuredDisposition?: string;
   scope?: InvestigationScope;
   observations: ToolObservation[];
   question: string;

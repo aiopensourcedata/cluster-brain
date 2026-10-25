@@ -34,6 +34,7 @@ export function Assistant({
     [consent, setConsent] = useState(false),
     [logs, setLogs] = useState(false),
     [related, setRelated] = useState(false),
+    [structured, setStructured] = useState(false),
     [scope, setScope] = useState<InvestigationScope>(),
     [scopeError, setScopeError] = useState(""),
     [scopeLoading, setScopeLoading] = useState(false),
@@ -178,6 +179,7 @@ export function Assistant({
           includeRelated: related,
           ...(related ? { scopeVersion: scope?.version } : {}),
           history,
+          responseFormat: structured ? "structured-v1" : "text",
         },
         c.signal,
         (event, data) => {
@@ -195,6 +197,11 @@ export function Assistant({
             patch(index, (t) => ({
               ...t,
               observations: [...t.observations, data as ToolObservation],
+            }));
+          if (event === "diagnosis")
+            patch(index, (t) => ({
+              ...t,
+              structuredDisposition: String(payload.disposition),
             }));
           if (event === "token")
             patch(index, (t) => ({
@@ -404,6 +411,14 @@ export function Assistant({
           Redaction cannot guarantee that all sensitive prose is removed.
           Conversations stay in this tab’s memory.
         </p>
+        <label className="check-label">
+          <Checkbox
+            checked={structured}
+            disabled={busy || !config?.enabled}
+            onCheckedChange={(v) => setStructured(v === true)}
+          />{" "}
+          Structured answer with observations, possible causes, and uncertainty.
+        </label>
         <div className="form-actions">
           <Button
             disabled={
@@ -473,6 +488,17 @@ export function Assistant({
               </details>
             )}
             <h4>Model interpretation</h4>
+            {turn.structuredDisposition && (
+              <Badge
+                color={
+                  turn.structuredDisposition === "abstained" ? "amber" : "blue"
+                }
+              >
+                {turn.structuredDisposition === "abstained"
+                  ? "Diagnosis withheld"
+                  : "Structured answer"}
+              </Badge>
+            )}
             <div className="model-answer">
               {turn.answer ||
                 (!turn.progress && !turn.error && !turn.cancelled

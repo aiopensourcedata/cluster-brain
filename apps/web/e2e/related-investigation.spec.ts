@@ -1,8 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
-test("review related scope, consent, stream evidence and inspect a child", async ({
-  page,
-}) => {
+async function reviewScope(page: Page, structured: boolean) {
   const root = {
     id: "Deployment/team/web",
     kind: "Deployment",
@@ -43,6 +41,7 @@ test("review related scope, consent, stream evidence and inspect a child", async
         scopeVersion: scope.version,
         shareContext: true,
         includeLogs: false,
+        responseFormat: structured ? "structured-v1" : "text",
       });
       const evidence = {
         id: "E2",
@@ -53,6 +52,20 @@ test("review related scope, consent, stream evidence and inspect a child", async
         data: { resource: pod },
       };
       const entryBytes = JSON.stringify(evidence).length;
+      const diagnosis = {
+        schemaVersion: "cluster-brain/diagnosis/v1",
+        disposition: "assessment",
+        observations: [
+          {
+            id: "O1",
+            text: "The related Pod is crashing",
+            evidenceIds: ["E2"],
+          },
+        ],
+        possibleCauses: [],
+        uncertainty: ["Cause unknown"],
+        nextChecks: [],
+      };
       const events = [
         [
           "run",
@@ -68,6 +81,7 @@ test("review related scope, consent, stream evidence and inspect a child", async
             includeRelated: true,
             scopeVersion: scope.version,
             retrievalStrategy: "status-first-v1",
+            responseFormat: structured ? "structured-v1" : "text",
           },
         ],
         ["scope", scope],
@@ -106,8 +120,23 @@ test("review related scope, consent, stream evidence and inspect a child", async
             evidenceId: "E2",
           },
         ],
-        ["token", { text: "The related Pod is crashing [E2]." }],
-        ["done", { warnings: [] }],
+        ...(structured ? [["diagnosis", diagnosis]] : []),
+        [
+          "token",
+          {
+            text: structured
+              ? "Observations\n- The related Pod is crashing [E2]\n\nUncertainty\n- Cause unknown\n"
+              : "The related Pod is crashing [E2].",
+          },
+        ],
+        [
+          "done",
+          {
+            warnings: structured
+              ? ["Claim accuracy has not been independently verified."]
+              : [],
+          },
+        ],
       ];
       await route.fulfill({
         contentType: "text/event-stream",
@@ -203,6 +232,13 @@ test("review related scope, consent, stream evidence and inspect a child", async
   });
   await expect(logs).toBeEnabled();
   await expect(logs).not.toBeChecked();
+  if (structured)
+    await page
+      .getByRole("checkbox", {
+        name: "Structured answer with observations",
+        exact: false,
+      })
+      .check();
   await page
     .getByRole("checkbox", {
       name: "Send sanitized resource evidence",
@@ -210,9 +246,18 @@ test("review related scope, consent, stream evidence and inspect a child", async
     })
     .check();
   await investigate.click();
-  await expect(
-    page.getByText("The related Pod is crashing [E2].", { exact: true }),
-  ).toBeVisible();
+  await expect(page.locator(".model-answer")).toContainText(
+    "The related Pod is crashing [E2]",
+  );
+  if (structured) {
+    await expect(
+      page.getByText("Structured answer", { exact: true }),
+    ).toBeVisible();
+    await expect(page.locator(".model-answer")).toContainText("Uncertainty");
+    await expect(
+      page.getByText("Claim accuracy has not been independently verified."),
+    ).toBeVisible();
+  }
   await expect(
     page.getByText("Approved investigation scope (2 resources)", {
       exact: true,
@@ -232,7 +277,16 @@ test("review related scope, consent, stream evidence and inspect a child", async
       exact: false,
     })
     .uncheck();
-  await expect(
-    page.getByText("The related Pod is crashing [E2].", { exact: true }),
-  ).toHaveCount(0);
+  await expect(page.locator(".model-answer")).toHaveCount(0);
+}
+
+test("review related scope, consent, stream evidence and inspect a child", async ({
+  page,
+}) => {
+  await reviewScope(page, false);
+});
+test("structured interpretation preserves scope, evidence and uncertainty", async ({
+  page,
+}) => {
+  await reviewScope(page, true);
 });

@@ -9,11 +9,12 @@ Implemented:
 - Read-only Helm deployment with operator-token authentication.
 - Optional Pod logs and Ollama/OpenRouter investigations with bounded tools, evidence references, and cancellation.
 - Versioned evidence capture, offline freshness/identity checks, and budgeted retrieval with collection records.
+- Optional structured interpretations with evidence references, uncertainty, abstention, and strict output validation.
 
 Next priorities:
 
 Continue the [reliable investigation roadmap](investigation-roadmap.md) with
-structured claims and a repeatable incident harness with comparable baselines.
+a repeatable incident harness with comparable baselines.
 
 Durable history, OIDC/namespace-scoped authorization, and additional integrations
 remain product backlog items; they are not prerequisites for offline evaluation.

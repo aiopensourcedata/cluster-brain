@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aiopensourcedata/cluster-brain/internal/diagnosis"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 )
 
@@ -65,6 +66,15 @@ func Capture(reader io.Reader) (Bundle, error) {
 				err = json.Unmarshal(raw, b.Retrieval)
 				if len(b.Retrieval.Records) > MaxRetrievalRecords {
 					return b, errors.New("too many retrieval records")
+				}
+			case "diagnosis":
+				if b.Diagnosis != nil {
+					return b, errors.New("duplicate diagnosis event")
+				}
+				var answer diagnosis.Answer
+				answer, err = diagnosis.Decode(raw, b.Evidence)
+				if err == nil {
+					b.Diagnosis = &answer
 				}
 			case "token":
 				var token struct {

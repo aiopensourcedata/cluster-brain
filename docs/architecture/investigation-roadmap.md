@@ -71,15 +71,23 @@ omissions, timings, byte counters and stopping reasons. Bounds and counters are
 validated on import. See [retrieval](../retrieval.md). No strategy quality or
 performance advantage is established by controlled integration checks alone.
 
-## 4. Structured diagnostic claims
+## 4. Structured diagnostic claims (implemented)
 
-Introduce a versioned output contract for observations, hypotheses, supporting
+Introduce a versioned output contract for observations, possible causes, supporting
 and conflicting evidence, uncertainty, and recommended next checks. Keep plain
 streaming responses available until the structured path is reliable.
 
 Acceptance: validate reference existence and structure; reject malformed output;
-support abstention. Semantic support is evaluated against independent annotations,
-not inferred merely from citation validity or a model's confidence statement.
+support abstention. Semantic support must be checked against independent annotations;
+it is not inferred merely from citation validity or a model's confidence statement.
+
+The optional `structured-v1` response includes typed observations, possible causes,
+support/conflict references, uncertainty, next checks, and abstention. Invalid
+JSON, unknown references/fields, duplicate keys, and unavailable cause references
+are rejected before model output is displayed. Plain streaming remains default.
+The dashboard exposes a format option; capture/import preserve and validate the
+structured object. See [structured answers](../structured-answers.md). Semantic
+correctness and live model compatibility remain unverified.
 
 ## 5. Reproducible incident harness
 
@@ -118,7 +126,7 @@ No resilience/recovery improvement claim without measuring that outcome.
 - Never archive API keys, auth headers, unrestricted logs, or raw Secrets.
 - Use small documented schemas, ordinary files, and current module boundaries;
   introduce infrastructure only when validation demonstrates a need.
-- UI expansion, additional providers, and write actions are outside this roadmap.
+- Broad UI expansion, additional providers, and write actions are outside this roadmap.
 
 Track completion with code and executed checks. Mark unverified cluster/model
 combinations and remaining limitations explicitly.

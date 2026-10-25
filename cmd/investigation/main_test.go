@@ -16,6 +16,7 @@ import (
 	"github.com/aiopensourcedata/cluster-brain/internal/ai"
 	"github.com/aiopensourcedata/cluster-brain/internal/api"
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
+	"github.com/aiopensourcedata/cluster-brain/internal/diagnosis"
 	"github.com/aiopensourcedata/cluster-brain/internal/evidence"
 	"github.com/aiopensourcedata/cluster-brain/internal/policy"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
@@ -41,10 +42,11 @@ func inputs(t *testing.T) (string, string, string) {
 func TestCaptureAndInspectAcrossAPI(t *testing.T) {
 	t.Setenv("OLLAMA_AUTH", "false")
 	for _, tc := range []struct {
-		name     string
-		fail     bool
-		strategy string
-	}{{"success", false, ai.StatusFirst}, {"priority", false, ai.Priority}, {"provider failure", true, ai.StatusFirst}} {
+		name       string
+		fail       bool
+		strategy   string
+		structured bool
+	}{{"success", false, ai.StatusFirst, false}, {"priority", false, ai.Priority, false}, {"provider failure", true, ai.StatusFirst, false}, {"structured", false, ai.StatusFirst, true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls atomic.Int32
 			model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -55,6 +57,11 @@ func TestCaptureAndInspectAcrossAPI(t *testing.T) {
 				text := `{"tools":["events"]}`
 				if calls.Add(1) > 1 {
 					text = "Pending [E1]. token=secret-response\n"
+					if tc.structured {
+						a := diagnosis.Answer{SchemaVersion: diagnosis.SchemaVersion, Disposition: "assessment", Observations: []diagnosis.Observation{{ID: "O1", Text: "Pod is Pending provider-private", EvidenceIDs: []string{"E1"}}}, PossibleCauses: []diagnosis.Cause{}, Uncertainty: []string{"Cause unknown"}, NextChecks: []diagnosis.NextCheck{}}
+						raw, _ := json.Marshal(a)
+						text = string(raw)
+					}
 				}
 				_ = json.NewEncoder(w).Encode(map[string]any{"message": map[string]string{"content": text}, "done": true})
 			}))
@@ -70,11 +77,16 @@ func TestCaptureAndInspectAcrossAPI(t *testing.T) {
 			server := httptest.NewServer((&api.Server{Store: store, Tools: registry, AI: service, Token: strings.Repeat("t", 32)}).Handler())
 			defer server.Close()
 			request, token, output := inputs(t)
-			if tc.strategy == ai.Priority {
+			if tc.strategy == ai.Priority || tc.structured {
 				raw, _ := os.ReadFile(request)
 				var input map[string]any
 				_ = json.Unmarshal(raw, &input)
-				input["retrievalStrategy"], input["maxToolCalls"], input["evidenceBudgetBytes"] = tc.strategy, 1, 2048
+				if tc.strategy == ai.Priority {
+					input["retrievalStrategy"], input["maxToolCalls"], input["evidenceBudgetBytes"] = tc.strategy, 1, 2048
+				}
+				if tc.structured {
+					input["responseFormat"] = ai.StructuredResponse
+				}
 				raw, _ = json.Marshal(input)
 				if err := os.WriteFile(request, raw, 0600); err != nil {
 					t.Fatal(err)
@@ -104,6 +116,9 @@ func TestCaptureAndInspectAcrossAPI(t *testing.T) {
 			if b.Retrieval == nil || b.Retrieval.Strategy != tc.strategy || b.Run.RetrievalStrategy != tc.strategy || len(b.Retrieval.Records) == 0 {
 				t.Fatal("missing collection trace", b)
 			}
+			if tc.structured && (b.Diagnosis == nil || b.Answer != b.Diagnosis.Render()) {
+				t.Fatal("structured export lost its validated answer", b)
+			}
 			if tc.strategy == ai.Priority && (b.Retrieval.AttemptedCalls != 1 || b.Retrieval.MaxToolCalls != 1 || b.Retrieval.ByteBudget != 2048) {
 				t.Fatal("request bounds were not honored", b.Retrieval)
 			}
@@ -118,6 +133,9 @@ func TestCaptureAndInspectAcrossAPI(t *testing.T) {
 			var report evidence.Inspection
 			if err := json.Unmarshal(stdout.Bytes(), &report); err != nil || report.EvidenceCount != len(b.Evidence) || report.Retrieval == nil {
 				t.Fatal(err, stdout.String())
+			}
+			if tc.structured && (report.Diagnosis == nil || report.Diagnosis.Observations != 1) {
+				t.Fatal("missing structured inspection summary", report)
 			}
 			stdout.Reset()
 			if err := run(context.Background(), []string{"inspect", "-in", output, "-max-age", "1s", "-at", b.FinishedAt.Add(time.Hour).Format(time.RFC3339Nano)}, &stdout); err != nil {

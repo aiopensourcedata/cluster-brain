@@ -18,6 +18,7 @@ func TestRetrievalParametersRejectInvalidRequestsBeforeStreaming(t *testing.T) {
 		value any
 	}{
 		{"retrievalStrategy", "shell"}, {"maxToolCalls", 24}, {"maxToolCalls", -1}, {"evidenceBudgetBytes", 511}, {"evidenceBudgetBytes", 32769},
+		{"responseFormat", "unsupported"},
 	} {
 		input := map[string]any{"question": "Why pending?", "target": map[string]string{"kind": "Pod", "namespace": "team", "name": "app"}, "shareContext": true, field.name: field.value}
 		response := call(s, "POST", "/api/v1/ai/chat", input, true)

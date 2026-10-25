@@ -4,26 +4,37 @@ import (
 	"encoding/json"
 	"regexp"
 	"sort"
+
+	"github.com/aiopensourcedata/cluster-brain/internal/diagnosis"
 )
 
 // Inspection is deliberately structural. Collection age says nothing about how
 // recently an informer or upstream metrics source actually observed a resource.
 type Inspection struct {
-	Retrieval               *Retrieval `json:"retrieval,omitempty"`
-	Assessment              Assessment `json:"assessment"`
-	RunID                   string     `json:"runId"`
-	Outcome                 string     `json:"outcome"`
-	EvidenceCount           int        `json:"evidenceCount"`
-	CitationCount           int        `json:"citationCount"`
-	UnknownCitations        []string   `json:"unknownCitations"`
-	UncitedEvidence         []string   `json:"uncitedEvidence"`
-	MissingIdentity         []string   `json:"missingIdentity"`
-	MissingSource           []string   `json:"missingSource"`
-	UnavailableEvidence     []string   `json:"unavailableEvidence"`
-	TruncatedEvidence       []string   `json:"truncatedEvidence"`
-	FutureCollectionTimes   []string   `json:"futureCollectionTimes"`
-	MaxCollectionAgeSeconds float64    `json:"maxCollectionAgeSeconds"`
-	Notice                  string     `json:"notice"`
+	Diagnosis               *DiagnosisSummary `json:"diagnosis,omitempty"`
+	Retrieval               *Retrieval        `json:"retrieval,omitempty"`
+	Assessment              Assessment        `json:"assessment"`
+	RunID                   string            `json:"runId"`
+	Outcome                 string            `json:"outcome"`
+	EvidenceCount           int               `json:"evidenceCount"`
+	CitationCount           int               `json:"citationCount"`
+	UnknownCitations        []string          `json:"unknownCitations"`
+	UncitedEvidence         []string          `json:"uncitedEvidence"`
+	MissingIdentity         []string          `json:"missingIdentity"`
+	MissingSource           []string          `json:"missingSource"`
+	UnavailableEvidence     []string          `json:"unavailableEvidence"`
+	TruncatedEvidence       []string          `json:"truncatedEvidence"`
+	FutureCollectionTimes   []string          `json:"futureCollectionTimes"`
+	MaxCollectionAgeSeconds float64           `json:"maxCollectionAgeSeconds"`
+	Notice                  string            `json:"notice"`
+}
+
+type DiagnosisSummary struct {
+	Disposition    string `json:"disposition"`
+	Observations   int    `json:"observations"`
+	PossibleCauses int    `json:"possibleCauses"`
+	NextChecks     int    `json:"nextChecks"`
+	Notice         string `json:"notice"`
 }
 
 var citations = regexp.MustCompile(`\[(E[0-9]+)\]`)
@@ -88,5 +99,8 @@ func InspectWithPolicy(b Bundle, policy AssessmentPolicy) (Inspection, error) {
 	}
 	r.Assessment = assessment
 	r.Retrieval = b.Retrieval
+	if b.Diagnosis != nil {
+		r.Diagnosis = &DiagnosisSummary{Disposition: b.Diagnosis.Disposition, Observations: len(b.Diagnosis.Observations), PossibleCauses: len(b.Diagnosis.PossibleCauses), NextChecks: len(b.Diagnosis.NextChecks), Notice: diagnosis.ValidationNotice}
+	}
 	return r, nil
 }
