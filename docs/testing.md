@@ -18,7 +18,7 @@ The OpenRouter settings browser test uses API fixtures and needs only the Vite d
 
 ```sh
 # With npm run dev running on its default port:
-CB_TEST_URL=http://127.0.0.1:5173 npm run test:e2e -- provider-settings.spec.ts
+CB_TEST_URL=http://127.0.0.1:5173 npm run test:e2e -- provider-settings.spec.ts health.spec.ts
 ```
 
 The Go adapter tests exercise the official SDK with controlled HTTP responses, including free-price routing, credential isolation, rate limits, cancellation and incomplete streams. To check the live public catalog without a key or cluster data:

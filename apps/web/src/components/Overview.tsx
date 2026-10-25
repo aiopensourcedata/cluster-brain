@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { Overview, Resource } from "../api";
 import { ResourceTable, Events } from "./Resources";
+import { HealthFindings } from "./Findings";
 const kinds = ["Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"];
 export function OverviewPage({
   overview,
@@ -62,6 +63,7 @@ export function OverviewPage({
           </article>
         ))}
       </div>
+      <HealthFindings result={overview.findings} select={select} />
       <div className="overview-grid">
         <article className="panel">
           <div className="panel-heading">

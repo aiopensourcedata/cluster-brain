@@ -1,6 +1,6 @@
 # Cluster Brain
 
-A self-hosted Kubernetes dashboard with resource inventory, topology, and optional Ollama or OpenRouter investigations.
+A self-hosted Kubernetes dashboard with resource inventory, health findings, topology, and optional Ollama or OpenRouter investigations.
 
 - Browse nodes, namespaces, workloads, services, ingresses, and events.
 - Inspect resource conditions, containers, and bounded Pod logs.

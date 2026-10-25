@@ -11,6 +11,7 @@ import (
 
 	"github.com/aiopensourcedata/cluster-brain/internal/ai"
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
+	"github.com/aiopensourcedata/cluster-brain/internal/findings"
 	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
 	"github.com/aiopensourcedata/cluster-brain/internal/policy"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
@@ -188,6 +189,8 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		write(w, 200, map[string]interface{}{"items": cluster.Events(scoped, ns, "")})
 	case "/api/v1/topology":
 		write(w, 200, topology.Build(scoped))
+	case "/api/v1/findings":
+		s.serveFindings(w, r, scoped)
 	case "/api/v1/overview":
 		counts := map[string]int{}
 		pods := map[string]int{}
@@ -218,7 +221,8 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		warnings := cluster.Events(warningObjects, ns, "")
-		write(w, 200, map[string]interface{}{"counts": counts, "podStates": pods, "nodeStates": nodes, "workloads": workloads, "warnings": warnings, "workloadsTruncated": counts["Deployment"]+counts["StatefulSet"]+counts["DaemonSet"]+counts["Job"]+counts["CronJob"] > 100})
+		health, partial := s.healthFindings(scoped)
+		write(w, 200, map[string]interface{}{"findings": findings.Page(health, partial, 20, 0), "counts": counts, "podStates": pods, "nodeStates": nodes, "workloads": workloads, "warnings": warnings, "workloadsTruncated": counts["Deployment"]+counts["StatefulSet"]+counts["DaemonSet"]+counts["Job"]+counts["CronJob"] > 100})
 	default:
 		fail(w, 404, "not_found", "API endpoint not found")
 	}

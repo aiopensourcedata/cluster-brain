@@ -28,7 +28,23 @@ export type Status = {
   logsEnabled: boolean;
   access: string;
 };
+export type Finding = {
+  id: string;
+  code: string;
+  severity: "critical" | "warning";
+  title: string;
+  resource: Resource;
+  evidence: { field: string; value: string; container?: string };
+  nextSteps: string[];
+};
+export type FindingResult = {
+  items: Finding[];
+  total: number;
+  partial: boolean;
+  notice: string;
+};
 export type Overview = {
+  findings?: FindingResult;
   counts: Record<string, number>;
   podStates: Record<string, number>;
   nodeStates: Record<string, number>;

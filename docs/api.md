@@ -7,7 +7,8 @@ All `/api/v1` endpoints require `Authorization: Bearer <CB_AUTH_TOKEN>`. Kuberne
 | `/healthz` | Process alive, 200 |
 | `/readyz` | 200 after all required informers have initially synced; otherwise 503 |
 | `/api/v1/status` | Version, per-kind initial sync state, last watch-error timestamps, AI/metrics/history availability |
-| `/api/v1/overview?namespace=` | Kind counts, Pod/Node status distributions, first 100 workload summaries with truncation flag, most recent warning events |
+| `GET /api/v1/findings?namespace=&kind=&severity=&limit=100&offset=0` | `{items,total,partial,notice}`. Deterministic health rules, critical/warning severity, 1–200 results/page, nonnegative offset. Each item includes code, title, sanitized resource summary/version, field/value/container evidence and next steps. Requires operator authentication. No AI required. |
+| `/api/v1/overview?namespace=` | Kind counts, Pod/Node status distributions, first 100 workload summaries with truncation flag, most recent warning events, first 20 health findings with total/partial status |
 | `/api/v1/resources?namespace=&kind=&search=&status=&limit=100&offset=0` | `{items,total,limit,offset}`; 1–200 items per page, stable kind/namespace/name order within a snapshot. Exact kind/status, case-insensitive name substring. Offset pagination is best effort during mutations. |
 | `/api/v1/resource?kind=Pod&namespace=default&name=example` | `{resource,events}`; 404 when absent, 400 if missing kind/name. Events matched by resource UID. |
 | `/api/v1/events?namespace=` | `{items}`; most recent 100 cached core/v1 Events, messages at most 2048 bytes |
