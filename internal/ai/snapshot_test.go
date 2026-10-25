@@ -1,0 +1,165 @@
+package ai
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aiopensourcedata/cluster-brain/internal/diagnosis"
+	"github.com/aiopensourcedata/cluster-brain/internal/evidence"
+	"github.com/aiopensourcedata/cluster-brain/internal/tools"
+)
+
+type snapshotProvider struct {
+	request Generation
+	raw     string
+	fail    bool
+	closed  bool
+	wait    bool
+}
+
+func (p *snapshotProvider) Close()                                   { p.closed = true }
+func (p *snapshotProvider) Models(context.Context) ([]string, error) { return nil, nil }
+func (p *snapshotProvider) Stream(ctx context.Context, g Generation, emit func(string) error) error {
+	p.request = g
+	if p.wait {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	if err := emit(p.raw); err != nil {
+		return err
+	}
+	if p.fail {
+		return errors.New("private-provider-body provider-private")
+	}
+	return nil
+}
+
+func snapshotFixture() evidence.Bundle {
+	now := time.Now().UTC()
+	target := tools.Target{Kind: "Pod", Namespace: "team", Name: "app"}
+	return evidence.Bundle{
+		SchemaVersion: evidence.SchemaVersion,
+		Run:           evidence.Run{SchemaVersion: evidence.SchemaVersion, Mode: "evidence-only", ID: "hidden-run-identity", Target: target, StartedAt: now},
+		FinishedAt:    now, Outcome: "complete", Scope: json.RawMessage(`{"private":"hidden-scope-annotation"}`),
+		Warnings: []string{"hidden-outcome-annotation"},
+		Evidence: []tools.Evidence{{ID: "E1", Tool: "resource_status", Target: target, CollectedAt: now, UID: "uid-1", Version: "v1", Data: json.RawMessage(`{"status":"Pending","note":"provider-private","message":"password=hide-me","number":9007199254740993}`)}},
+	}
+}
+func snapshotSettings() Settings {
+	return Settings{Provider: "ollama", Model: "test-local", Endpoint: "http://127.0.0.1:11434", ContextTokens: 16384}
+}
+func snapshotAnswer() string {
+	a := diagnosis.Answer{SchemaVersion: diagnosis.SchemaVersion, Disposition: "assessment", Observations: []diagnosis.Observation{{ID: "O1", Text: "Pod Pending provider-private", EvidenceIDs: []string{"E1"}}}, PossibleCauses: []diagnosis.Cause{}, Uncertainty: []string{"No cause established"}, NextChecks: []diagnosis.NextCheck{}}
+	raw, _ := json.Marshal(a)
+	return string(raw)
+}
+
+func TestSnapshotProjectsOnlyEvidenceAndValidatesInterpretation(t *testing.T) {
+	b := snapshotFixture()
+	p := &snapshotProvider{raw: snapshotAnswer()}
+	result, err := diagnoseSnapshot(context.Background(), b, snapshotSettings(), "provider-private", true, func(Settings, string) (Provider, error) { return p, nil })
+	if err != nil || result.Outcome != "complete" || result.Diagnosis == nil || !p.closed || !p.request.JSON || p.request.MaxTokens != 1024 {
+		t.Fatal(result, err, p)
+	}
+	input := string(result.Input)
+	request, _ := json.Marshal(p.request)
+	for _, private := range []string{"provider-private", "hide-me", "hidden-run-identity", "hidden-scope-annotation", "hidden-outcome-annotation"} {
+		encoded, _ := json.Marshal(result)
+		if strings.Contains(string(request), private) || strings.Contains(string(encoded), private) {
+			t.Fatal("private field escaped projection or redaction", private)
+		}
+	}
+	if !strings.Contains(input, "Pending") || !strings.Contains(input, "9007199254740993") || !strings.Contains(input, "captureFinishedAt") || result.InputSHA256 != fmt.Sprintf("%x", sha256.Sum256(result.Input)) {
+		t.Fatal("lost status, capture time or input fingerprint", result)
+	}
+	if len(result.SourceSHA256) != 64 || result.RoutedModel != "unknown" || result.Strategy != "fixed-context-v1" || result.FinishedAt.Before(result.StartedAt) {
+		t.Fatal("incorrect run metadata", result)
+	}
+	if b.Evidence[0].Data == nil || !strings.Contains(string(b.Evidence[0].Data), "provider-private") || b.Answer != "" || b.Diagnosis != nil {
+		t.Fatal("source capture was mutated")
+	}
+}
+
+func TestSnapshotRejectsInputsBeforeProviderCreation(t *testing.T) {
+	for _, name := range []string{"no consent", "investigation", "failed capture", "empty", "logs consent", "log tool", "secret", "budget", "cloud alias", "paid model", "key missing", "remote HTTP"} {
+		t.Run(name, func(t *testing.T) {
+			b, cfg, share := snapshotFixture(), snapshotSettings(), true
+			switch name {
+			case "no consent":
+				share = false
+			case "investigation":
+				b.Run.Mode = "investigation"
+			case "failed capture":
+				b.Outcome, b.Failure = "failed", "canceled"
+			case "empty":
+				b.Evidence = nil
+			case "logs consent":
+				b.Run.IncludeLogs = true
+			case "log tool":
+				b.Evidence[0].Tool = "logs"
+			case "secret":
+				b.Evidence[0].Target.Kind = "Secret"
+			case "budget":
+				b.Evidence[0].Data = json.RawMessage(`{"text":"` + strings.Repeat("x", 33000) + `"}`)
+			case "cloud alias":
+				cfg.Model = "test:cloud"
+			case "paid model":
+				cfg.Provider, cfg.Model, cfg.Endpoint = "openrouter", "paid/model", OpenRouterOrigin
+			case "key missing":
+				cfg.Provider, cfg.Model, cfg.Endpoint = "openrouter", "openrouter/free", OpenRouterOrigin
+			case "remote HTTP":
+				cfg.Endpoint = "http://example.invalid"
+			}
+			called := false
+			result, err := diagnoseSnapshot(context.Background(), b, cfg, "", share, func(Settings, string) (Provider, error) { called = true; return nil, nil })
+			if err == nil || called || result.SchemaVersion != "" {
+				t.Fatal("invalid input reached provider", result, err, called)
+			}
+		})
+	}
+}
+
+func TestSnapshotFailuresNeverSavePartialOrInvalidModelOutput(t *testing.T) {
+	for _, name := range []string{"malformed", "unknown citation", "oversized", "provider error", "provider construction", "deadline"} {
+		t.Run(name, func(t *testing.T) {
+			p := &snapshotProvider{raw: snapshotAnswer()}
+			ctx := context.Background()
+			switch name {
+			case "malformed":
+				p.raw = "private-provider-body"
+			case "unknown citation":
+				p.raw = strings.Replace(p.raw, "E1", "E999", 1)
+			case "oversized":
+				p.raw = strings.Repeat("x", diagnosis.MaxBytes+1)
+			case "provider error":
+				p.fail = true
+			case "deadline":
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(ctx, 20*time.Millisecond)
+				defer cancel()
+				p.wait = true
+			}
+			result, err := diagnoseSnapshot(ctx, snapshotFixture(), snapshotSettings(), "provider-private", true, func(Settings, string) (Provider, error) {
+				if name == "provider construction" {
+					return nil, errors.New("private-provider-body")
+				}
+				return p, nil
+			})
+			if err == nil || result.Outcome != "failed" || result.Diagnosis != nil || result.Failure == "" || result.FinishedAt.IsZero() {
+				t.Fatal(result, err)
+			}
+			if strings.Contains(err.Error(), "private-provider-body") || name != "provider construction" && !p.closed {
+				t.Fatal("unsafe error or provider not closed", err)
+			}
+			if name == "deadline" && result.Failure != "timed_out" {
+				t.Fatal(result.Failure)
+			}
+		})
+	}
+}

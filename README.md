@@ -71,6 +71,7 @@ For step-by-step kind upgrades and the next incident checks, see the
 - [Budgeted evidence retrieval](docs/retrieval.md)
 - [Structured investigation answers](docs/structured-answers.md)
 - [Disposable incident checks](docs/scenarios.md)
+- [Diagnose saved snapshots (source-built CLI)](docs/snapshot-diagnosis.md)
 - [Reliable investigation roadmap](docs/architecture/investigation-roadmap.md)
 - [API](docs/api.md) and [architecture](docs/architecture/overview.md)
 - [Project comparison](docs/architecture/competitive-analysis.md)

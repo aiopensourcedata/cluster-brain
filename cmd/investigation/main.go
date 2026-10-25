@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/aiopensourcedata/cluster-brain/internal/ai"
@@ -23,7 +24,7 @@ import (
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -33,11 +34,13 @@ func main() {
 
 func run(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: investigation capture -request request.json -token-file FILE -out bundle.json [-url http://127.0.0.1:8081] | inspect -in bundle.json")
+		return errors.New("usage: investigation capture -request request.json -token-file FILE -out bundle.json | inspect -in bundle.json | diagnose -in snapshot.json -out diagnosis.json -model MODEL -share-context")
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	switch args[0] {
+	case "diagnose":
+		return diagnoseCommand(ctx, args[1:], out)
 	case "inspect":
 		input := flags.String("in", "", "bundle file")
 		maxAge := flags.Duration("max-age", evidence.DefaultMaxAge, "maximum collection/observation age")
@@ -84,7 +87,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		}
 		return capture(ctx, *origin, *requestFile, *tokenFile, *output, out)
 	default:
-		return errors.New("supported commands: capture, inspect")
+		return errors.New("supported commands: capture, inspect, diagnose")
 	}
 }
 

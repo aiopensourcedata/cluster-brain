@@ -58,6 +58,14 @@ credentials or exec plugins. These tests simulate controller outputs and do not
 verify real scheduler/kubelet behavior. See [incident checks](scenarios.md) for
 fixture image commands, artifact format and the first successful live kind run.
 
+Snapshot diagnosis tests cover explicit sharing consent, field projection,
+credential redaction, unchanged source captures, context/output limits, reference
+validation, abstention, cancellation and private failure results. CLI integration
+uses the real Ollama SDK with controlled HTTP responses and verifies exclusive
+output creation and compact-input fingerprints. These tests do not establish
+live model compatibility or diagnostic correctness. See
+[snapshot diagnosis](snapshot-diagnosis.md).
+
 Browser fixtures for sign-in, themes/layouts, provider settings, health findings, resource metrics and related investigations need only the Vite dev server:
 
 ```sh

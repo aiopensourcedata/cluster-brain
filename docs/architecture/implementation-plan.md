@@ -12,11 +12,13 @@ Implemented:
 - Optional structured interpretations with evidence references, uncertainty, abstention, and strict output validation.
 - Initial disposable scenario controller with a separate observer and evidence-only artifacts; all five phases and namespace cleanup verified on a live Kubernetes 1.34 kind cluster.
 
+- Fixed-context interpretation of saved evidence-only snapshots with private, separately recorded model results.
+
 Next priorities:
 
 Continue the [reliable investigation roadmap](investigation-roadmap.md) with
-fixed-context model interpretation of saved snapshots, extension of the incident
-harness, and comparable baselines.
+live-phase model capture, extension of the incident harness, and comparable
+baselines with independent annotation.
 
 Durable history, OIDC/namespace-scoped authorization, and additional integrations
 remain product backlog items; they are not prerequisites for offline evaluation.

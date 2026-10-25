@@ -1,0 +1,108 @@
+# Diagnose saved snapshots
+
+The source-built `investigation diagnose` command interprets a saved, complete
+`evidence-only` bundle using Ollama or OpenRouter. It needs no running dashboard,
+Kubernetes credentials, cluster or database. It cannot run tools or change resources.
+Use this after the [incident checks](scenarios.md) to compare model interpretations
+of the same captured observations. It is a fixed-context baseline, not a replay
+of live retrieval or an automatic diagnosis-accuracy score.
+
+## Local model
+
+Build from a clean checkout to record reproducible build provenance:
+
+```sh
+make build
+mkdir -p artifacts/investigations
+./bin/investigation diagnose \
+  -in artifacts/scenarios/run-001/phase-001.json \
+  -out artifacts/investigations/readiness-local-001.json \
+  -provider ollama -endpoint http://127.0.0.1:11434 \
+  -model gemma3:1b -context-tokens 16384 -share-context
+```
+
+Choose an already installed local model; this command never pulls one. Supply the
+Ollama API origin, not a web UI URL. Keep any existing service on port 8080 as it
+is; the example uses the Ollama API on 11434. If your API uses another port,
+change `-endpoint`. Ollama cloud aliases are rejected, but an endpoint's own
+upstream routing remains the operator's responsibility.
+
+For all five phases, give each command a distinct output filename. Do not give
+the model `controller.json`, `report.json`, expected outcomes or phase filenames.
+The command reads only the selected bundle and passes only the target, capture
+timestamps and bounded evidence. It omits filenames, run identity, original
+warnings and scope extensions. A fixed instruction requires uncertainty,
+evidence references and suggested checks. Cluster text is treated as untrusted
+data, never as instructions.
+
+## OpenRouter
+
+Store your key in a private file using your preferred credential workflow; do
+not put it in Git or a command-line argument. Then run:
+
+```sh
+chmod 600 /path/to/openrouter.key
+./bin/investigation diagnose \
+  -in artifacts/scenarios/run-001/phase-001.json \
+  -out artifacts/investigations/readiness-openrouter-001.json \
+  -provider openrouter -endpoint https://openrouter.ai \
+  -model openrouter/free -key-file /path/to/openrouter.key \
+  -context-tokens 16384 -share-context
+```
+
+`-share-context` explicitly consents to sending saved resource status and events
+to the selected endpoint. OpenRouter forwards them to an external inference
+provider. Only `openrouter/free` or a `:free` model is allowed; zero-price routing
+caps and no-data-collection routing reuse the existing adapter. Availability and
+privacy still depend on the service. Prefer a specific available model ID for
+comparisons: `openrouter/free` can route to different models. Actual routed model
+identity and token usage are currently recorded as unknown/not collected.
+
+Provider endpoints require HTTPS or loopback HTTP. Bare origins only: no URL
+credentials, paths, queries, redirects or ambient HTTP proxies. Credentials stay
+in process memory, are passed explicitly to the adapter, and are redacted from
+input and output. No credential or endpoint is saved in the result.
+
+## Bounds and results
+
+The input must be a complete, nonempty evidence-only bundle, at most 2 MiB and
+24 entries. Supported tools are status, events, health findings and related
+resources. Secret targets and log-sharing captures are rejected. Imported
+artifacts are not authenticated; use trusted captures, inspect their contents,
+and do not assume redaction detects every secret.
+
+All projected evidence must fit `min(32768, contextTokens*2 - 4096)` serialized
+bytes. Context size is 2048–16384; the byte allowance is a heuristic, not a token
+count. A larger snapshot fails before inference; nothing is silently dropped.
+The model output is capped at 1024 requested tokens and 16 KiB. One inference
+request has a 120-second deadline with cancellation and no repair/fallback call.
+
+Results use `cluster-brain/snapshot-diagnosis/v1`, separate from evidence bundles:
+
+| Field | Meaning |
+|---|---|
+| `strategy`, `promptVersion` | `fixed-context-v1`, `snapshot-v1`; no tool-selection call |
+| `sourceSha256` | Hash of the JSON re-encoding of the decoded source bundle, not its original file bytes |
+| `input`, `inputSha256` | Sanitized snapshot data passed to the model; SHA-256 of its compact JSON encoding (ignore indentation) |
+| `provider`, `modelRequested`, `routedModel` | Requested configuration; routed identity is `unknown` |
+| `contextTokens`, `maxOutputTokens` | Requested limits, not measured usage |
+| `buildRevision`, `buildModified` | CLI executable provenance when Go includes VCS information |
+| `startedAt`, `finishedAt` | Interpretation timing, separate from original capture timestamps |
+| `outcome`, `failure` | Completion or a static failure code |
+| `diagnosis` | Validated structured interpretation, present only on success |
+
+The result retains historical timestamps; no live freshness claim is made.
+Bounded/partial scope remains incomplete even when every phase passed.
+Structured shape and reference checks do not establish semantic correctness.
+An abstention is a valid response, not an incident diagnosis success.
+
+Existing output files and symlinks are refused before inference. Files are
+created with mode `0600`. Provider or invalid-response failures save a failed
+result and exit nonzero, without raw response bodies or partial diagnoses.
+Invalid input/configuration creates no result. Capture files stay unchanged.
+Default artifact directories are Git-ignored; review before sharing results.
+
+Live-phase model capture, retrieval-strategy comparisons, independent outcome
+annotation and automated scoring remain separate follow-up work. This local CLI
+does not inherit dashboard installation settings or its HTTP rate limiter;
+the operator controls invocations and sharing consent.

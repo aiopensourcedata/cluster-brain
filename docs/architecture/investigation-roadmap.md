@@ -114,10 +114,13 @@ review gate, and deleted its namespace. Scope bounds and modified-build provenan
 limit the result; see the scenario documentation. Additional applications, model
 capture, missing-data cases and external adapters remain work.
 
-The next slice is a fixed-context interpretation of saved evidence-only bundles.
-It must exclude controller plans, outcomes and filenames from model input, retain
-source timestamps, require sharing consent, and save validated structured answers
-or explicit failures separately. This does not replace live retrieval comparisons.
+The source-built `investigation diagnose` command now provides a fixed-context
+interpretation of saved evidence-only bundles with Ollama or free-only OpenRouter.
+It excludes controller plans, outcomes and filenames from model input, retains
+capture timestamps, requires sharing consent, and saves validated structured
+answers or explicit failures separately. It has no Kubernetes client. See
+[snapshot diagnosis](../snapshot-diagnosis.md). This does not replace live-phase
+capture, retrieval comparisons or independent semantic annotation.
 
 ## 6. Comparisons, validation, and open artifacts
 

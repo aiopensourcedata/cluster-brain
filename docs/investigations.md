@@ -174,3 +174,7 @@ or diagnosis. Inspection exposes `runMode` to distinguish them from AI
 investigations. Newly captured AI runs use `run.mode: investigation`; legacy
 bundles can omit the field. An evidence-only completion records successful
 collection, not an AI diagnosis or successful incident investigation.
+
+Use [snapshot diagnosis](snapshot-diagnosis.md) to interpret these saved observations
+with a local or cloud model. It saves a separate result; it does not modify the
+evidence-only source or retrieve fresh cluster data.

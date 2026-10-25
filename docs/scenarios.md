@@ -5,7 +5,8 @@ dedicated local kind cluster. It creates and deletes its own namespace and saves
 private, machine-readable results. It requires no AI provider or database.
 
 This is the initial smoke harness: one application, two faults, and recovery
-checks. Broader applications, model investigations, workload generation, and
+checks. Saved snapshots can be [interpreted separately](snapshot-diagnosis.md).
+Broader applications, live model investigations, workload generation, and
 adapter integration are remaining work. The dashboard's Kubernetes client remains
 read-only; this separate command owns test-only mutations.
 
@@ -101,7 +102,7 @@ findings that require informer sync may be unavailable in this snapshot mode.
 
 Successful prior phases remain recorded if a later phase fails. A phase that
 times out or cannot export evidence has `verified: false`; no successful bundle
-is fabricated. Failed phase snapshots and model investigation capture are not
+is fabricated. Failed phase snapshots and live-phase model investigation capture are not
 implemented yet. The evidence-only mode is not an AI diagnosis or accuracy score.
 
 ## Cleanup and permissions

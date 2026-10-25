@@ -22,3 +22,9 @@ The dashboard supports inventory, deterministic health findings, topology, optio
 - Images are built locally; no published registry image, signed release, SBOM, Helm repository or supported upgrade compatibility policy yet.
 
 See [testing](testing.md) for coverage and tested environments.
+
+Saved evidence-only snapshots can be interpreted with the source-built CLI. This
+fixed-context path has no fresh retrieval, tool selection, measured token usage,
+known routed-model identity, or automatic semantic scoring. It does not inherit
+the dashboard's AI-disabled flag or provider configuration: local invocation and
+explicit sharing consent are separate operator decisions.
