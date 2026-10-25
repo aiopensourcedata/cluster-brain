@@ -95,17 +95,18 @@ func (s *Server) intelligence(w http.ResponseWriter, r *http.Request) bool {
 			write(w, 200, s.AI.Config())
 		case "PUT":
 			var input struct {
-				Enabled       bool   `json:"enabled"`
-				Provider      string `json:"provider"`
-				Model         string `json:"model"`
-				Endpoint      string `json:"endpoint"`
-				APIKey        string `json:"apiKey"`
-				ContextTokens int    `json:"contextTokens"`
+				Enabled         bool   `json:"enabled"`
+				Provider        string `json:"provider"`
+				Model           string `json:"model"`
+				Endpoint        string `json:"endpoint"`
+				APIKey          string `json:"apiKey"`
+				ContextTokens   int    `json:"contextTokens"`
+				AllowPaidModels bool   `json:"allowPaidModels"`
 			}
 			if !decode(w, r, &input) {
 				return true
 			}
-			err := s.AI.Configure(principal, ai.Settings{Enabled: input.Enabled, Provider: input.Provider, Model: input.Model, Endpoint: input.Endpoint, ContextTokens: input.ContextTokens}, input.APIKey)
+			err := s.AI.Configure(principal, ai.Settings{Enabled: input.Enabled, Provider: input.Provider, Model: input.Model, Endpoint: input.Endpoint, ContextTokens: input.ContextTokens, AllowPaidModels: input.AllowPaidModels}, input.APIKey)
 			if err != nil {
 				fail(w, 400, "invalid_configuration", err.Error())
 				return true
@@ -124,12 +125,21 @@ func (s *Server) intelligence(w http.ResponseWriter, r *http.Request) bool {
 			fail(w, 503, "ai_unavailable", "AI service is unavailable")
 			return true
 		}
-		models, err := s.AI.Models(r.Context(), principal)
+		selected := r.URL.Query().Get("provider")
+		if selected != "" && selected != "ollama" && selected != "openrouter" {
+			fail(w, 400, "invalid_provider", "supported providers: ollama, openrouter")
+			return true
+		}
+		models, err := s.AI.Catalog(r.Context(), principal, selected)
 		if err != nil {
 			fail(w, 502, "provider_unavailable", err.Error())
 			return true
 		}
-		write(w, 200, map[string]interface{}{"items": models})
+		ids := make([]string, 0, len(models))
+		for _, model := range models {
+			ids = append(ids, model.ID)
+		}
+		write(w, 200, map[string]interface{}{"items": ids, "models": models})
 		return true
 	case "/api/v1/ai/chat":
 		if r.Method != "POST" {

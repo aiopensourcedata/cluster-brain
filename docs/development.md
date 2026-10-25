@@ -30,9 +30,11 @@ Configuration:
 | `CB_LOGS_ENABLED` | `false`; opt-in bounded Pod log access |
 | `CB_AI_DISABLED` | `false`; hard-disable AI when true |
 | `CB_AI_ENABLED` | `false`; initial provider activation |
-| `CB_AI_ENDPOINT`, `CB_AI_MODEL` | Approved origin and installed model; see [AI setup](ai.md) |
-| `CB_AI_ALLOWED_ENDPOINTS` | Comma-separated exact trusted origins; default loopback Ollama on 11434 |
-| `CB_AI_API_KEY` | Optional server-side provider/proxy credential |
+| `CB_AI_PROVIDER` | `ollama` or `openrouter` |
+| `CB_AI_ENDPOINT`, `CB_AI_MODEL` | Approved origin and provider model; OpenRouter defaults to `https://openrouter.ai` and `openrouter/free`; see [AI setup](ai.md) |
+| `CB_AI_ALLOWED_ENDPOINTS` | Comma-separated exact trusted origins; defaults include loopback Ollama on 11434 and `https://openrouter.ai`; explicit values replace defaults |
+| `CB_AI_API_KEY` | Server-side credential; required for enabled OpenRouter, optional for Ollama/proxy |
+| `CB_AI_ALLOW_PAID_MODELS` | `false`; explicit OpenRouter paid model/routing opt-in |
 | `CB_AI_CONTEXT_TOKENS` | 4096 by default; 2048–16384, evidence/history budgets scale with it |
 
 SIGTERM/SIGINT stop the HTTP server and informer workers. Logs are JSON; authentication headers, raw resources and event messages are not written by the application logger. client-go may log API errors and resource names. Avoid privileged kubeconfigs in shared environments.

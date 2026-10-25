@@ -133,3 +133,45 @@ func TestProviderFailureIsAnExplicitStreamErrorWithoutCredentialLeak(t *testing.
 		t.Fatal("unsafe provider failure response", text)
 	}
 }
+
+func TestOpenRouterConfigurationHTTPContract(t *testing.T) {
+	s := intelligenceServer(ai.OpenRouterOrigin)
+	defer s.AI.Close()
+	input := map[string]interface{}{"enabled": true, "provider": "openrouter", "endpoint": ai.OpenRouterOrigin, "model": "openrouter/free", "apiKey": "private-openrouter-key", "allowPaidModels": false}
+	if response := call(s, "PUT", "/api/v1/ai/config", input, false); response.Code != 401 {
+		t.Fatal(response.Code, response.Body)
+	}
+	response := call(s, "PUT", "/api/v1/ai/config", input, true)
+	if response.Code != 200 || strings.Contains(response.Body.String(), "private-openrouter-key") {
+		t.Fatal(response.Code, response.Body)
+	}
+	var config ai.ConfigView
+	if err := json.Unmarshal(response.Body.Bytes(), &config); err != nil || !config.CredentialConfigured || config.Provider != "openrouter" || config.AllowPaidModels {
+		t.Fatal(config, err)
+	}
+	response = call(s, "GET", "/api/v1/ai/config", nil, true)
+	if response.Code != 200 || strings.Contains(response.Body.String(), "private-openrouter-key") {
+		t.Fatal(response.Code, response.Body)
+	}
+	input["model"] = "vendor/paid"
+	if response = call(s, "PUT", "/api/v1/ai/config", input, true); response.Code != 400 {
+		t.Fatal("paid model accepted", response.Code)
+	}
+	input["allowPaidModels"] = true
+	if response = call(s, "PUT", "/api/v1/ai/config", input, true); response.Code != 200 {
+		t.Fatal(response.Code, response.Body)
+	}
+	if response = call(s, "GET", "/api/v1/ai/models?provider=unknown", nil, true); response.Code != 400 {
+		t.Fatal(response.Code, response.Body)
+	}
+	if response = call(s, "GET", "/api/v1/ai/models?provider=openrouter", nil, false); response.Code != 401 {
+		t.Fatal(response.Code, response.Body)
+	}
+	input["enabled"] = false
+	if response = call(s, "PUT", "/api/v1/ai/config", input, true); response.Code != 200 {
+		t.Fatal(response.Code, response.Body)
+	}
+	if s.AI.Config().CredentialConfigured {
+		t.Fatal("disabled AI retained credential")
+	}
+}

@@ -73,9 +73,16 @@ func run() error {
 	defer intelligence.Close()
 	initial := intelligence.Config().Settings
 	initial.Enabled = os.Getenv("CB_AI_ENABLED") == "true"
+	initial.AllowPaidModels = os.Getenv("CB_AI_ALLOW_PAID_MODELS") == "true"
 	initial.Model = os.Getenv("CB_AI_MODEL")
 	if provider := os.Getenv("CB_AI_PROVIDER"); provider != "" {
 		initial.Provider = provider
+		if provider == "openrouter" {
+			initial.Endpoint = ai.OpenRouterOrigin
+			if initial.Model == "" {
+				initial.Model = "openrouter/free"
+			}
+		}
 	}
 	if value := os.Getenv("CB_AI_CONTEXT_TOKENS"); value != "" {
 		tokens, err := strconv.Atoi(value)

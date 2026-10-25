@@ -1,6 +1,6 @@
-# Local AI investigations and bounded logs
+# AI providers and bounded logs
 
-The first provider is Ollama through its official MIT-licensed Go SDK (`github.com/ollama/ollama/api`, pinned to v0.40.11). The SDK requires **Go 1.26.10+**; the Dockerfile supplies that toolchain. Models must already be installed. Cluster Brain never pulls a model, runs a shell, or sends a write request to Kubernetes.
+Cluster Brain supports Ollama through its official MIT-licensed Go SDK and OpenRouter through its official Apache-2.0 Go SDK (v0.9.71, currently beta). Dependencies are pinned in go.mod and license copies are in `licenses/`. **Go 1.26.10+** is required; the Dockerfile supplies it. Ollama models must already be installed. Cluster Brain never pulls a model, runs a shell, or sends a write request to Kubernetes.
 
 ## Local backend
 
@@ -10,15 +10,27 @@ Start Ollama separately. Its API normally listens on 11434; a frontend such as O
 export KUBECONFIG=/path/to/development-kubeconfig
 export CB_AUTH_TOKEN="$(openssl rand -hex 32)"
 export CB_LOGS_ENABLED=true
-export CB_AI_ALLOWED_ENDPOINTS=http://127.0.0.1:11434
 ./bin/cluster-brain
 ```
 
-The Go API defaults to 8081. Set `CB_LISTEN=127.0.0.1:18081` if you need another free local port. In Settings, select the approved endpoint, enter an installed model (for example `gemma3:1b` if it is installed), enable investigations and save. “Check saved connection / models” lists models at the saved endpoint without generating text or downloading anything. Local Ollama normally needs no API key; an authenticated reverse proxy may require one. The password field is sent once to the backend, cleared on success and never populated from an API response.
+The Go API defaults to 8081. Set `CB_LISTEN=127.0.0.1:18081` if you need another free local port. In Settings, select Ollama and the approved endpoint, enter an installed model (for example `gemma3:1b` if it is installed), enable investigations and save. “Check saved connection / models” lists models at the saved endpoint without generating text or downloading anything. Local Ollama normally needs no API key; an authenticated reverse proxy may require one. The password field is sent once to the backend, cleared on success and never populated from an API response.
 
 Runtime configuration is in process memory. To preserve it across restarts, set `CB_AI_ENABLED=true`, `CB_AI_MODEL`, `CB_AI_ENDPOINT` and `CB_AI_ALLOWED_ENDPOINTS` in your deployment environment. An optional `CB_AI_API_KEY` should come from a secret manager, not a source file. `CB_AI_DISABLED=true` hard-disables model access and prevents the UI from enabling it. Disable/unset ambient `OLLAMA_AUTH` in the **Cluster Brain process**; this prevents the SDK from using a user's ambient Ollama signing key. No change to the Ollama server's authentication settings is required.
 
-Endpoint configuration is restricted to exact origins in the administrator allowlist; URL userinfo, paths, queries and redirects are rejected. No proxy environment or automatic cloud authentication is used. The endpoint's operator still controls where inference actually runs. Cloud aliases ending in `-cloud` or containing `:cloud` are rejected, but a trusted endpoint could still route requests externally. Use a server/network configuration appropriate for your data.
+Endpoint configuration is restricted to exact origins in the administrator allowlist; URL userinfo, paths, queries and redirects are rejected. No proxy environment or automatic cloud authentication is used. The endpoint's operator still controls where inference actually runs. Ollama cloud aliases ending in `-cloud` or containing `:cloud` are rejected, but a trusted endpoint could still route requests externally. Use a server/network configuration appropriate for your data.
+
+## OpenRouter
+
+1. Create a key at [OpenRouter API keys](https://openrouter.ai/settings/keys).
+2. Open **Settings → AI provider**, select **OpenRouter**, and keep the default `openrouter/free` model. Use **Load OpenRouter models** to fetch the current catalog; only free text models are shown unless paid models are explicitly enabled.
+3. Enter your key in **OpenRouter API key**, enable AI investigations, and save. The field clears after saving. The key remains on the server and is never returned by configuration or model APIs, or placed in browser storage.
+4. Open a resource, choose **Investigate**, and approve sharing its sanitized context. This sends evidence to OpenRouter and an upstream provider. Logs require separate consent.
+
+`openrouter/free` chooses an available free model. You may select a specific `:free` variant instead. Free mode also sends a zero-price routing cap; it never automatically falls back to a paid model. Free availability, quotas and account restrictions can change. Each investigation normally makes two model requests: planning and answering. Rate-limit failures remain visible; the application does not automatically retry them. Paid IDs require **Allow paid models and paid routing** (or `CB_AI_ALLOW_PAID_MODELS=true` / `ai.allowPaidModels=true`). Check pricing in OpenRouter before opting in.
+
+The model list is public and can be loaded before saving a key; that request sends no key or cluster data. Inference always requires a key. Requests use `provider.data_collection=deny`, which can reduce available routes; this is not a zero-retention guarantee. Review your OpenRouter account privacy settings and upstream terms. See [free models](https://openrouter.ai/docs/guides/routing/model-variants/free), [provider routing](https://openrouter.ai/docs/guides/routing/provider-selection), and [data collection](https://openrouter.ai/docs/guides/privacy/data-collection).
+
+The default endpoint allowlist includes Ollama loopback origins and `https://openrouter.ai`. If `CB_AI_ALLOWED_ENDPOINTS` / `ai.allowedEndpoints` is set, it **replaces** those defaults: add the OpenRouter origin to allow this provider. OpenRouter is restricted to that HTTPS origin; custom OpenAI-compatible endpoints are not supported. Switching providers or endpoints clears the previous credential; disabling AI erases it. Runtime settings are lost on backend restart. For persistent configuration, set `CB_AI_PROVIDER=openrouter`, `CB_AI_ENABLED=true`, `CB_AI_MODEL=openrouter/free`, and supply `CB_AI_API_KEY` through a secret manager.
 
 ## Helm
 
@@ -37,6 +49,20 @@ helm upgrade --install cluster-brain deploy/helm/cluster-brain \
 ```
 
 Do not use `127.0.0.1` to reach a model on the host from a Pod; loopback refers to the Pod itself. This chart does not install Ollama or configure its network access. If NetworkPolicy is enabled, add the needed DNS/model-service egress as well as Kubernetes API egress. If your proxy requires a credential, create an external Secret with key `api-key` and set `ai.credentialsSecret` to its name. Never inline the key in Helm values or command arguments. Changes to Secret-backed environment credentials require a rollout restart.
+
+For OpenRouter, create a Kubernetes Secret named `cluster-brain-openrouter` in the application namespace, with the key in its `api-key` field, using your secret manager. Then upgrade without placing the key in Helm values or shell history:
+
+```sh
+helm upgrade --install cluster-brain deploy/helm/cluster-brain \
+  -n cluster-brain --set auth.existingSecret=cluster-brain-auth \
+  --set ai.provider=openrouter --set ai.enabled=true \
+  --set ai.endpoint=https://openrouter.ai --set ai.model=openrouter/free \
+  --set-string 'ai.allowedEndpoints[0]=https://openrouter.ai' \
+  --set ai.credentialsSecret=cluster-brain-openrouter \
+  --wait --timeout 3m
+```
+
+NetworkPolicy deployments also need DNS and HTTPS egress to OpenRouter. The chart does not install a cloud-aware egress policy.
 
 ## Investigate a resource
 
@@ -59,6 +85,7 @@ The server redacts common secret-like assignments, bearer tokens, API key patter
 - **AI disabled**: enable a configured provider; if `CB_AI_DISABLED=true`, deployment policy must change first.
 - **Endpoint rejected**: update the deployment allowlist to the exact trusted origin; do not add URL credentials, `/api` paths or query strings.
 - **Model unavailable / 502**: check the saved endpoint is the Ollama API, the model is installed, the host/Pod can reach it, and any proxy credential is correct. Provider error bodies and keys are not reflected to the browser.
+- **OpenRouter authentication / quota / model errors**: check the saved key and account permissions, refresh the catalog, and check free-model availability or account limits. No automatic paid fallback is used.
 - **Plan timeout**: a cold model may take longer to load; the safe default tool plan is used if planning fails. The overall deadline still applies.
 - **Incomplete stream / cancelled**: partial output is not a completed investigation. Retry explicitly; configuration updates also cancel in-flight work.
 - **Logs disabled / Forbidden**: enable `features.logs`, verify `get pods/log` RBAC, and select a real Pod/container. Container restarts or missing logs can produce an unavailable result.

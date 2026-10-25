@@ -1,8 +1,8 @@
 # Supported scope and remaining work
 
-The dashboard supports inventory, topology, optional Ollama investigations, and bounded Pod logs. Current constraints:
+The dashboard supports inventory, topology, optional Ollama/OpenRouter investigations, and bounded Pod logs. Current constraints:
 
-- Ollama is the only provider adapter. No cloud providers or external K8sGPT/HolmesGPT adapters yet. Only the explicitly selected resource is investigable; the model selects bounded tool names, not arbitrary targets/API paths. Citation validation checks IDs, not the semantic truth of a claim. Redaction is best effort. The configured inference server may route data elsewhere.
+- Providers are Ollama and OpenRouter; no other cloud or external K8sGPT/HolmesGPT adapters yet. OpenRouter free-model quotas, routing and privacy restrictions can make inference unavailable. Its SDK is beta and pinned. Only the explicitly selected resource is investigable; the model selects bounded tool names, not arbitrary targets/API paths. Citation validation checks IDs, not the semantic truth of a claim. Redaction is best effort. The configured inference server may route data elsewhere.
 - Provider configuration is in memory (environment/Secret defaults for restarts). Conversations stay in browser memory with at most six bounded prior messages sent per request; no durable conversations, shared sessions or investigation audit store yet.
 - Pod logs require an opt-in feature flag and `get pods/log`. Viewer: 100 lines; API: up to 500 lines; both max 32 KiB / last hour. AI uses the first regular container, only with separate consent. No following, log persistence or aggregate multi-Pod log retrieval.
 - No metrics integration; utilization is unavailable.

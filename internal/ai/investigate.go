@@ -44,13 +44,43 @@ func (r Investigation) Validate() error {
 	return nil
 }
 func (s *Service) Models(ctx context.Context, p policy.Principal) ([]string, error) {
-	if !p.Configure {
+	catalog, err := s.Catalog(ctx, p, "")
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(catalog))
+	for _, m := range catalog {
+		ids = append(ids, m.ID)
+	}
+	return ids, nil
+}
+func (s *Service) Catalog(ctx context.Context, p policy.Principal, selected string) ([]Model, error) {
+	if !p.Configure || p.Actor == "" {
 		return nil, tools.ErrForbidden
 	}
 	if !s.Config().Available {
 		return nil, ErrDisabled
 	}
 	cfg, key, configCtx := s.session()
+	if selected != "" && selected != "openrouter" && selected != "ollama" {
+		return nil, errors.New("unsupported provider")
+	}
+	if selected != "" && selected != cfg.Provider {
+		// Only the public OpenRouter catalog may be queried before saving configuration.
+		if selected != "openrouter" {
+			return nil, errors.New("save Ollama configuration before checking its connection")
+		}
+		cfg.Provider = "openrouter"
+		cfg.Endpoint = OpenRouterOrigin
+		key = ""
+	}
+	approved := false
+	for _, origin := range s.allowed {
+		approved = approved || cfg.Endpoint == origin
+	}
+	if !approved {
+		return nil, errors.New("endpoint is not in the administrator allowlist")
+	}
 	provider, err := s.factory(cfg, key)
 	if err != nil {
 		return nil, err
@@ -60,7 +90,20 @@ func (s *Service) Models(ctx context.Context, p policy.Principal) ([]string, err
 	defer cancel()
 	stop := context.AfterFunc(configCtx, cancel)
 	defer stop()
-	return provider.Models(ctx)
+	if catalog, ok := provider.(interface {
+		Catalog(context.Context) ([]Model, error)
+	}); ok {
+		return catalog.Catalog(ctx)
+	}
+	ids, err := provider.Models(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Model, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, Model{ID: id, Name: id})
+	}
+	return out, nil
 }
 func (s *Service) Validate(p policy.Principal, r Investigation) error {
 	if err := r.Validate(); err != nil {

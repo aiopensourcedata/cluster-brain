@@ -67,7 +67,15 @@ export async function request<T>(
   return result as T;
 }
 
+export type AIModel = {
+  id: string;
+  name: string;
+  free: boolean;
+  contextLength?: number;
+};
+
 export type AIConfig = {
+  allowPaidModels: boolean;
   contextTokens: number;
   available: boolean;
   enabled: boolean;

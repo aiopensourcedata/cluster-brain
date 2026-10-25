@@ -4,7 +4,7 @@ Implemented:
 
 - Informer inventory, resource details, events, and topology.
 - Read-only Helm deployment with operator-token authentication.
-- Optional Pod logs and Ollama investigations with bounded tools, evidence references, and cancellation.
+- Optional Pod logs and Ollama/OpenRouter investigations with bounded tools, evidence references, and cancellation.
 
 Next priorities:
 

@@ -3,6 +3,7 @@ module github.com/aiopensourcedata/cluster-brain
 go 1.26.10
 
 require (
+	github.com/OpenRouterTeam/go-sdk v0.9.71
 	github.com/ollama/ollama v0.40.11
 	k8s.io/apimachinery v0.35.3
 	k8s.io/client-go v0.35.3
@@ -29,6 +30,7 @@ require (
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/pmezard/go-difflib v1.0.0 // indirect
 	github.com/spf13/pflag v1.0.9 // indirect
+	github.com/spyzhov/ajson v0.8.0 // indirect
 	github.com/wk8/go-ordered-map/v2 v2.1.8 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	go.yaml.in/yaml/v2 v2.4.3 // indirect

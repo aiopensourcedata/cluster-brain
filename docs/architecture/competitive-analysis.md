@@ -14,7 +14,7 @@ This is an interface and documentation review, not a deployment benchmark. No im
 
 Standalone React/TypeScript/Vite UI and Go modular monolith using client-go dynamic informers. Kubernetes remains the live source of truth. Sanitized public DTOs are a whitelist, not arbitrary object JSON. Derive a small graph in memory; no database or broker required. Build the core with AI disabled before adding providers. PostgreSQL/history and third-party analysis adapters remain optional later work.
 
-Ollama is integrated through its official Go SDK behind a provider interface. K8sGPT and HolmesGPT remain candidates for external adapters rather than code reuse.
+Ollama and OpenRouter use their official Go SDKs behind the same provider interface. The OpenRouter SDK is Apache-2.0 and pinned while beta; see [AI setup](../ai.md). K8sGPT and HolmesGPT remain candidates for external adapters rather than code reuse.
 
 ## Remaining uncertainty
 

@@ -1,6 +1,6 @@
 # Cluster Brain
 
-A self-hosted Kubernetes dashboard with resource inventory, topology, and optional Ollama investigations.
+A self-hosted Kubernetes dashboard with resource inventory, topology, and optional Ollama or OpenRouter investigations.
 
 - Browse nodes, namespaces, workloads, services, ingresses, and events.
 - Inspect resource conditions, containers, and bounded Pod logs.
@@ -38,7 +38,7 @@ Open **http://127.0.0.1:8081** and enter the token. Save it securely and remove 
 
 - [Installation and upgrades](docs/installation.md)
 - [Local development](docs/development.md) and [testing](docs/testing.md)
-- [Ollama and log configuration](docs/ai.md)
+- [AI provider and log configuration](docs/ai.md)
 - [API](docs/api.md) and [architecture](docs/architecture/overview.md)
 - [Project comparison](docs/architecture/competitive-analysis.md)
 - [Security](docs/security/threat-model.md) and [permissions](docs/security/permissions.md)

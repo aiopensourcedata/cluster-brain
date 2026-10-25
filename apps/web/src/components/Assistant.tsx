@@ -206,8 +206,8 @@ export function Assistant({
       )}
       {!config?.enabled && (
         <div className="notice">
-          Configure an Ollama endpoint and installed model in Settings. The
-          dashboard remains available without AI.
+          Configure Ollama or OpenRouter and a model in Settings. The dashboard
+          remains available without AI.
         </div>
       )}
       <article className="panel assistant-compose">
@@ -273,9 +273,11 @@ export function Assistant({
           Also share recent sanitized logs (Pod target; separate opt-in).
         </label>
         <p className="muted">
-          The endpoint may forward requests externally. Redaction cannot
-          guarantee that all sensitive prose is removed. Conversations stay in
-          this tab’s memory.
+          {config?.provider === "openrouter"
+            ? "Evidence is sent to OpenRouter and its upstream model provider. "
+            : "The endpoint may forward requests externally. "}
+          Redaction cannot guarantee that all sensitive prose is removed.
+          Conversations stay in this tab’s memory.
         </p>
         <div className="form-actions">
           <Button

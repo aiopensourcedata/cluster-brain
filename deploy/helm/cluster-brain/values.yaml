@@ -14,10 +14,12 @@ ai:
   disabled: false
   enabled: false
   provider: ollama
-  endpoint: http://127.0.0.1:11434
+  # Empty selects the provider default (Ollama loopback or OpenRouter HTTPS).
+  endpoint: ''
   model: ''
   contextTokens: 4096
-  # Explicit trusted origins reachable FROM THE POD. Defaults permit loopback only.
+  allowPaidModels: false
+  # Explicit trusted origins reachable FROM THE POD. Defaults permit Ollama loopback and https://openrouter.ai.
   allowedEndpoints: []
   # Optional existing Secret containing key "api-key". Never inline credentials.
   credentialsSecret: ''

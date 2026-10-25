@@ -14,11 +14,12 @@ import (
 )
 
 type Settings struct {
-	Enabled       bool   `json:"enabled"`
-	Provider      string `json:"provider"`
-	Model         string `json:"model"`
-	Endpoint      string `json:"endpoint"`
-	ContextTokens int    `json:"contextTokens"`
+	Enabled         bool   `json:"enabled"`
+	Provider        string `json:"provider"`
+	Model           string `json:"model"`
+	Endpoint        string `json:"endpoint"`
+	ContextTokens   int    `json:"contextTokens"`
+	AllowPaidModels bool   `json:"allowPaidModels"`
 }
 type ConfigView struct {
 	Settings
@@ -50,9 +51,9 @@ type Service struct {
 
 func New(registry *tools.Registry, allowed []string, known ...string) *Service {
 	if len(allowed) == 0 {
-		allowed = []string{"http://127.0.0.1:11434", "http://localhost:11434"}
+		allowed = []string{"http://127.0.0.1:11434", "http://localhost:11434", OpenRouterOrigin}
 	}
-	s := &Service{registry: registry, allowed: []string{}, known: known, factory: NewOllama, slots: make(chan struct{}, 2), available: true}
+	s := &Service{registry: registry, allowed: []string{}, known: known, factory: NewProvider, slots: make(chan struct{}, 2), available: true}
 	s.configCtx, s.configCancel = context.WithCancel(context.Background())
 	for _, endpoint := range allowed {
 		if origin, err := Origin(endpoint); err == nil {
@@ -62,6 +63,10 @@ func New(registry *tools.Registry, allowed []string, known ...string) *Service {
 	s.settings = Settings{Provider: "ollama", Endpoint: "http://127.0.0.1:11434", ContextTokens: 4096}
 	if len(s.allowed) > 0 {
 		s.settings.Endpoint = s.allowed[0]
+		if s.settings.Endpoint == OpenRouterOrigin {
+			s.settings.Provider = "openrouter"
+			s.settings.Model = "openrouter/free"
+		}
 	}
 	return s
 }
@@ -89,8 +94,8 @@ func (s *Service) Configure(p policy.Principal, cfg Settings, key string) error 
 	if !p.Configure || p.Actor == "" {
 		return tools.ErrForbidden
 	}
-	if cfg.Provider != "ollama" {
-		return errors.New("supported provider: ollama")
+	if cfg.Provider != "ollama" && cfg.Provider != "openrouter" {
+		return errors.New("supported providers: ollama, openrouter")
 	}
 	origin, err := Origin(cfg.Endpoint)
 	if err != nil {
@@ -113,8 +118,18 @@ func (s *Service) Configure(p policy.Principal, cfg Settings, key string) error 
 	if len(cfg.Model) > 200 || strings.ContainsAny(cfg.Model, "\r\n") || (cfg.Enabled && strings.TrimSpace(cfg.Model) == "") {
 		return errors.New("a valid model is required when AI is enabled")
 	}
-	if strings.Contains(cfg.Model, ":cloud") || strings.HasSuffix(cfg.Model, "-cloud") {
-		return errors.New("cloud model aliases are not supported in this local-provider release")
+	if cfg.Provider == "ollama" && (strings.Contains(cfg.Model, ":cloud") || strings.HasSuffix(cfg.Model, "-cloud")) {
+		return errors.New("Ollama cloud aliases are not supported; use a local model or select OpenRouter")
+	}
+	if cfg.Provider == "openrouter" {
+		if origin != OpenRouterOrigin {
+			return errors.New("OpenRouter requires https://openrouter.ai")
+		}
+		if cfg.Model != "" && !cfg.AllowPaidModels && !freeModelID(cfg.Model) {
+			return errors.New("choose openrouter/free or a :free model, or explicitly allow paid models")
+		}
+	} else if origin == OpenRouterOrigin {
+		return errors.New("select the OpenRouter provider for this endpoint")
 	}
 	if len(key) > 4096 || strings.ContainsAny(key, "\r\n") {
 		return errors.New("invalid provider credential")
@@ -124,8 +139,11 @@ func (s *Service) Configure(p policy.Principal, cfg Settings, key string) error 
 	if !s.available && cfg.Enabled {
 		return errors.New("AI is disabled by the installation")
 	}
-	if key == "" && cfg.Endpoint == s.settings.Endpoint {
+	if key == "" && cfg.Provider == s.settings.Provider && cfg.Endpoint == s.settings.Endpoint {
 		key = s.key
+	}
+	if cfg.Enabled && cfg.Provider == "openrouter" && strings.TrimSpace(key) == "" {
+		return errors.New("an OpenRouter API key is required")
 	}
 	if !cfg.Enabled {
 		key = ""

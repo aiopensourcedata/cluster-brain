@@ -14,6 +14,21 @@ npm run format:check
 
 Go tests cover inventory synchronization and shutdown, graph relationships, authorization, provider isolation, log bounds/redaction, consent, evidence, rate limits, and cancellation. They use Kubernetes test clients and HTTP test servers; no running cluster or model is required.
 
+The OpenRouter settings browser test uses API fixtures and needs only the Vite dev server:
+
+```sh
+# With npm run dev running on its default port:
+CB_TEST_URL=http://127.0.0.1:5173 npm run test:e2e -- provider-settings.spec.ts
+```
+
+The Go adapter tests exercise the official SDK with controlled HTTP responses, including free-price routing, credential isolation, rate limits, cancellation and incomplete streams. To check the live public catalog without a key or cluster data:
+
+```sh
+CB_TEST_OPENROUTER_CATALOG=1 go test ./internal/ai -run TestOpenRouterLiveCatalog -count=1 -v
+```
+
+Live OpenRouter inference requires your own key and has not been verified by the automated suite.
+
 ## Integration tests
 
 Use a disposable cluster and an explicitly selected kubeconfig. Build and install the chart using the [installation instructions](installation.md).
