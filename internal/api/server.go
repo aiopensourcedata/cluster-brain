@@ -13,6 +13,7 @@ import (
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
 	"github.com/aiopensourcedata/cluster-brain/internal/findings"
 	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
+	"github.com/aiopensourcedata/cluster-brain/internal/metrics"
 	"github.com/aiopensourcedata/cluster-brain/internal/policy"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 	"github.com/aiopensourcedata/cluster-brain/internal/topology"
@@ -26,6 +27,7 @@ type Server struct {
 	StaticDir string
 	AI        *ai.Service
 	Tools     *tools.Registry
+	Metrics   *metrics.Service
 }
 
 func write(w http.ResponseWriter, status int, v interface{}) {
@@ -128,6 +130,8 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch r.URL.Path {
+	case "/api/v1/metrics":
+		s.serveMetrics(w, r)
 	case "/api/v1/status":
 		ready, states, warnings := s.Store.SyncStatus()
 		aiState := map[string]interface{}{"enabled": false, "reason": "Configure a provider in Settings"}
@@ -137,7 +141,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 			aiState["provider"] = cfg.Provider
 			aiState["model"] = cfg.Model
 		}
-		write(w, 200, map[string]interface{}{"version": "0.2.0", "synced": ready, "resources": states, "watchErrorAt": warnings, "observedAt": time.Now().UTC(), "ai": aiState, "logsEnabled": s.Tools != nil && s.Tools.LogsEnabled, "metrics": map[string]string{"status": "unavailable", "reason": "No metrics integration configured"}, "history": map[string]bool{"enabled": false}, "access": "installation-scoped operator; read-only Kubernetes; provider administration"})
+		write(w, 200, map[string]interface{}{"version": "0.2.0", "synced": ready, "resources": states, "watchErrorAt": warnings, "observedAt": time.Now().UTC(), "ai": aiState, "logsEnabled": s.Tools != nil && s.Tools.LogsEnabled, "metrics": map[string]bool{"enabled": s.Metrics != nil}, "history": map[string]bool{"enabled": false}, "access": "installation-scoped operator; read-only Kubernetes; provider administration"})
 	case "/api/v1/resources":
 		limit, offset := 100, 0
 		var err error

@@ -27,6 +27,7 @@ Configuration:
 | `KUBECONFIG` | If set, overrides in-cluster credentials; use an explicit file path |
 | `CB_LISTEN` | `127.0.0.1:8081` locally; image uses `0.0.0.0:8080` |
 | `CB_WEB_DIR` | `apps/web/dist` locally; `/app/web` in image |
+| `CB_METRICS_ENABLED` | `false`; optional current Pod/Node Metrics API collection every 30 seconds |
 | `CB_LOGS_ENABLED` | `false`; opt-in bounded Pod log access |
 | `CB_AI_DISABLED` | `false`; hard-disable AI when true |
 | `CB_AI_ENABLED` | `false`; initial provider activation |

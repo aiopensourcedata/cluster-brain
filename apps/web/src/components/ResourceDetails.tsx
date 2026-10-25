@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Badge, Button, Dialog } from "@radix-ui/themes";
 import { request, type Resource, type Event } from "../api";
 import { State, Events } from "./Resources";
+import { ResourceMetrics } from "./ResourceMetrics";
 import { LogViewer } from "./LogViewer";
 export function ResourceDetails({
   selected,
@@ -96,6 +97,14 @@ export function ResourceDetails({
               <p className="muted">
                 No container information for this resource.
               </p>
+            )}
+            {(resource.kind === "Pod" || resource.kind === "Node") && (
+              <ResourceMetrics
+                key={resource.id}
+                token={token}
+                namespace={resource.namespace}
+                resource={resource}
+              />
             )}
             <h3>Recent events</h3>
             {detailError ? (

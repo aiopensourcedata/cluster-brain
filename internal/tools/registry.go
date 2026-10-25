@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
+	"github.com/aiopensourcedata/cluster-brain/internal/metrics"
 	"github.com/aiopensourcedata/cluster-brain/internal/policy"
 	"github.com/aiopensourcedata/cluster-brain/internal/sanitize"
 	"github.com/aiopensourcedata/cluster-brain/internal/topology"
@@ -59,6 +60,7 @@ type Registry struct {
 	Store       *cluster.Store
 	Logs        cluster.LogReader
 	LogsEnabled bool
+	Metrics     *metrics.Service
 }
 
 func (r *Registry) Find(p policy.Principal, t Target) (*unstructured.Unstructured, error) {
@@ -198,7 +200,11 @@ func (r *Registry) Execute(ctx context.Context, p policy.Principal, name string,
 		}
 		data = result
 	case "metrics":
-		data = map[string]string{"status": "unavailable", "reason": "No metrics integration configured"}
+		if t.Kind != "Pod" && t.Kind != "Node" {
+			data = map[string]string{"status": "not_applicable", "reason": "Current metrics are available for Pod and Node targets; inspect related Pods for workloads"}
+		} else {
+			data = r.Metrics.Snapshot(t.Kind, t.Namespace, t.Name, 1, 0)
+		}
 	case "recent_changes":
 		data = map[string]string{"status": "unavailable", "reason": "Durable history is not enabled"}
 	default:

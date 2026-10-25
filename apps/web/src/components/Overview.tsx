@@ -11,16 +11,21 @@ import {
 } from "lucide-react";
 import type { Overview, Resource } from "../api";
 import { ResourceTable, Events } from "./Resources";
+import { ResourceMetrics } from "./ResourceMetrics";
 import { HealthFindings } from "./Findings";
 const kinds = ["Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"];
 export function OverviewPage({
   overview,
   select,
   onWorkloads,
+  token,
+  namespace,
 }: {
   overview: Overview;
   select: (r: Resource) => void;
   onWorkloads: () => void;
+  token: string;
+  namespace: string;
 }) {
   return (
     <>
@@ -94,12 +99,8 @@ export function OverviewPage({
           <Events items={overview.warnings} />
         </article>
       </div>
+      <ResourceMetrics token={token} namespace={namespace} />
       <div className="availability">
-        <div>
-          <Activity size={22} />
-          <h3>Resource utilization</h3>
-          <p>Unavailable — no metrics integration configured.</p>
-        </div>
         <div>
           <GitBranch size={22} />
           <h3>Change history</h3>

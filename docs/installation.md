@@ -31,6 +31,14 @@ Keep the same existing Secret to preserve access; chart upgrades never generate 
 - **ImagePullBackOff**: build/push an image reachable by the cluster, or load it into kind. This project has not published an official image.
 - **Empty graph**: select the correct namespace and check whether related objects are cached. The graph cannot prove traffic, external services, CRD dependencies or missing reference targets.
 - **Resource not found**: the object may have been deleted or the informers have not synchronized. Only supported resource kinds are exposed.
-- **No metrics or history**: these are not implemented. **AI or logs disabled**: enable and configure the optional features as described in [AI setup](ai.md); defaults intentionally require no provider/log permissions.
+- **No metrics**: enable `features.metrics=true`, verify a compatible Metrics API is installed and the ServiceAccount can list `nodes.metrics.k8s.io` / `pods.metrics.k8s.io`. **No history**: durable history is not implemented. **AI or logs disabled**: enable and configure the optional features as described in [AI setup](ai.md); defaults intentionally require no provider/log permissions.
 
 Uninstall with `helm uninstall cluster-brain -n cluster-brain`. The externally managed auth Secret and namespace remain. Delete only the test namespace/cluster you created when cleaning up a disposable environment.
+
+## Optional resource metrics
+
+Install a compatible Metrics Server separately, then upgrade with `--set features.metrics=true`. This grants only `list` on `pods` and `nodes` in `metrics.k8s.io`; the default chart grants neither. For local development use `CB_METRICS_ENABLED=true`.
+
+The dashboard and resource details show current CPU (millicores), memory working set (MiB), sample timestamp/window, Pod requests/limits and Node allocatable resources. Missing configuration is shown as not set, not zero. Pod totals use Kubernetes' resource helpers, including init-container and Pod-level resource rules; mixed unlimited-container limits are not displayed as a finite Pod cap. Per-container usage/configuration is available in details. Requests describe configured specifications, not necessarily current allocations during an in-place resize.
+
+Collection uses bounded five-second requests every 30 seconds, independently of inventory and API requests. A missing API, denied permission or invalid response clears that kind's cached samples and leaves the dashboard usable. Samples older than two minutes are marked stale. At most 5000 samples per kind are cached; truncation is explicit in API availability metadata. The UI shows up to 50 samples; use namespace filters or resource details for larger inventories. Metrics API support currently targets `metrics.k8s.io/v1beta1`. This is current resource inspection, not historical monitoring; see [Kubernetes' metrics pipeline](https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/).

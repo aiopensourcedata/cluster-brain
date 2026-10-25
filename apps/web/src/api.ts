@@ -26,6 +26,7 @@ export type Status = {
   watchErrorAt: Record<string, string>;
   ai: { enabled: boolean; reason?: string; provider?: string; model?: string };
   logsEnabled: boolean;
+  metrics?: { enabled: boolean };
   access: string;
 };
 export type Finding = {
@@ -179,3 +180,43 @@ export async function streamInvestigation(
     reader.releaseLock();
   }
 }
+
+export type MetricResources = {
+  cpuMilliCores: number | null;
+  memoryBytes: number | null;
+};
+export type MetricSample = {
+  id: string;
+  kind: string;
+  namespace: string;
+  name: string;
+  timestamp: string;
+  windowSeconds: number;
+  stale: boolean;
+  usage: MetricResources;
+  requests?: MetricResources;
+  limits?: MetricResources;
+  allocatable?: MetricResources;
+  containers: {
+    name: string;
+    usage: MetricResources;
+    requests: MetricResources;
+    limits: MetricResources;
+  }[];
+};
+export type MetricsResult = {
+  status: string;
+  reason: string;
+  items: MetricSample[];
+  total: number;
+  kinds: Record<
+    string,
+    {
+      status: string;
+      reason?: string;
+      collectedAt?: string;
+      truncated: boolean;
+    }
+  >;
+  notice: string;
+};

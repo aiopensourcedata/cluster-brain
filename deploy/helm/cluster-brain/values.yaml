@@ -9,6 +9,8 @@ auth:
   existingSecret: ''
 features:
   logs: false
+  # Optional current metrics.k8s.io/v1beta1 samples; does not install Metrics Server.
+  metrics: false
 ai:
   # Hard disable: the UI cannot enable AI or contact the model endpoint.
   disabled: false

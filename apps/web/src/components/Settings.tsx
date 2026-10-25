@@ -24,7 +24,11 @@ export function SettingsPage({
               : "Disabled"}
           </dd>
           <dt>Metrics integration</dt>
-          <dd>Unavailable</dd>
+          <dd>
+            {status?.metrics?.enabled
+              ? "Enabled; check resource panels for sample availability"
+              : "Disabled by installation"}
+          </dd>
           <dt>Durable history</dt>
           <dd>Disabled</dd>
           <dt>Pod logs</dt>

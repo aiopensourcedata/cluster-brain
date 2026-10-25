@@ -10,12 +10,14 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/aiopensourcedata/cluster-brain/internal/ai"
 	"github.com/aiopensourcedata/cluster-brain/internal/api"
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
+	"github.com/aiopensourcedata/cluster-brain/internal/metrics"
 	"github.com/aiopensourcedata/cluster-brain/internal/policy"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 	"k8s.io/client-go/dynamic"
@@ -100,8 +102,18 @@ func run() error {
 	if os.Getenv("CB_AI_DISABLED") == "true" {
 		intelligence.Disable()
 	}
+	var workers sync.WaitGroup
+	workers.Add(1)
+	go func() { defer workers.Done(); store.Run(ctx, client) }()
+	var resourceMetrics *metrics.Service
+	if os.Getenv("CB_METRICS_ENABLED") == "true" {
+		resourceMetrics = metrics.New(client, store)
+		registry.Metrics = resourceMetrics
+		workers.Add(1)
+		go func() { defer workers.Done(); resourceMetrics.Run(ctx) }()
+	}
 	done := make(chan struct{})
-	go func() { defer close(done); store.Run(ctx, client) }()
+	go func() { workers.Wait(); close(done) }()
 	addr := os.Getenv("CB_LISTEN")
 	if addr == "" {
 		addr = "127.0.0.1:8081"
@@ -110,7 +122,7 @@ func run() error {
 	if dir == "" {
 		dir = "apps/web/dist"
 	}
-	srv := &http.Server{Addr: addr, Handler: (&api.Server{Store: store, Token: token, StaticDir: dir, Tools: registry, AI: intelligence}).Handler(), BaseContext: func(net.Listener) context.Context { return ctx }, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
+	srv := &http.Server{Addr: addr, Handler: (&api.Server{Store: store, Token: token, StaticDir: dir, Tools: registry, AI: intelligence, Metrics: resourceMetrics}).Handler(), BaseContext: func(net.Listener) context.Context { return ctx }, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	errch := make(chan error, 1)
 	go func() {
 		slog.Info("listening", "address", addr, "aiEnabled", intelligence.Config().Enabled)

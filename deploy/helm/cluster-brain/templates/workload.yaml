@@ -44,6 +44,8 @@ spec:
               value: '0.0.0.0:8080'
             - name: CB_WEB_DIR
               value: /app/web
+            - name: CB_METRICS_ENABLED
+              value: {{ .Values.features.metrics | quote }}
             - name: CB_LOGS_ENABLED
               value: {{ .Values.features.logs | quote }}
             - name: CB_AI_DISABLED

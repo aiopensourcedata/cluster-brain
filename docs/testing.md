@@ -18,7 +18,7 @@ The OpenRouter settings browser test uses API fixtures and needs only the Vite d
 
 ```sh
 # With npm run dev running on its default port:
-CB_TEST_URL=http://127.0.0.1:5173 npm run test:e2e -- provider-settings.spec.ts health.spec.ts
+CB_TEST_URL=http://127.0.0.1:5173 npm run test:e2e -- provider-settings.spec.ts health.spec.ts metrics.spec.ts
 ```
 
 The Go adapter tests exercise the official SDK with controlled HTTP responses, including free-price routing, credential isolation, rate limits, cancellation and incomplete streams. To check the live public catalog without a key or cluster data:
@@ -57,5 +57,7 @@ For live inference, run a local backend with logs enabled, an approved Ollama en
 ## Tested environment
 
 Inventory, Helm installation/upgrades, RBAC, logs, and browser flows have been exercised on a single-node Kubernetes 1.34 kind cluster. Live inference was tested with Ollama 0.12.10 and `gemma3:1b` through a local backend; Pod inventory/log access was tested separately using the chart's ServiceAccount.
+
+Current metrics collection is covered with Kubernetes test clients, HTTP integration tests and browser fixtures. A live Metrics Server installation has not yet been verified.
 
 NetworkPolicy enforcement, an in-cluster Ollama deployment, TLS gateways, other Kubernetes versions, and large-cluster performance have not been verified. Small-model answers can omit citations or misinterpret evidence; citation validation does not establish semantic correctness.

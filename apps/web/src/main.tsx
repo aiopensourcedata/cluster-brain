@@ -297,6 +297,8 @@ function App() {
           {page === "Overview" && overview && (
             <OverviewPage
               overview={overview}
+              token={token}
+              namespace={namespace}
               select={setSelected}
               onWorkloads={() => navigate("Workloads")}
             />

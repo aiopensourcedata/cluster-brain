@@ -943,3 +943,17 @@ details {
   white-space: normal;
   text-align: left;
 }
+.resource-metrics {
+  margin: 20px 0;
+}
+.resource-metrics .table-scroll {
+  overflow-x: auto;
+}
+.resource-metrics td {
+  vertical-align: top;
+  white-space: nowrap;
+}
+.resource-metrics details {
+  margin-top: 12px;
+  font-size: 13px;
+}
