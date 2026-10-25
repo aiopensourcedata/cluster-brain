@@ -10,11 +10,12 @@ Implemented:
 - Optional Pod logs and Ollama/OpenRouter investigations with bounded tools, evidence references, and cancellation.
 - Versioned evidence capture, offline freshness/identity checks, and budgeted retrieval with collection records.
 - Optional structured interpretations with evidence references, uncertainty, abstention, and strict output validation.
+- Initial disposable scenario controller with a separate observer and evidence-only artifacts; live lifecycle validation remains pending.
 
 Next priorities:
 
 Continue the [reliable investigation roadmap](investigation-roadmap.md) with
-a repeatable incident harness with comparable baselines.
+live validation and extension of the incident harness, followed by comparable baselines.
 
 Durable history, OIDC/namespace-scoped authorization, and additional integrations
 remain product backlog items; they are not prerequisites for offline evaluation.

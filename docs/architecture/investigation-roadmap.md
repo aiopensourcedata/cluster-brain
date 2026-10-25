@@ -89,7 +89,7 @@ The dashboard exposes a format option; capture/import preserve and validate the
 structured object. See [structured answers](../structured-answers.md). Semantic
 correctness and live model compatibility remain unverified.
 
-## 5. Reproducible incident harness
+## 5. Reproducible incident harness (initial pilot implemented; live validation pending)
 
 Evaluate reuse of AIOpsLab/ITBench before building deployment and fault plumbing.
 Start with one disposable application and a few controlled failure scenarios;
@@ -103,6 +103,16 @@ provider calls. Verify injection and cleanup; do not touch existing workloads.
 Acceptance: a documented command produces incident records, evidence bundles,
 verified expected outcomes, and machine-readable outcomes from a disposable environment.
 Fixture tests must be labeled separately from live scenario results.
+
+The standalone Go pilot runs baseline, readiness failure, recovery, scheduling
+failure and recovery checks, with UID-guarded cleanup and a separate read-only
+observer. It exports evidence-only bundles and private controller outcomes; no
+model is called. See [usage and limits](../scenarios.md),
+[tooling decision](scenario-tooling.md), and [security](../security/scenarios.md).
+Controlled client tests and a real fixture-container smoke passed. A new kind
+node could not boot because of an inotify allocation failure; live lifecycle/RBAC
+validation remains pending. Additional applications, model capture, missing-data
+cases and external adapters are not implemented by this pilot.
 
 ## 6. Comparisons, validation, and open artifacts
 

@@ -120,3 +120,19 @@ func TestDecodeRejectsUnsupportedDuplicateAndOversizedBundles(t *testing.T) {
 		t.Fatal("trailing JSON accepted")
 	}
 }
+
+func TestEvidenceOnlyModeCannotPretendToContainModelOutput(t *testing.T) {
+	b := fixture()
+	b.Run.Mode = "evidence-only"
+	b.Run.Provider, b.Run.ModelRequested, b.Answer = "", "", ""
+	if err := b.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*Bundle){func(b *Bundle) { b.Answer = "invented answer" }, func(b *Bundle) { b.Run.Provider = "ollama" }, func(b *Bundle) { b.Run.Mode = "unknown" }, func(b *Bundle) { b.Run.ResponseFormat = "structured-v1" }} {
+		bad := b
+		change(&bad)
+		if bad.Validate() == nil {
+			t.Fatal("invalid evidence-only bundle accepted")
+		}
+	}
+}

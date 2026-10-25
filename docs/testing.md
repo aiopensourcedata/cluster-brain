@@ -50,6 +50,14 @@ keeps the evidence on rejection. The CLI round-trips structured bundles, and
 browser fixtures cover both plain and structured interpretation flows. These are
 format/integration checks, not diagnostic accuracy or live model evaluations.
 
+`internal/scenarios` uses controlled Kubernetes clients to test healthy/fault/
+recovery transitions, matching event/endpoint UIDs, explicit cluster guards,
+failure/timeout/cancellation, observer authorization refusal and identity-guarded
+cleanup. A controlled HTTP test verifies that the observer never inherits admin
+credentials or exec plugins. These tests simulate controller outputs and do not
+verify real scheduler/kubelet behavior. See [incident checks](scenarios.md) for
+fixture image commands, artifact format and the pending live kind validation.
+
 Browser fixtures for sign-in, themes/layouts, provider settings, health findings, resource metrics and related investigations need only the Vite dev server:
 
 ```sh

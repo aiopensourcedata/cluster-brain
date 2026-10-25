@@ -186,6 +186,7 @@ func (s *Service) Investigate(ctx context.Context, p policy.Principal, r Investi
 		scopeVersion = scope.Version
 	}
 	if err := emit("run", evidence.Run{
+		Mode:          "investigation",
 		SchemaVersion: evidence.SchemaVersion, ID: rand.Text(), StartedAt: time.Now().UTC(), Target: safeTarget,
 		Provider: cfg.Provider, ModelRequested: sanitize.Text(cfg.Model, known...), ContextTokens: cfg.ContextTokens,
 		IncludeLogs: r.IncludeLogs, IncludeRelated: r.IncludeRelated, ScopeVersion: scopeVersion,

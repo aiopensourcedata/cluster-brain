@@ -60,6 +60,7 @@ For other clusters, push the image to your registry and set `image.repository` a
 - [Evidence capture and offline inspection](docs/investigations.md)
 - [Budgeted evidence retrieval](docs/retrieval.md)
 - [Structured investigation answers](docs/structured-answers.md)
+- [Disposable incident checks](docs/scenarios.md)
 - [Reliable investigation roadmap](docs/architecture/investigation-roadmap.md)
 - [API](docs/api.md) and [architecture](docs/architecture/overview.md)
 - [Project comparison](docs/architecture/competitive-analysis.md)

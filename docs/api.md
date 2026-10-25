@@ -51,3 +51,8 @@ return 400 before streaming. Structured output is validated before emitting one
 `error` without unvalidated interpretation text. Schema/reference checks do not
 establish semantic correctness or grant permissions. See the versioned
 [diagnosis contract](structured-answers.md) for limits and abstention rules.
+
+New AI streams identify `run.mode: investigation`. Offline scenario artifacts use
+`run.mode: evidence-only` and cannot contain provider settings, model output or
+diagnosis. Legacy bundles may omit the field. The scenario controller has no HTTP
+endpoint and does not change the API's Kubernetes permissions.

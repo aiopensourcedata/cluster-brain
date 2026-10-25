@@ -20,6 +20,7 @@ const MaxBundleBytes = 2 << 20
 // Run excludes credentials, endpoints, questions and chat history. ModelRequested
 // is configuration, not a claim about the model ultimately selected by a router.
 type Run struct {
+	Mode              string       `json:"mode,omitempty"`
 	SchemaVersion     string       `json:"schemaVersion"`
 	ID                string       `json:"id"`
 	StartedAt         time.Time    `json:"startedAt"`
@@ -65,6 +66,12 @@ func (b Bundle) Validate() error {
 	}
 	if b.Outcome == "failed" && b.Failure == "" || b.Outcome == "complete" && b.Failure != "" {
 		return errors.New("failure must match run outcome")
+	}
+	if b.Run.Mode != "" && b.Run.Mode != "investigation" && b.Run.Mode != "evidence-only" {
+		return errors.New("unsupported evidence run mode")
+	}
+	if b.Run.Mode == "evidence-only" && (b.Answer != "" || b.Diagnosis != nil || b.Run.Provider != "" || b.Run.ModelRequested != "" || b.Run.ResponseFormat == "structured-v1") {
+		return errors.New("evidence-only runs cannot contain model output or provider configuration")
 	}
 	if len(b.Evidence) > 24 || len(b.Answer) > 16<<10 {
 		return errors.New("bundle exceeds investigation bounds")

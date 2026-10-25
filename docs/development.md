@@ -43,3 +43,7 @@ SIGTERM/SIGINT stop the HTTP server and informer workers. Logs are JSON; authent
 `make test`, `make build`, `make web` and `make image` wrap the standard commands. `tests/installation.sh` verifies a deployed release in a named disposable kubeconfig and namespace; it does not create or delete a cluster.
 
 See [testing](testing.md) for integration and browser tests.
+
+`make build` also builds the standalone `bin/scenarios` developer command. Its
+explicit mutation flags apply only to an isolated disposable cluster. See
+[incident checks](scenarios.md); it is not part of the dashboard runtime.

@@ -167,3 +167,10 @@ the request. Offline inspection summarizes disposition and claim/check counts.
 Complete imports verify the diagnosis and its text projection against recorded
 evidence. See [structured answers](structured-answers.md) for the contract and
 validation limits.
+
+The [scenario runner](scenarios.md) produces evidence-only bundles with
+`run.mode: evidence-only`. They contain no model output, provider/model settings,
+or diagnosis. Inspection exposes `runMode` to distinguish them from AI
+investigations. Newly captured AI runs use `run.mode: investigation`; legacy
+bundles can omit the field. An evidence-only completion records successful
+collection, not an AI diagnosis or successful incident investigation.
