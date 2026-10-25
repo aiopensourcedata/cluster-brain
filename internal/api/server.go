@@ -141,7 +141,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 			aiState["provider"] = cfg.Provider
 			aiState["model"] = cfg.Model
 		}
-		write(w, 200, map[string]interface{}{"version": "0.2.0", "synced": ready, "resources": states, "watchErrorAt": warnings, "observedAt": time.Now().UTC(), "ai": aiState, "logsEnabled": s.Tools != nil && s.Tools.LogsEnabled, "metrics": map[string]bool{"enabled": s.Metrics != nil}, "history": map[string]bool{"enabled": false}, "access": "installation-scoped operator; read-only Kubernetes; provider administration"})
+		write(w, 200, map[string]interface{}{"version": "0.3.0", "synced": ready, "resources": states, "watchErrorAt": warnings, "observedAt": time.Now().UTC(), "ai": aiState, "logsEnabled": s.Tools != nil && s.Tools.LogsEnabled, "metrics": map[string]bool{"enabled": s.Metrics != nil}, "history": map[string]bool{"enabled": false}, "access": "installation-scoped operator; read-only Kubernetes; provider administration"})
 	case "/api/v1/resources":
 		limit, offset := 100, 0
 		var err error

@@ -16,10 +16,12 @@ Use loopback `kubectl port-forward` for the first release. To share a deployment
 
 ```sh
 helm upgrade cluster-brain deploy/helm/cluster-brain \
-  -n cluster-brain --set auth.existingSecret=cluster-brain-auth \
-  --set image.repository=YOUR_REGISTRY/cluster-brain --set image.tag=YOUR_TAG \
+  -n cluster-brain --reset-then-reuse-values \
+  --set image.repository=YOUR_REGISTRY/cluster-brain --set image.tag=0.3.0 \
   --wait --timeout 3m
 ```
+
+Build and load/push the new image before upgrading. Version 0.3.0 includes OpenRouter, health findings, optional resource metrics and reviewed related-resource investigations. An existing 0.2.0 image will not gain those features when the chart changes. `--reset-then-reuse-values` merges the new chart defaults with your saved release settings and explicit overrides; check `helm upgrade --help` if your Helm installation does not recognize this flag.
 
 Keep the same existing Secret to preserve access; chart upgrades never generate a new token. To rotate, replace the Secret's `token` data and run `kubectl -n cluster-brain rollout restart deployment/cluster-brain`; environment credentials change only after Pods restart. Existing sessions must reconnect with the new token. In-memory inventory is rebuilt after every restart. Helm rollback can restore manifests but cannot restore the old contents of an externally managed Secret.
 

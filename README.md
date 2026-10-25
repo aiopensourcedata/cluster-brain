@@ -16,10 +16,10 @@ Requires Docker, Helm, kubectl, and a Kubernetes cluster. Tested with Kubernetes
 ```sh
 git clone https://github.com/aiopensourcedata/cluster-brain.git
 cd cluster-brain
-docker build -t cluster-brain:0.2.0 .
+docker build -t cluster-brain:0.3.0 .
 
 # For kind; otherwise push the image to a registry your cluster can reach.
-kind load docker-image cluster-brain:0.2.0 --name YOUR_CLUSTER
+kind load docker-image cluster-brain:0.3.0 --name YOUR_CLUSTER
 
 kubectl create namespace cluster-brain
 umask 077
@@ -33,6 +33,21 @@ kubectl -n cluster-brain port-forward service/cluster-brain 8081:80
 ```
 
 Open **http://127.0.0.1:8081** and enter the token. Save it securely and remove the temporary file. All token holders have cluster-wide read access and provider administration; namespace filters do not restrict permissions. Keep the service private.
+
+## Upgrade to 0.3.0
+
+Existing 0.2.0 images do not contain the new features. Build a new image from the latest code and upgrade the deployment; changing a tag alone does not rebuild an image. No registry image is published yet.
+
+```sh
+git pull --ff-only
+docker build -t cluster-brain:0.3.0 .
+kind load docker-image cluster-brain:0.3.0 --name YOUR_CLUSTER
+helm upgrade cluster-brain deploy/helm/cluster-brain \
+  -n cluster-brain --reset-then-reuse-values \
+  --set image.tag=0.3.0 --wait --timeout 3m
+```
+
+For other clusters, push the image to your registry and set `image.repository` accordingly. The upgrade preserves existing settings while merging new chart defaults. If your release explicitly pins `ai.endpoint` or `ai.allowedEndpoints`, update them before using OpenRouter. Optional metrics require `--set features.metrics=true` and an installed compatible Metrics API. See [installation and upgrades](docs/installation.md).
 
 ## Documentation
 

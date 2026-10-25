@@ -1,7 +1,7 @@
 # Build and push your image before installation; no published image is assumed.
 image:
   repository: cluster-brain
-  tag: 0.2.0
+  tag: 0.3.0
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 auth:
