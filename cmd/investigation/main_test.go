@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/aiopensourcedata/cluster-brain/internal/ai"
 	"github.com/aiopensourcedata/cluster-brain/internal/api"
@@ -97,6 +98,18 @@ func TestCaptureAndInspectAcrossAPI(t *testing.T) {
 			var report evidence.Inspection
 			if err := json.Unmarshal(stdout.Bytes(), &report); err != nil || report.EvidenceCount != len(b.Evidence) {
 				t.Fatal(err, stdout.String())
+			}
+			stdout.Reset()
+			if err := run(context.Background(), []string{"inspect", "-in", output, "-max-age", "1s", "-at", b.FinishedAt.Add(time.Hour).Format(time.RFC3339Nano)}, &stdout); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &report); err != nil || report.Assessment.Items[0].CollectionState != "stale" {
+				t.Fatal(err, stdout.String())
+			}
+			for _, extra := range [][]string{{"-max-age", "0s"}, {"-at", "invalid"}, {"-at", b.Run.StartedAt.Add(-time.Hour).Format(time.RFC3339Nano)}} {
+				if err := run(context.Background(), append([]string{"inspect", "-in", output}, extra...), &stdout); err == nil {
+					t.Fatal("invalid assessment flags accepted", extra)
+				}
 			}
 			before := calls.Load()
 			if err := capture(context.Background(), server.URL, request, token, output, &stdout); err == nil {

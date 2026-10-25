@@ -71,3 +71,34 @@ func TestLogValidationOccursBeforeClientInvocation(t *testing.T) {
 		t.Fatal("disabled logs allowed")
 	}
 }
+
+func TestSingleResourceToolsPinUIDAndStillAuthorize(t *testing.T) {
+	r := fixture()
+	target := Target{Kind: "Pod", Namespace: "team", Name: "app"}
+	ctx := context.Background()
+	if _, err := r.ExecuteForUID(ctx, policy.Operator(), "resource_status", target, "team", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.ExecuteForUID(ctx, policy.Principal{}, "resource_status", target, "team", false); !errors.Is(err, ErrForbidden) {
+		t.Fatal("UID bypassed authorization", err)
+	}
+	if _, err := r.ExecuteForUID(ctx, policy.Operator(), "logs", target, "team", false); !errors.Is(err, ErrForbidden) {
+		t.Fatal("UID bypassed log consent", err)
+	}
+	u, _ := r.Store.Get("Pod", "team", "app")
+	u.SetUID("replacement")
+	r.Store.Upsert("Pod", u)
+	for _, uid := range []string{"team", ""} {
+		if _, err := r.ExecuteForUID(ctx, policy.Operator(), "logs", target, uid, true); !errors.Is(err, ErrScopeChanged) {
+			t.Fatal("replacement accepted", err)
+		}
+	}
+	if r.Logs.(*fakeLogs).calls != 0 {
+		t.Fatal("replacement Pod logs were fetched")
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := r.ExecuteForUID(canceled, policy.Operator(), "resource_status", target, "replacement", false); !errors.Is(err, context.Canceled) {
+		t.Fatal("ignored cancellation", err)
+	}
+}

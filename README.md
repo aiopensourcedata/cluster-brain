@@ -6,6 +6,7 @@ A self-hosted Kubernetes dashboard with resource inventory, health findings, opt
 - Inspect resource conditions, containers, and bounded Pod logs.
 - Explore relationships from ownership, selectors, EndpointSlices, and references.
 - Investigate a selected resource with read-only tools and cited evidence.
+- Capture investigations with the CLI and inspect evidence age, identity changes, and citation references offline.
 
 Light and dark themes follow your initial system preference and can be changed from the header. Tokens are verified before the workspace opens.
 

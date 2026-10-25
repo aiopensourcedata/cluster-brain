@@ -20,10 +20,10 @@ continuous cache freshness. A capture is not a full inference replay yet.
 Implemented by `internal/evidence` and `cmd/investigation`; usage and schema are
 documented in [evidence capture](../investigations.md). Verified with the full Go
 race suite, `go vet`, and builds for both API and CLI. Integration coverage uses
-the authenticated API, real registry, and a controlled provider endpoint; live
-live incident scenarios are not yet implemented or run.
+the authenticated API, real registry, and a controlled provider endpoint. Live
+incident scenarios are not yet implemented or run.
 
-## 2. Freshness and identity assessment
+## 2. Freshness and identity assessment (offline checks implemented)
 
 Model collection time separately from source observation time and sample windows.
 Assess missing provenance, recreated UIDs, changed resource versions, unavailable
@@ -33,6 +33,20 @@ not timestamps or a cross-resource clock. Informer reads are not atomic snapshot
 Acceptance: deterministic stale/missing/conflicting evidence tests, explicit
 unknown states, and revalidation through authorized tools before using changed
 identities. Start with offline assessment before altering live diagnosis behavior.
+
+The CLI now assesses collection age separately from upstream observation age,
+retains unknown states for informer freshness, and reports invalid timing,
+unavailable/truncated results, changed UIDs/versions, and conflicting status
+summaries. Metrics evidence includes the upstream sample time/window when a
+sample exists. Default checks use run completion time; explicit time/age flags
+allow repeatable checks of older captures.
+
+Single-target tools now check the original UID before every invocation, matching
+the related-scope identity guard. Replacement objects yield unavailable evidence;
+they are not automatically approved. These cache checks are not atomic with
+upstream log requests. Offline conflict findings do not automatically refresh
+evidence, choose a winning version, or change the model answer. Live refresh and
+retry decisions remain part of bounded retrieval in stage 3.
 
 ## 3. Budgeted evidence retrieval
 

@@ -9,24 +9,29 @@ import (
 // Inspection is deliberately structural. Collection age says nothing about how
 // recently an informer or upstream metrics source actually observed a resource.
 type Inspection struct {
-	RunID                   string   `json:"runId"`
-	Outcome                 string   `json:"outcome"`
-	EvidenceCount           int      `json:"evidenceCount"`
-	CitationCount           int      `json:"citationCount"`
-	UnknownCitations        []string `json:"unknownCitations"`
-	UncitedEvidence         []string `json:"uncitedEvidence"`
-	MissingIdentity         []string `json:"missingIdentity"`
-	MissingSource           []string `json:"missingSource"`
-	UnavailableEvidence     []string `json:"unavailableEvidence"`
-	TruncatedEvidence       []string `json:"truncatedEvidence"`
-	FutureCollectionTimes   []string `json:"futureCollectionTimes"`
-	MaxCollectionAgeSeconds float64  `json:"maxCollectionAgeSeconds"`
-	Notice                  string   `json:"notice"`
+	Assessment              Assessment `json:"assessment"`
+	RunID                   string     `json:"runId"`
+	Outcome                 string     `json:"outcome"`
+	EvidenceCount           int        `json:"evidenceCount"`
+	CitationCount           int        `json:"citationCount"`
+	UnknownCitations        []string   `json:"unknownCitations"`
+	UncitedEvidence         []string   `json:"uncitedEvidence"`
+	MissingIdentity         []string   `json:"missingIdentity"`
+	MissingSource           []string   `json:"missingSource"`
+	UnavailableEvidence     []string   `json:"unavailableEvidence"`
+	TruncatedEvidence       []string   `json:"truncatedEvidence"`
+	FutureCollectionTimes   []string   `json:"futureCollectionTimes"`
+	MaxCollectionAgeSeconds float64    `json:"maxCollectionAgeSeconds"`
+	Notice                  string     `json:"notice"`
 }
 
 var citations = regexp.MustCompile(`\[(E[0-9]+)\]`)
 
 func Inspect(b Bundle) (Inspection, error) {
+	return InspectWithPolicy(b, AssessmentPolicy{MaxAge: DefaultMaxAge})
+}
+
+func InspectWithPolicy(b Bundle, policy AssessmentPolicy) (Inspection, error) {
 	if err := b.Validate(); err != nil {
 		return Inspection{}, err
 	}
@@ -76,5 +81,10 @@ func Inspect(b Bundle) (Inspection, error) {
 			r.MaxCollectionAgeSeconds = max(r.MaxCollectionAgeSeconds, age)
 		}
 	}
+	assessment, err := Assess(b, policy)
+	if err != nil {
+		return Inspection{}, err
+	}
+	r.Assessment = assessment
 	return r, nil
 }

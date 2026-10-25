@@ -43,6 +43,13 @@ JSON
   -out artifacts/investigations/run-001.json
 
 ./bin/investigation inspect -in artifacts/investigations/run-001.json
+
+# Reassess age at an explicit time; omit -at to use run completion time.
+./bin/investigation inspect -in artifacts/investigations/run-001.json \
+  -max-age 2m -at 2026-10-25T18:00:00Z
+
+# Assess at the current clock time; the chosen time is included in output.
+./bin/investigation inspect -in artifacts/investigations/run-001.json -at now
 ```
 
 Credentials come from a file, not command arguments or stored bundle settings.
@@ -72,7 +79,7 @@ Schema: `cluster-brain/evidence/v1` (both envelope and run metadata).
 | `finishedAt` | Server terminal-event time; independent of the capture machine's clock |
 | `outcome`, `failure` | Complete or failed stream and sanitized terminal failure message |
 | `scope` | Public reviewed scope, when related resources were requested |
-| `evidence` | Bounded tool results with IDs, target UID/resource version when available, collection time, source and notices |
+| `evidence` | Bounded tool results with IDs, target UID/resource version when available, collection time, source, optional upstream `observation`, and notices |
 | `answer`, `warnings` | Sanitized text actually emitted and platform warnings |
 
 The source labels distinguish informer inventory, reviewed scope, Pod logs,
@@ -90,6 +97,50 @@ evidence, missing target identity/source, unavailable/truncated tool results,
 future collection times, and maximum collection age at the run's end. Collection
 age is deterministic; it is **not** a source-freshness classification. No semantic
 support score, diagnostic accuracy, token usage, or recovery improvement is inferred.
+
+## Freshness and identity assessment
+
+The inspection's `assessment` object adds per-entry checks and cross-entry
+conflicts. This is an offline operation: it neither reads the cluster nor invokes
+a provider. Existing v1 bundles remain readable; missing observation metadata
+stays unknown. No timestamp is invented from object status, resource version,
+file modification time, or collection time.
+
+| Field | Meaning |
+|---|---|
+| `at`, `maxAgeSeconds` | Assessment clock and age threshold; defaults to run completion and 120 seconds |
+| `collectionState` | `recent`, `stale`, or `invalid`, based on tool collection time |
+| `observationState` | `recent`, `stale`, `unknown`, or `invalid`, based only on recorded upstream timing |
+| `windowStart`, `windowEnd` | Available sample interval, derived from upstream timestamp and window |
+| `availability` | Explicit tool availability when reported; otherwise `unknown` |
+| `revalidationRequired`, `reasons` | Entries requiring review/fresh authorized evidence before combining or reusing them |
+| `conflicts` | Paired evidence IDs for target recreation, opaque version changes, or inconsistent status summaries for the same UID/version |
+
+A collection or observation age greater than `-max-age` is stale; equality is
+recent. This threshold is configurable, not a source health guarantee. A newly
+read informer object still has unknown source freshness unless an upstream
+observation timestamp is recorded. Missing source timing alone does not trigger
+endless revalidation of informer data.
+
+`observation` currently comes from Metrics API samples and contains `observedAt`,
+`windowSeconds`, and `basis: metrics-sample`. Sample time is distinct from tool
+execution time. Future sample times, negative/overflowing windows, and malformed
+timing remain invalid rather than being silently corrected. A collection after
+run completion remains invalid even when inspecting at a later time. Inspecting
+before completion or with a nonpositive age threshold returns an error.
+
+Different UIDs for the same target name indicate replacement. Unequal versions
+for the same UID indicate change, with no numeric ordering or implied failure.
+Different resource-status summaries for the same UID/version flag a conflict.
+Checks never compare different names/namespaces/kinds or declare a winner based
+on array order. Real changes can be harmless; review before combining them.
+
+Live single-resource tools now pin the initial UID on every invocation, as related
+scope tools already do. If it changes, that tool returns unavailable evidence
+instead of sharing the replacement's cached content. Authorization, log consent,
+and cancellation still apply. Cached UID checks are not atomic with upstream
+Pod log requests. Automatic refresh, retry, and model-answer revision are not
+implemented by offline inspection.
 
 ## Privacy and current limits
 

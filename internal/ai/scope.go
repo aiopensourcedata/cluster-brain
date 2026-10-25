@@ -77,7 +77,7 @@ func (s *Service) collectEvidence(ctx context.Context, p policy.Principal, r Inv
 		if r.IncludeRelated {
 			e, err = s.registry.ExecuteInScope(ctx, p, call.name, call.target, scope, r.IncludeLogs, known...)
 		} else {
-			e, err = s.registry.Execute(ctx, p, call.name, call.target, r.IncludeLogs, known...)
+			e, err = s.registry.ExecuteForUID(ctx, p, call.name, call.target, scope.UIDs[call.target.ID()], r.IncludeLogs, known...)
 		}
 		if err != nil {
 			if ctx.Err() != nil {

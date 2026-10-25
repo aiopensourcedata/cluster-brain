@@ -49,15 +49,24 @@ func (t Target) Validate() error {
 }
 
 type Evidence struct {
-	ID          string          `json:"id"`
-	Tool        string          `json:"tool"`
-	Target      Target          `json:"target"`
-	CollectedAt time.Time       `json:"collectedAt"`
-	Version     string          `json:"version"`
-	UID         string          `json:"uid,omitempty"`
-	Source      string          `json:"source,omitempty"`
-	Data        json.RawMessage `json:"data"`
-	Notice      string          `json:"notice,omitempty"`
+	ID          string           `json:"id"`
+	Tool        string           `json:"tool"`
+	Target      Target           `json:"target"`
+	CollectedAt time.Time        `json:"collectedAt"`
+	Version     string           `json:"version"`
+	UID         string           `json:"uid,omitempty"`
+	Source      string           `json:"source,omitempty"`
+	Observation *ObservationTime `json:"observation,omitempty"`
+	Data        json.RawMessage  `json:"data"`
+	Notice      string           `json:"notice,omitempty"`
+}
+
+// ObservationTime describes an upstream sample, never the time an informer
+// object was read. A missing value means source observation time is unknown.
+type ObservationTime struct {
+	ObservedAt    time.Time `json:"observedAt"`
+	WindowSeconds float64   `json:"windowSeconds,omitempty"`
+	Basis         string    `json:"basis"`
 }
 type Registry struct {
 	Store       *cluster.Store
@@ -114,6 +123,23 @@ func (r *Registry) Execute(ctx context.Context, p policy.Principal, name string,
 	u, err := r.Find(p, t)
 	if err != nil {
 		return Evidence{}, err
+	}
+	return r.execute(ctx, p, name, t, shareLogs, u, nil, known...)
+}
+
+// ExecuteForUID pins a single-resource investigation to the object it started
+// with. It never follows a name to a replacement object, even without related
+// scope expansion. Authorization still runs independently of the expected UID.
+func (r *Registry) ExecuteForUID(ctx context.Context, p policy.Principal, name string, t Target, uid string, shareLogs bool, known ...string) (Evidence, error) {
+	if err := ctx.Err(); err != nil {
+		return Evidence{}, err
+	}
+	u, err := r.Find(p, t)
+	if err != nil {
+		return Evidence{}, err
+	}
+	if uid == "" || string(u.GetUID()) != uid {
+		return Evidence{}, ErrScopeChanged
 	}
 	return r.execute(ctx, p, name, t, shareLogs, u, nil, known...)
 }
@@ -227,7 +253,12 @@ func (r *Registry) execute(ctx context.Context, p policy.Principal, name string,
 		if t.Kind != "Pod" && t.Kind != "Node" {
 			data = map[string]string{"status": "not_applicable", "reason": "Current metrics are available for Pod and Node targets; inspect related Pods for workloads"}
 		} else {
-			data = r.Metrics.Snapshot(t.Kind, t.Namespace, t.Name, 1, 0)
+			snapshot := r.Metrics.Snapshot(t.Kind, t.Namespace, t.Name, 1, 0)
+			data = snapshot
+			if len(snapshot.Items) == 1 {
+				sample := snapshot.Items[0]
+				e.Observation = &ObservationTime{ObservedAt: sample.Timestamp, WindowSeconds: sample.WindowSeconds, Basis: "metrics-sample"}
+			}
 		}
 	case "recent_changes":
 		e.Source = "unavailable"

@@ -40,6 +40,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	switch args[0] {
 	case "inspect":
 		input := flags.String("in", "", "bundle file")
+		maxAge := flags.Duration("max-age", evidence.DefaultMaxAge, "maximum collection/observation age")
+		assessAt := flags.String("at", "", "assessment time: RFC3339 or now; default is run completion")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}
@@ -55,7 +57,16 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		result, err := evidence.Inspect(b)
+		policy := evidence.AssessmentPolicy{MaxAge: *maxAge}
+		if *assessAt == "now" {
+			policy.At = time.Now().UTC()
+		} else if *assessAt != "" {
+			policy.At, err = time.Parse(time.RFC3339Nano, *assessAt)
+			if err != nil {
+				return errors.New("at must be RFC3339 or now")
+			}
+		}
+		result, err := evidence.InspectWithPolicy(b, policy)
 		if err != nil {
 			return err
 		}

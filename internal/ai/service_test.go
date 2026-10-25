@@ -20,6 +20,7 @@ type fakeProvider struct {
 	messages []Message
 	block    bool
 	started  chan struct{}
+	onPlan   func()
 }
 
 func (p *fakeProvider) Close()                                   { p.closed = true }
@@ -34,6 +35,9 @@ func (p *fakeProvider) Stream(ctx context.Context, request Generation, emit func
 		return ctx.Err()
 	}
 	if p.calls == 1 {
+		if p.onPlan != nil {
+			p.onPlan()
+		}
 		return emit(`{"tools":["events","logs","delete_pod","metrics","recent_changes"]}`)
 	}
 	for _, chunk := range []string{"Pending [E1]. token=", "should-be-hidden\nknown-", "credential\n-----BEGIN PRIVATE KEY-----\n", "private-output\n-----END PRIVATE KEY-----\n", "Hypothesis [E999]."} {
@@ -42,6 +46,36 @@ func (p *fakeProvider) Stream(ctx context.Context, request Generation, emit func
 		}
 	}
 	return nil
+}
+
+func TestSingleTargetReplacementDuringPlanningIsNotShared(t *testing.T) {
+	s, provider := testService(t)
+	defer s.Close()
+	provider.onPlan = func() {
+		u, _ := s.registry.Store.Get("Pod", "team", "app")
+		u.SetUID("replacement")
+		u.Object["status"] = map[string]interface{}{"phase": "Failed", "message": "replacement-only-data"}
+		s.registry.Store.Upsert("Pod", u)
+	}
+	evidenceCount := 0
+	err := s.Investigate(context.Background(), policy.Operator(), request(), func(event string, value interface{}) error {
+		if event == "evidence" {
+			evidenceCount++
+			e := value.(tools.Evidence)
+			if e.UID == "replacement" || !strings.Contains(string(e.Data), `"status":"unavailable"`) {
+				t.Fatal("replacement evidence was shared", e)
+			}
+		}
+		return nil
+	})
+	if err != nil || evidenceCount == 0 {
+		t.Fatal(err, evidenceCount)
+	}
+	for _, m := range provider.messages {
+		if strings.Contains(m.Content, "replacement-only-data") {
+			t.Fatal("replacement content reached model")
+		}
+	}
 }
 func testService(t *testing.T) (*Service, *fakeProvider) {
 	t.Helper()

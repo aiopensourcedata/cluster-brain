@@ -21,6 +21,14 @@ consent, redirects, authentication and incomplete streams. `internal/evidence`
 tests cover schema validation, bounds, provenance and structural inspection.
 These are controlled integration checks, not live incident or accuracy results.
 
+Freshness checks cover unknown source times, sample/collection age separation,
+explicit assessment clocks and threshold boundaries, invalid windows/future
+timestamps, unavailable results, and UID/version/status conflicts. Tool and
+orchestration tests replace the root during planning to verify that cached
+replacement content is not shared. A controlled Metrics API test verifies sample
+timestamp/window propagation and collector shutdown. No live metrics installation
+or incident scenario is implied by these checks.
+
 Browser fixtures for sign-in, themes/layouts, provider settings, health findings, resource metrics and related investigations need only the Vite dev server:
 
 ```sh

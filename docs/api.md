@@ -27,8 +27,12 @@ Details are **sanitized summaries**, not full Kubernetes YAML. There is no Secre
 
 The additive `run` event identifies a versioned investigation without disclosing
 credentials, endpoints, or question/history text. Tool evidence includes optional
-`uid` and `source` provenance in addition to `version` and `collectedAt`; version
-and UID describe the target, not every nested observation. `done` and `error`
+`uid` and `source` provenance in addition to `version` and `collectedAt`; optional
+`observation` records upstream `observedAt`, `windowSeconds` and `basis` for metrics
+samples. Missing observation timing means unknown freshness. Version and UID
+describe the target, not every nested observation. Single-resource tools pin the
+initial UID before each invocation; replacement objects produce unavailable
+evidence. `done` and `error`
 include server `finishedAt` timestamps. Errors before run metadata may have no
 capturable run. Clients should ignore unknown event names. See the
 [bundle contract and capture CLI](investigations.md) for fields and limitations.
