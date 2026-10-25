@@ -1,14 +1,42 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Spinner, TextField } from "@radix-ui/themes";
-import { BrainCircuit, ArrowUpRight, ShieldCheck } from "lucide-react";
+import {
+  BrainCircuit,
+  ArrowUpRight,
+  ShieldCheck,
+  Boxes,
+  GitBranch,
+} from "lucide-react";
+import { ThemeToggle, type Appearance } from "./Appearance";
 import { APIError, request, type Status } from "../api";
 
+const features = [
+  {
+    icon: Boxes,
+    title: "Live inventory",
+    text: "Nodes, workloads, and events in one place.",
+  },
+  {
+    icon: GitBranch,
+    title: "Resource topology",
+    text: "Follow the relationships behind your applications.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Read-only access",
+    text: "Inspect your cluster without changing its state.",
+  },
+];
 export function Login({
   onConnect,
   message = "",
+  appearance,
+  onToggle,
 }: {
   onConnect: (token: string, status: Status) => void;
   message?: string;
+  appearance: Appearance;
+  onToggle: () => void;
 }) {
   const [draft, setDraft] = useState(""),
     [error, setError] = useState(message),
@@ -57,55 +85,95 @@ export function Login({
   }
   return (
     <div className="login">
-      <div className="login-card">
-        <div className="brand-mark">
-          <BrainCircuit size={32} />
-        </div>
-        <h1>Cluster Brain</h1>
-        <p>Sign in to inspect your Kubernetes cluster.</p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void connect();
-          }}
-          aria-busy={busy}
-        >
-          <label htmlFor="token">Operator access token</label>
-          <TextField.Root
-            id="token"
-            size="3"
-            type="password"
-            autoComplete="off"
-            value={draft}
-            disabled={busy}
-            onChange={(e) => {
-              setDraft(e.target.value);
-              setInvalid(false);
+      <div className="login-topbar">
+        <a href="/" className="login-brand">
+          <span className="brand-mark">
+            <BrainCircuit size={22} />
+          </span>
+          Cluster Brain
+        </a>
+        <ThemeToggle appearance={appearance} onToggle={onToggle} />
+      </div>
+      <div className="login-shell">
+        <section className="login-intro">
+          <span className="eyebrow">Kubernetes operations</span>
+          <h1>Cluster Brain</h1>
+          <p className="login-lead">A clearer view of your cluster.</p>
+          <p>
+            Explore resources, trace relationships, and investigate issues with
+            evidence from Kubernetes.
+          </p>
+          <div className="login-features">
+            {features.map(({ icon: Icon, title, text }) => (
+              <div key={title}>
+                <span>
+                  <Icon size={20} />
+                </span>
+                <div>
+                  <strong>{title}</strong>
+                  <p>{text}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <div className="login-card">
+          <span className="login-card-icon">
+            <ShieldCheck size={24} />
+          </span>
+          <h2>Connect to your cluster</h2>
+          <p>
+            Enter the operator token for this installation. Access is verified
+            before the workspace opens.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void connect();
             }}
-            required
-            aria-invalid={invalid}
-            aria-describedby={error ? "login-error" : "login-privacy"}
-          />
-          {error && (
-            <p className="form-error" id="login-error" role="alert">
-              {error}
-            </p>
-          )}
-          <Button size="3" type="submit" disabled={busy || !draft.trim()}>
-            {busy ? (
-              <>
-                <Spinner /> Verifying access…
-              </>
-            ) : (
-              <>
-                Connect to cluster <ArrowUpRight size={16} />
-              </>
+            aria-busy={busy}
+          >
+            <label htmlFor="token">Operator access token</label>
+            <TextField.Root
+              id="token"
+              size="3"
+              type="password"
+              autoComplete="off"
+              value={draft}
+              disabled={busy}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setInvalid(false);
+              }}
+              required
+              aria-invalid={invalid}
+              aria-describedby={error ? "login-error" : "login-privacy"}
+            />
+            {error && (
+              <p className="form-error" id="login-error" role="alert">
+                {error}
+              </p>
             )}
-          </Button>
-        </form>
-        <small id="login-privacy">
-          <ShieldCheck size={15} /> Your token is stored in memory for this tab.
-        </small>
+            <Button size="3" type="submit" disabled={busy || !draft.trim()}>
+              {busy ? (
+                <>
+                  <Spinner /> Verifying access…
+                </>
+              ) : (
+                <>
+                  Connect to cluster <ArrowUpRight size={16} />
+                </>
+              )}
+            </Button>
+          </form>
+          <small id="login-privacy">
+            <ShieldCheck size={15} /> Your token is stored in memory for this
+            tab.
+          </small>
+        </div>
+      </div>
+      <div className="login-footer">
+        Self-hosted · Open source · Kubernetes native
       </div>
     </div>
   );

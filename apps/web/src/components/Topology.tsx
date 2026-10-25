@@ -4,16 +4,21 @@ import {
   ReactFlow,
   Background,
   Controls,
+  Position,
   type Node,
   type Edge,
 } from "@xyflow/react";
+import { State } from "./Resources";
+import type { Appearance } from "./Appearance";
 import type { Graph, Resource } from "../api";
 export function Topology({
   graph,
   select,
+  appearance,
 }: {
   graph?: Graph;
   select: (r: Resource) => void;
+  appearance: Appearance;
 }) {
   const [type, setType] = useState("all"),
     [focus, setFocus] = useState<string>();
@@ -38,29 +43,39 @@ export function Topology({
     "Secret",
     "Node",
   ];
+  const visibleKinds = ordered.filter((kind) =>
+    resources.some((resource) => resource.kind === kind),
+  );
   const counts: Record<string, number> = {};
   const nodes: Node[] = resources.map((r) => {
-    const column = Math.max(0, ordered.indexOf(r.kind));
+    const column = Math.max(0, visibleKinds.indexOf(r.kind));
     const row = counts[r.kind] ?? 0;
     counts[r.kind] = row + 1;
     return {
       id: r.id,
-      position: { x: column * 245, y: row * 100 },
+      position: { x: column * 245, y: row * 120 },
+      sourcePosition: Position.Right,
+      targetPosition: Position.Left,
       data: {
         label: (
           <div className="graph-label">
             <small>
               {r.kind} · {r.namespace || "cluster"}
             </small>
-            <b>{r.name}</b>
+            <b title={r.name}>{r.name}</b>
+            <State value={r.status} />
           </div>
         ),
       },
       style: {
-        borderColor: focus === r.id ? "#23bda6" : "#d3ddd9",
+        borderColor: focus === r.id ? "var(--accent)" : "var(--border-strong)",
         borderRadius: 9,
         width: 210,
-        background: r.status === "Reference only" ? "#f6f5ef" : "#fff",
+        color: "var(--text)",
+        background:
+          r.status === "Reference only"
+            ? "var(--surface-muted)"
+            : "var(--surface)",
       },
     };
   });
@@ -106,6 +121,8 @@ export function Topology({
           nodes={nodes}
           edges={edges}
           fitView
+          fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
+          style={{ background: "var(--surface-muted)" }}
           minZoom={0.08}
           onNodeClick={(_, n) => setFocus(n.id)}
           onNodeDoubleClick={(_, n) => {
@@ -113,10 +130,14 @@ export function Topology({
             if (r) select(r);
           }}
           nodesDraggable={false}
-          colorMode="light"
+          colorMode={appearance}
           aria-label="Kubernetes resource topology"
         >
-          <Background />
+          <Background
+            color="var(--border-strong)"
+            bgColor="var(--surface-muted)"
+            gap={20}
+          />
           <Controls />
         </ReactFlow>
       </div>

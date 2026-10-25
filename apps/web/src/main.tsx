@@ -40,6 +40,11 @@ const Topology = lazy(() =>
 import { OverviewPage } from "./components/Overview";
 import { ResourceDetails } from "./components/ResourceDetails";
 import { SettingsPage } from "./components/Settings";
+import {
+  ThemeToggle,
+  useAppearance,
+  type Appearance,
+} from "./components/Appearance";
 import { Login } from "./components/Login";
 import { Assistant } from "./components/Assistant";
 
@@ -61,7 +66,13 @@ const kinds = [
   "Job",
   "CronJob",
 ];
-function App() {
+function App({
+  appearance,
+  onToggle,
+}: {
+  appearance: Appearance;
+  onToggle: () => void;
+}) {
   const [token, setToken] = useState(""),
     [loginMessage, setLoginMessage] = useState(""),
     [page, setPage] = useState<Page>("Overview"),
@@ -174,6 +185,8 @@ function App() {
   if (!token)
     return (
       <Login
+        appearance={appearance}
+        onToggle={onToggle}
         message={loginMessage}
         onConnect={(verified, status) => {
           setStatus(status);
@@ -192,13 +205,14 @@ function App() {
           cluster<span>brain</span>
         </a>
         <div className="cluster-label">
-          <span className="state-dot" />{" "}
+          <span
+            className={`state-dot ${error || !status?.synced ? "state-pending" : "state-ready"}`}
+          />{" "}
           {error
             ? "Connection issue"
             : status?.synced
               ? "Inventory synchronized"
               : "Connecting inventory"}{" "}
-          <Badge color="gray">LOCAL</Badge>
         </div>
         <div className="nav-label">WORKSPACE</div>
         <nav>
@@ -208,6 +222,7 @@ function App() {
               <button
                 key={p}
                 className={page === p ? "active" : ""}
+                aria-current={page === p ? "page" : undefined}
                 onClick={() => navigate(p)}
               >
                 <Icon size={19} />
@@ -233,13 +248,16 @@ function App() {
             Workspace <ChevronRight size={14} /> <b>{page}</b>
           </span>
           <div>
-            <span className="live-dot" />{" "}
-            {loading
-              ? "Refreshing"
-              : lastUpdate
-                ? "Updated " + lastUpdate
-                : "Connecting"}{" "}
+            <span className="updated-at">
+              <span className={`live-dot ${error ? "state-pending" : ""}`} />
+              {loading
+                ? "Refreshing"
+                : lastUpdate
+                  ? "Updated " + lastUpdate
+                  : "Connecting"}
+            </span>
             <Badge color="gray">v{status?.version ?? "…"}</Badge>
+            <ThemeToggle appearance={appearance} onToggle={onToggle} />
           </div>
         </header>
         <section className="content">
@@ -400,7 +418,11 @@ function App() {
           )}
           {page === "Services & topology" && (
             <Suspense fallback={<div className="empty">Loading topology…</div>}>
-              <Topology graph={graph} select={setSelected} />
+              <Topology
+                graph={graph}
+                select={setSelected}
+                appearance={appearance}
+              />
             </Suspense>
           )}
           <div hidden={page !== "AI assistant"}>
@@ -436,10 +458,22 @@ function App() {
     </div>
   );
 }
+function ThemedApp() {
+  const { appearance, toggleAppearance } = useAppearance();
+  return (
+    <Theme
+      appearance={appearance}
+      accentColor="teal"
+      grayColor="slate"
+      radius="large"
+      scaling="100%"
+    >
+      <App appearance={appearance} onToggle={toggleAppearance} />
+    </Theme>
+  );
+}
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Theme accentColor="teal" grayColor="slate" radius="medium">
-      <App />
-    </Theme>
+    <ThemedApp />
   </React.StrictMode>,
 );

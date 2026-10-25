@@ -14,11 +14,11 @@ npm run format:check
 
 Go tests cover inventory synchronization and shutdown, graph relationships, authorization, provider isolation, log bounds/redaction, consent, evidence, rate limits, and cancellation. They use Kubernetes test clients and HTTP test servers; no running cluster or model is required.
 
-Browser fixtures for provider settings, health findings, resource metrics and related investigations need only the Vite dev server:
+Browser fixtures for sign-in, themes/layouts, provider settings, health findings, resource metrics and related investigations need only the Vite dev server:
 
 ```sh
 # With npm run dev running on its default port:
-CB_TEST_URL=http://127.0.0.1:5173 npm run test:e2e -- provider-settings.spec.ts health.spec.ts metrics.spec.ts related-investigation.spec.ts
+CB_TEST_URL=http://127.0.0.1:5173 npm run test:e2e -- provider-settings.spec.ts health.spec.ts metrics.spec.ts related-investigation.spec.ts auth.spec.ts interface.spec.ts
 ```
 
 The Go adapter tests exercise the official SDK with controlled HTTP responses, including free-price routing, credential isolation, rate limits, cancellation and incomplete streams. To check the live public catalog without a key or cluster data:

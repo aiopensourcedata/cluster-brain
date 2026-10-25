@@ -74,97 +74,99 @@ export function ResourceMetrics({
           {error ? "Unavailable" : result?.status || "Loading"}
         </Badge>
       </div>
-      {error && <p role="alert">Metrics unavailable: {error}</p>}
-      {result && (
-        <>
-          <p className="muted">{result.reason || "Metrics unavailable."}</p>
-          {Object.entries(result.kinds ?? {})
-            .filter(([, availability]) => availability.reason)
-            .map(([type, availability]) => (
-              <p className="muted" key={type}>
-                {type}: {availability.reason}
-              </p>
-            ))}
-          {(result.items?.length ?? 0) > 0 && (
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Resource</th>
-                    <th>CPU usage</th>
-                    <th>Memory usage</th>
-                    <th>
-                      {kind === "Node" ? "Allocatable" : "Requests / limits"}
-                    </th>
-                    <th>Sample</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.items.map((sample) => (
-                    <tr key={sample.id}>
-                      <td>
-                        {sample.namespace && `${sample.namespace}/`}
-                        {sample.name}
-                      </td>
-                      <td>{cpu(sample.usage.cpuMilliCores)}</td>
-                      <td>{memory(sample.usage.memoryBytes)}</td>
-                      <td>
-                        {sample.kind === "Node" ? (
-                          <>
-                            {cpu(sample.allocatable?.cpuMilliCores)}
-                            <br />
-                            {memory(sample.allocatable?.memoryBytes)}
-                          </>
-                        ) : (
-                          <>
-                            CPU: {cpu(sample.requests?.cpuMilliCores)} /{" "}
-                            {cpu(sample.limits?.cpuMilliCores)}
-                            <br />
-                            Memory: {memory(
-                              sample.requests?.memoryBytes,
-                            )} / {memory(sample.limits?.memoryBytes)}
-                          </>
-                        )}
-                      </td>
-                      <td>
-                        {new Date(sample.timestamp).toLocaleTimeString()}
-                        <br />
-                        {sample.windowSeconds}s window{" "}
-                        {sample.stale && <Badge color="amber">Stale</Badge>}
-                      </td>
+      <div className="panel-body">
+        {error && <p role="alert">Metrics unavailable: {error}</p>}
+        {result && (
+          <>
+            <p className="muted">{result.reason || "Metrics unavailable."}</p>
+            {Object.entries(result.kinds ?? {})
+              .filter(([, availability]) => availability.reason)
+              .map(([type, availability]) => (
+                <p className="muted" key={type}>
+                  {type}: {availability.reason}
+                </p>
+              ))}
+            {(result.items?.length ?? 0) > 0 && (
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Resource</th>
+                      <th>CPU usage</th>
+                      <th>Memory usage</th>
+                      <th>
+                        {kind === "Node" ? "Allocatable" : "Requests / limits"}
+                      </th>
+                      <th>Sample</th>
                     </tr>
+                  </thead>
+                  <tbody>
+                    {result.items.map((sample) => (
+                      <tr key={sample.id}>
+                        <td>
+                          {sample.namespace && `${sample.namespace}/`}
+                          {sample.name}
+                        </td>
+                        <td>{cpu(sample.usage.cpuMilliCores)}</td>
+                        <td>{memory(sample.usage.memoryBytes)}</td>
+                        <td>
+                          {sample.kind === "Node" ? (
+                            <>
+                              {cpu(sample.allocatable?.cpuMilliCores)}
+                              <br />
+                              {memory(sample.allocatable?.memoryBytes)}
+                            </>
+                          ) : (
+                            <>
+                              CPU: {cpu(sample.requests?.cpuMilliCores)} /{" "}
+                              {cpu(sample.limits?.cpuMilliCores)}
+                              <br />
+                              Memory: {memory(
+                                sample.requests?.memoryBytes,
+                              )} / {memory(sample.limits?.memoryBytes)}
+                            </>
+                          )}
+                        </td>
+                        <td>
+                          {new Date(sample.timestamp).toLocaleTimeString()}
+                          <br />
+                          {sample.windowSeconds}s window{" "}
+                          {sample.stale && <Badge color="amber">Stale</Badge>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {result.total > (result.items?.length ?? 0) && (
+              <p className="muted">
+                Showing {result.items.length} of {result.total} samples. Filter
+                by namespace or inspect an individual resource.
+              </p>
+            )}
+            {resource && result.items?.[0]?.containers.length > 0 && (
+              <details>
+                <summary>Container usage and configuration</summary>
+                <ul>
+                  {result.items[0].containers.map((container) => (
+                    <li key={container.name}>
+                      <b>{container.name}</b>: usage{" "}
+                      {cpu(container.usage.cpuMilliCores)},{" "}
+                      {memory(container.usage.memoryBytes)}; requests{" "}
+                      {cpu(container.requests.cpuMilliCores)},{" "}
+                      {memory(container.requests.memoryBytes)}; limits{" "}
+                      {cpu(container.limits.cpuMilliCores)},{" "}
+                      {memory(container.limits.memoryBytes)}.
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {result.total > (result.items?.length ?? 0) && (
-            <p className="muted">
-              Showing {result.items.length} of {result.total} samples. Filter by
-              namespace or inspect an individual resource.
-            </p>
-          )}
-          {resource && result.items?.[0]?.containers.length > 0 && (
-            <details>
-              <summary>Container usage and configuration</summary>
-              <ul>
-                {result.items[0].containers.map((container) => (
-                  <li key={container.name}>
-                    <b>{container.name}</b>: usage{" "}
-                    {cpu(container.usage.cpuMilliCores)},{" "}
-                    {memory(container.usage.memoryBytes)}; requests{" "}
-                    {cpu(container.requests.cpuMilliCores)},{" "}
-                    {memory(container.requests.memoryBytes)}; limits{" "}
-                    {cpu(container.limits.cpuMilliCores)},{" "}
-                    {memory(container.limits.memoryBytes)}.
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <p className="muted">{result.notice}</p>
-        </>
-      )}
+                </ul>
+              </details>
+            )}
+            <p className="muted">{result.notice}</p>
+          </>
+        )}
+      </div>
     </article>
   );
 }

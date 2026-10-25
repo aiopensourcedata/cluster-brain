@@ -12,6 +12,7 @@ Protect service-account credentials, operator credentials, cluster resource iden
 
 ## Controls
 
+- The browser verifies a candidate token through the protected status endpoint before opening the workspace. Rejected sessions clear cached views and return to sign-in. Tokens remain in tab memory; only the non-sensitive theme preference is persisted. Backend authorization remains the security boundary.
 - Mandatory bearer authorization for all versioned API endpoints; empty configuration denies access; the production entry point requires a 32-character token. Kubernetes endpoints support GET only. Provider PUT and chat POST affect application configuration/inference only. There is no model action or shell execution API.
 - Constant-time hash comparison for tokens; credentials stay server-side except the operator credential entered in the browser's memory. No credential localStorage, cookies, URL tokens or frontend configuration responses.
 - Optional metrics grant only `list` on Pod/Node resources in `metrics.k8s.io`. Fixed resource paths, per-request deadlines, bounded cache size and independent collection constrain access. Failed requests clear cached samples; missing metrics do not change inventory readiness.

@@ -44,7 +44,7 @@ func run() error {
 	if err != nil {
 		return errors.New("Kubernetes configuration unavailable; use in-cluster credentials or explicit KUBECONFIG")
 	}
-	cfg.UserAgent = "cluster-brain/0.3.0"
+	cfg.UserAgent = "cluster-brain/0.3.1"
 	cfg.QPS = 20
 	cfg.Burst = 30
 	client, err := dynamic.NewForConfig(cfg)
