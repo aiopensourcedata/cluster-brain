@@ -11,8 +11,11 @@ Implemented:
 
 Next priorities:
 
-1. Durable change history and conversations with retention controls.
-2. OIDC and namespace-scoped user authorization.
-3. Additional providers and K8sGPT/HolmesGPT adapters.
+Follow the [reliable investigation roadmap](investigation-roadmap.md): versioned
+evidence capture, freshness assessment, budgeted retrieval, structured claims,
+and a repeatable incident harness with comparable baselines.
+
+Durable history, OIDC/namespace-scoped authorization, and additional integrations
+remain product backlog items; they are not prerequisites for offline evaluation.
 
 Cluster writes require a separate approval, execution, and audit gateway. See [limitations](../limitations.md) for current constraints.

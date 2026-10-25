@@ -1,0 +1,92 @@
+# Reliable investigation roadmap
+
+This roadmap strengthens investigation reliability and repeatable testing. The
+dashboard remains useful without AI. Validation runs are opt-in, read-only on
+the investigation side, and must not change production clusters.
+
+## 1. Versioned evidence capture (in progress)
+
+Add resource identity and collection-source provenance to tool evidence. Emit
+non-secret run metadata through the existing authenticated investigation stream.
+Provide a CLI that explicitly captures a run into a private, versioned JSON file
+and inspects it offline without a model, cluster, or database.
+
+Acceptance: capture successful and failed streamed investigations; preserve
+truncation and unavailable evidence; reject incomplete streams and unsupported
+schemas; never overwrite output files; test credential exclusion and bounds.
+Inspection measures citation references and collection age, not semantic truth or
+continuous cache freshness. A capture is not a full inference replay yet.
+
+## 2. Freshness and identity assessment
+
+Model collection time separately from source observation time and sample windows.
+Assess missing provenance, recreated UIDs, changed resource versions, unavailable
+sources, and contradictory observations. Resource versions are opaque identifiers,
+not timestamps or a cross-resource clock. Informer reads are not atomic snapshots.
+
+Acceptance: deterministic stale/missing/conflicting evidence tests, explicit
+unknown states, and revalidation through authorized tools before using changed
+identities. Start with offline assessment before altering live diagnosis behavior.
+
+## 3. Budgeted evidence retrieval
+
+Keep current retrieval as a named baseline. Add a deterministic strategy that
+prioritizes relevant status, warnings, and counter-evidence within approved scope.
+Record tool attempts, omissions, bytes, timing, and stopping reasons. Never expand
+scope silently; ask for new approval when the relevant dependency is outside it.
+
+Acceptance: reproducible strategy comparisons using the same scope and budgets;
+tests for deterministic ordering, exhaustion, cancellation, and denied access.
+Token estimates must be distinguished from measured provider token usage.
+
+## 4. Structured diagnostic claims
+
+Introduce a versioned output contract for observations, hypotheses, supporting
+and conflicting evidence, uncertainty, and recommended next checks. Keep plain
+streaming responses available until the structured path is reliable.
+
+Acceptance: validate reference existence and structure; reject malformed output;
+support abstention. Semantic support is evaluated against independent annotations,
+not inferred merely from citation validity or a model's confidence statement.
+
+## 5. Reproducible incident harness
+
+Evaluate reuse of AIOpsLab/ITBench before building deployment and fault plumbing.
+Start with one disposable application and a few controlled failure scenarios;
+add a second application and independent repetitions after the pilot works.
+
+Keep fault-injection credentials and hidden expected outcomes outside the investigator.
+Require explicit kubeconfig/context and isolated namespaces. Include healthy
+controls, recovered incidents, missing observations, scope limits, and failed
+provider calls. Verify injection and cleanup; do not touch existing workloads.
+
+Acceptance: a documented command produces incident records, evidence bundles,
+verified expected outcomes, and machine-readable outcomes from a disposable environment.
+Fixture tests must be labeled separately from live scenario results.
+
+## 6. Comparisons, validation, and open artifacts
+
+Add adapters for rules-only, fixed-context, existing retrieval, and the proposed
+retrieval strategy. Evaluate a comparable external investigator before claiming
+an advantage. Pin model/build/configuration identifiers; record provider failures
+and routed-model uncertainty. Archive sanitized inputs, annotations, complete
+outcomes, and scripts for regenerating comparisons.
+
+Acceptance: report diagnosis accuracy and coverage, unsupported claims, latency,
+bytes/tokens/tool calls, and policy violations separately. Compare the same
+incidents and distinguish repeated model responses from separate incidents.
+No resilience/recovery improvement claim without measuring that outcome.
+
+## Open-source boundaries
+
+- Keep dependencies and artifact licenses documented; no proprietary service is required.
+- Local models and offline inspection remain supported.
+- Evidence files may contain sensitive operational context despite best-effort
+  redaction. No automatic uploads or persistent capture in the server.
+- Never archive API keys, auth headers, unrestricted logs, or raw Secrets.
+- Use small documented schemas, ordinary files, and current module boundaries;
+  introduce infrastructure only when validation demonstrates a need.
+- UI expansion, additional providers, and write actions are outside this roadmap.
+
+Track completion with code and executed checks. Mark unverified cluster/model
+combinations and remaining limitations explicitly.
