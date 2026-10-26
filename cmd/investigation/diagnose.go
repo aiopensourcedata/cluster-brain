@@ -111,9 +111,17 @@ func diagnoseWithPin(ctx context.Context, args []string, out io.Writer, pinExecu
 			return errors.New("provider credential file is empty")
 		}
 	}
+	var binding *experiments.Plan
+	if *planFile != "" {
+		binding = &plan
+	}
+	return saveSnapshot(ctx, b, cfg, key, *share, *maxOutputTokens, *output, out, binding, *slotID, pin)
+}
+
+func saveSnapshot(ctx context.Context, b evidence.Bundle, cfg ai.Settings, key string, share bool, maxOutputTokens int, output string, out io.Writer, plan *experiments.Plan, slotID string, pin experiments.BuildPin) error {
 	// Reserve before provider construction/calls, including when the destination
 	// is the input file or a symlink. Never alter a saved source capture.
-	destination, err := os.OpenFile(*output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	destination, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err
 	}
@@ -121,10 +129,10 @@ func diagnoseWithPin(ctx context.Context, args []string, out io.Writer, pinExecu
 	defer func() {
 		_ = destination.Close()
 		if !saved {
-			_ = os.Remove(*output)
+			_ = os.Remove(output)
 		}
 	}()
-	result, runErr := ai.DiagnoseSnapshot(ctx, b, cfg, key, *share, ai.SnapshotOptions{MaxOutputTokens: *maxOutputTokens})
+	result, runErr := ai.DiagnoseSnapshot(ctx, b, cfg, key, share, ai.SnapshotOptions{MaxOutputTokens: maxOutputTokens})
 	if result.SchemaVersion == "" {
 		return runErr
 	}
@@ -140,11 +148,11 @@ func diagnoseWithPin(ctx context.Context, args []string, out io.Writer, pinExecu
 		SlotID            string `json:"slotId,omitempty"`
 	}{SnapshotResult: result}
 	record.BuildRevision, record.BuildModified = buildMetadata()
-	if *planFile != "" {
+	if plan != nil {
 		record.BuildRevision, record.BuildModified = pin.Revision, &pin.Modified
 		record.BinarySHA256, record.EndpointSHA256 = pin.BinarySHA256, plan.EndpointHash()
 		record.PaidModelsAllowed = &cfg.AllowPaidModels
-		record.PlanID, record.SlotID = plan.ID, *slotID
+		record.PlanID, record.SlotID = plan.ID, slotID
 	}
 	raw, err := json.MarshalIndent(record, "", "  ")
 	if err != nil || len(raw)+1 > evidence.MaxBundleBytes {
@@ -160,6 +168,6 @@ func diagnoseWithPin(ctx context.Context, args []string, out io.Writer, pinExecu
 		return err
 	}
 	saved = true
-	fmt.Fprintf(out, "Saved %s snapshot diagnosis to %s\n", result.Outcome, *output)
+	fmt.Fprintf(out, "Saved %s snapshot diagnosis to %s\n", result.Outcome, output)
 	return runErr
 }

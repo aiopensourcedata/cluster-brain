@@ -141,8 +141,10 @@ Fixed [case manifests and run plans](../experiments.md) now pin the verified pil
 snapshots, configuration, prompt, exact executable and planned repetition slots.
 Single-slot diagnosis binds results to a plan; reports flag missing, repeated
 and incompatible slots without relabeling historical attempts. Expectations stay
-outside model context. Automatic resumable execution, independent annotations
-and broader case-level ground truth remain needed. Next,
+outside model context. A [resumable sequential runner](../batch-runner.md) now
+records durable intents and retains results, skips failed/uncertain slots and
+recovers validated results saved before an interrupted finish record. Independent
+annotations and broader case-level ground truth remain needed. Next,
 run a consistently configured batch and independent incident repetitions, add
 live-phase retrieval capture and broader faults/applications, and implement the
 comparisons and semantic review described below. No additional paid inference is

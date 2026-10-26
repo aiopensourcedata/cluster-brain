@@ -50,7 +50,8 @@ func (t guardedTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		_ = resp.Body.Close()
-		return nil, errors.New("provider HTTP request failed")
+		code, detail := httpFailure(resp.StatusCode)
+		return nil, &responseFailure{code: code, details: detail}
 	}
 	resp.Body = boundedBody{Reader: io.LimitReader(resp.Body, 512<<10), Closer: resp.Body}
 	return resp, nil
@@ -88,6 +89,10 @@ func (p *ollamaProvider) Stream(ctx context.Context, request Generation, emit fu
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		var failure *responseFailure
+		if errors.As(err, &failure) {
+			return failure
 		}
 		return errors.New("Ollama request failed; check the endpoint, model availability and credentials")
 	}

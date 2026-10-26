@@ -57,7 +57,8 @@ policy flag. Runtime consent is still required for every execution.
 Three repetitions over five snapshots produce **15 planned model responses**,
 not 15 independently injected incidents. Repetitions are bounded to 1–20 and
 total slots to 512. The current strategy is `fixed-context-v1`: no live retrieval,
-automatic retries, repair calls, agent comparison or automatic batch executor.
+automatic retries, repair calls or agent comparison. A [resumable sequential
+runner](batch-runner.md) can execute the planned slots.
 
 The plan pins provider, endpoint, requested model, paid policy, context/output
 budgets, prompt version, cases, repetition order and executable provenance. It
@@ -156,7 +157,6 @@ separate; see [evaluation](evaluation.md).
   Docker build context. Manifest paths and provenance can reveal operational
   details; inspect before sharing. No artifacts are published automatically.
 
-Next work is a resumable slot runner with a local execution ledger, followed by
-broader independently reproduced faults and controlled retrieval comparisons.
-This stage supplies the fixed inventory, single-slot execution boundary and
-coverage checks needed by that runner.
+The [batch runner](batch-runner.md) adds a durable local intent ledger and resume
+checks to this fixed inventory and single-slot execution boundary. Broader
+independently reproduced faults and controlled retrieval comparisons remain work.

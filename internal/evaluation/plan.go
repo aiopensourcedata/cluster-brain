@@ -1,6 +1,38 @@
 package evaluation
 
-import "github.com/aiopensourcedata/cluster-brain/internal/experiments"
+import (
+	"errors"
+	"github.com/aiopensourcedata/cluster-brain/internal/experiments"
+)
+
+// ValidatePlannedResult checks a single result without scanning sibling files.
+// The caller must first validate the plan. Content binding is not authenticity.
+func ValidatePlannedResult(raw []byte, p experiments.Plan, s experiments.Slot) (Attempt, error) {
+	known := false
+	for _, slot := range p.Slots {
+		known = known || slot == s
+	}
+	if !known {
+		return Attempt{}, errors.New("unknown planned slot")
+	}
+	l, code := decode(raw)
+	if code != "" {
+		return Attempt{}, errors.New("invalid saved diagnosis: " + code)
+	}
+	if l.attempt.PlanID != p.ID || l.attempt.SlotID != s.ID {
+		return Attempt{}, errors.New("result has a different plan or slot")
+	}
+	for _, c := range p.Cases.Cases {
+		if c.ID == s.CaseID && matchesPlan(l.attempt, l.config, c, p) {
+			return l.attempt, nil
+		}
+	}
+	return Attempt{}, errors.New("result configuration or source differs from plan")
+}
+
+func matchesPlan(a Attempt, cfg Configuration, c experiments.Case, p experiments.Plan) bool {
+	return a.SourceSHA256 == c.SourceSHA256 && cfg.Provider == p.Settings.Provider && cfg.ModelRequested == p.Settings.Model && cfg.ContextTokens == p.Settings.ContextTokens && cfg.MaxOutputTokens == p.MaxOutputTokens && cfg.PromptVersion == p.PromptVersion && cfg.Strategy == p.Strategy && cfg.BuildRevision == p.Build.Revision && cfg.BuildModified != nil && *cfg.BuildModified == p.Build.Modified && cfg.BinarySHA256 == p.Build.BinarySHA256 && cfg.EndpointSHA256 == p.EndpointHash() && cfg.PaidModelsAllowed != nil && *cfg.PaidModelsAllowed == p.Settings.AllowPaidModels
+}
 
 type SlotCoverage struct {
 	SlotID             string `json:"slotId"`
@@ -53,8 +85,7 @@ func (d *Dataset) ApplyPlan(p experiments.Plan) error {
 		}
 		c := cases[s.CaseID]
 		cfg := d.records[a.ID].config
-		matches := a.SourceSHA256 == c.SourceSHA256 && cfg.Provider == p.Settings.Provider && cfg.ModelRequested == p.Settings.Model && cfg.ContextTokens == p.Settings.ContextTokens && cfg.MaxOutputTokens == p.MaxOutputTokens && cfg.PromptVersion == p.PromptVersion && cfg.Strategy == p.Strategy && cfg.BuildRevision == p.Build.Revision && cfg.BuildModified != nil && *cfg.BuildModified == p.Build.Modified && cfg.BinarySHA256 == p.Build.BinarySHA256 && cfg.EndpointSHA256 == p.EndpointHash() && cfg.PaidModelsAllowed != nil && *cfg.PaidModelsAllowed == p.Settings.AllowPaidModels
-		if !matches {
+		if !matchesPlan(a, cfg, c, p) {
 			r.RejectedBindings = append(r.RejectedBindings, Issue{a.ID, "plan_configuration_or_source_mismatch"})
 			continue
 		}

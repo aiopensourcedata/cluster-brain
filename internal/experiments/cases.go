@@ -165,3 +165,20 @@ func VerifyBundle(c Case, raw []byte) (evidence.Bundle, error) {
 	}
 	return b, nil
 }
+
+// ReadBundle pins one bounded, rooted source read to its planned identity.
+func ReadBundle(directory string, c Case) ([]byte, error) {
+	root, err := openRoot(directory)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	raw, err := readRoot(root, c.BundlePath)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := VerifyBundle(c, raw); err != nil {
+		return nil, err
+	}
+	return raw, nil
+}

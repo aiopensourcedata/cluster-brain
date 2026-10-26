@@ -86,8 +86,9 @@ in arbitrary filenames or imported configuration strings.
 
 Claim-review templates and review summaries are available below. [Fixed case
 manifests and planned single-slot execution](experiments.md) provide optional
-coverage checks. Automatic batch execution and live retrieval comparisons remain
-subsequent steps. Expected outcomes and human reviews stay outside model input.
+coverage checks. A [resumable runner](batch-runner.md) executes fixed slots and
+retains local intent records. Live retrieval comparisons remain subsequent work.
+Expected outcomes and human reviews stay outside model input.
 
 ## Executed pilot inventory
 
