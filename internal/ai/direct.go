@@ -1,0 +1,248 @@
+package ai
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"sort"
+	"strings"
+	"time"
+
+	openai "github.com/openai/openai-go/v3"
+	"github.com/openai/openai-go/v3/option"
+	"github.com/openai/openai-go/v3/shared"
+)
+
+const OpenAIOrigin = "https://api.openai.com"
+const DeepSeekOrigin = "https://api.deepseek.com"
+
+func SupportedProvider(provider string) bool {
+	return provider == "ollama" || provider == "openrouter" || provider == "openai" || provider == "deepseek"
+}
+
+func DefaultEndpoint(provider string) string {
+	switch provider {
+	case "ollama":
+		return "http://127.0.0.1:11434"
+	case "openrouter":
+		return OpenRouterOrigin
+	case "openai":
+		return OpenAIOrigin
+	case "deepseek":
+		return DeepSeekOrigin
+	}
+	return ""
+}
+
+func DefaultModel(provider string) string {
+	switch provider {
+	case "openrouter":
+		return "openrouter/free"
+	case "openai":
+		return "gpt-5.4-mini"
+	case "deepseek":
+		return "deepseek-flash"
+	}
+	return ""
+}
+
+type directProvider struct {
+	sdk       openai.Client
+	http      *http.Client
+	transport *http.Transport
+	settings  Settings
+}
+
+type directHTTPError struct {
+	provider string
+	status   int
+}
+
+func (e *directHTTPError) Error() string {
+	switch e.status {
+	case 401, 403:
+		return e.provider + " authentication failed; check the API key and account permissions"
+	case 402:
+		return e.provider + " account balance prevents this request"
+	case 429:
+		return e.provider + " rate or usage limit reached; check your account quota"
+	case 404:
+		return e.provider + " model or API is unavailable; check the selected model"
+	case 400, 422:
+		return e.provider + " rejected the request; check model compatibility and token limits"
+	default:
+		return e.provider + " request failed; check provider availability"
+	}
+}
+
+type directTransport struct {
+	base                          http.RoundTripper
+	origin, prefix, key, provider string
+}
+
+func (t directTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Scheme+"://"+r.URL.Host != t.origin || r.URL.User != nil || r.URL.RawQuery != "" || r.URL.ForceQuery || r.URL.Fragment != "" || r.URL.RawPath != "" || !((r.Method == "POST" && r.URL.Path == t.prefix+"/chat/completions") || (r.Method == "GET" && r.URL.Path == t.prefix+"/models")) {
+		return nil, errors.New("direct provider request blocked")
+	}
+	r = r.Clone(r.Context())
+	r.Host = ""
+	// SDK defaults may read OPENAI_* environment headers, keys and project IDs.
+	// Forward only explicit application headers/credentials to either provider.
+	r.Header = http.Header{}
+	r.Header.Set("Authorization", "Bearer "+t.key)
+	r.Header.Set("User-Agent", "cluster-brain")
+	r.Header.Set("Accept", "application/json")
+	if r.Method == "POST" {
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Accept", "text/event-stream")
+	}
+	resp, err := t.base.RoundTrip(r)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		_ = resp.Body.Close()
+		return nil, &directHTTPError{provider: t.provider, status: resp.StatusCode}
+	}
+	resp.Body = boundedBody{Reader: http.MaxBytesReader(nil, resp.Body, 512<<10), Closer: resp.Body}
+	return resp, nil
+}
+
+func NewDirect(s Settings, key string) (Provider, error) {
+	if s.Provider != "openai" && s.Provider != "deepseek" || s.Endpoint != DefaultEndpoint(s.Provider) {
+		return nil, errors.New("direct providers require their fixed HTTPS origin")
+	}
+	if strings.TrimSpace(key) == "" || len(key) > 4096 || strings.ContainsAny(key, "\r\n") {
+		return nil, errors.New("an explicit valid provider API key is required")
+	}
+	if !s.AllowPaidModels {
+		return nil, errors.New("direct inference requires explicit paid-model consent")
+	}
+	prefix := ""
+	if s.Provider == "openai" {
+		prefix = "/v1"
+	}
+	t := &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 120 * time.Second, MaxIdleConnsPerHost: 2, IdleConnTimeout: 60 * time.Second}
+	h := &http.Client{Transport: directTransport{base: t, origin: s.Endpoint, prefix: prefix, key: key, provider: s.Provider}, Timeout: 120 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	sdk := openai.NewClient(option.WithAPIKey(key), option.WithBaseURL(s.Endpoint+prefix+"/"), option.WithHTTPClient(h), option.WithMaxRetries(0), option.WithOrganization(""), option.WithProject(""))
+	return &directProvider{sdk: sdk, http: h, transport: t, settings: s}, nil
+}
+
+func (p *directProvider) Close() { p.transport.CloseIdleConnections() }
+func (p *directProvider) safeError(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	var status *directHTTPError
+	if errors.As(err, &status) {
+		return status
+	}
+	return errors.New(p.settings.Provider + " request failed; check credentials, model compatibility and provider availability")
+}
+
+func (p *directProvider) Stream(ctx context.Context, g Generation, emit func(string) error) error {
+	if g.MaxTokens < 1 || g.MaxTokens > 16384 {
+		return errors.New("invalid generation token bound")
+	}
+	messages := make([]openai.ChatCompletionMessageParamUnion, 0, len(g.Messages))
+	for _, m := range g.Messages {
+		switch m.Role {
+		case "system":
+			messages = append(messages, openai.SystemMessage(m.Content))
+		case "user":
+			messages = append(messages, openai.UserMessage(m.Content))
+		case "assistant":
+			messages = append(messages, openai.AssistantMessage(m.Content))
+		default:
+			return errors.New("unsupported message role")
+		}
+	}
+	request := openai.ChatCompletionNewParams{Model: p.settings.Model, Messages: messages}
+	options := []option.RequestOption{}
+	if p.settings.Provider == "openai" {
+		request.MaxCompletionTokens = openai.Int(int64(g.MaxTokens))
+		request.Store = openai.Bool(false)
+		// These documented GPT families support none. Other models use their
+		// own defaults rather than receiving unsupported reasoning parameters.
+		if strings.HasPrefix(p.settings.Model, "gpt-5.4") || strings.HasPrefix(p.settings.Model, "gpt-5.5") {
+			request.ReasoningEffort = shared.ReasoningEffortNone
+		}
+	} else {
+		request.MaxTokens = openai.Int(int64(g.MaxTokens))
+		options = append(options, option.WithJSONSet("thinking", map[string]string{"type": "disabled"}))
+	}
+	if g.JSON {
+		request.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{OfJSONObject: &shared.ResponseFormatJSONObjectParam{}}
+	}
+	stream := p.sdk.Chat.Completions.NewStreaming(ctx, request, options...)
+	defer stream.Close()
+	complete := false
+	for stream.Next() {
+		for _, choice := range stream.Current().Choices {
+			if choice.Index != 0 {
+				continue
+			}
+			if len(choice.Delta.ToolCalls) != 0 || choice.Delta.FunctionCall.Name != "" || choice.Delta.FunctionCall.Arguments != "" {
+				return errors.New("provider returned an unauthorized tool call")
+			}
+			if choice.Delta.Refusal != "" {
+				return errors.New("provider declined the request")
+			}
+			if choice.Delta.Content != "" {
+				if err := emit(choice.Delta.Content); err != nil {
+					return err
+				}
+			}
+			if choice.FinishReason != "" {
+				if choice.FinishReason != "stop" {
+					return errors.New("provider response was incomplete, filtered, or exceeded its token limit")
+				}
+				complete = true
+			}
+		}
+	}
+	if err := stream.Err(); err != nil {
+		return p.safeError(ctx, err)
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if !complete {
+		return errors.New("provider stream ended before completion")
+	}
+	return nil
+}
+
+func (p *directProvider) Models(ctx context.Context) ([]string, error) {
+	page, err := p.sdk.Models.List(ctx)
+	if err != nil {
+		return nil, p.safeError(ctx, err)
+	}
+	ids := []string{}
+	for _, m := range page.Data {
+		if len(m.ID) > 200 || strings.ContainsAny(m.ID, "\r\n") {
+			continue
+		}
+		if p.settings.Provider == "deepseek" && strings.HasPrefix(m.ID, "deepseek-") || p.settings.Provider == "openai" && chatGPTModel(m.ID) {
+			ids = append(ids, m.ID)
+		}
+	}
+	sort.Strings(ids)
+	if len(ids) > 100 {
+		ids = ids[:100]
+	}
+	return ids, nil
+}
+
+func chatGPTModel(id string) bool {
+	if !strings.HasPrefix(id, "gpt-") {
+		return false
+	}
+	for _, unsupported := range []string{"image", "audio", "realtime", "transcribe", "tts", "search", "codex", "instruct"} {
+		if strings.Contains(id, unsupported) {
+			return false
+		}
+	}
+	return true
+}

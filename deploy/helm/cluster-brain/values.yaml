@@ -1,7 +1,7 @@
 # Build and push your image before installation; no published image is assumed.
 image:
   repository: cluster-brain
-  tag: 0.4.0
+  tag: 0.5.0
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 auth:
@@ -15,13 +15,14 @@ ai:
   # Hard disable: the UI cannot enable AI or contact the model endpoint.
   disabled: false
   enabled: false
-  provider: ollama
-  # Empty selects the provider default (Ollama loopback or OpenRouter HTTPS).
+  provider: ollama # ollama, openrouter, openai or deepseek
+  # Empty selects the provider default (Ollama loopback or fixed cloud HTTPS).
   endpoint: ''
   model: ''
   contextTokens: 4096
+  # Required for direct OpenAI/DeepSeek; OpenRouter stays free-only when false.
   allowPaidModels: false
-  # Explicit trusted origins reachable FROM THE POD. Defaults permit Ollama loopback and https://openrouter.ai.
+  # Explicit trusted origins reachable FROM THE POD. Replaces defaults: Ollama loopback, OpenRouter, OpenAI, DeepSeek.
   allowedEndpoints: []
   # Optional existing Secret containing key "api-key". Never inline credentials.
   credentialsSecret: ''

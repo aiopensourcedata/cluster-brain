@@ -2,6 +2,13 @@
 apps/web/dist
 .git
 .env
+.env.*
+artifacts
+*.kubeconfig
+kubeconfig
+*.key
+*.pem
+.venv*
 bin
 docs
 tests

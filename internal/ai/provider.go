@@ -24,6 +24,9 @@ type Message struct {
 type Factory func(Settings, string) (Provider, error)
 
 func NewProvider(s Settings, key string) (Provider, error) {
+	if s.Provider == "openai" || s.Provider == "deepseek" {
+		return NewDirect(s, key)
+	}
 	if s.Provider == "openrouter" {
 		return NewOpenRouter(s, key)
 	}

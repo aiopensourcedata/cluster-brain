@@ -51,7 +51,7 @@ type Service struct {
 
 func New(registry *tools.Registry, allowed []string, known ...string) *Service {
 	if len(allowed) == 0 {
-		allowed = []string{"http://127.0.0.1:11434", "http://localhost:11434", OpenRouterOrigin}
+		allowed = []string{"http://127.0.0.1:11434", "http://localhost:11434", OpenRouterOrigin, OpenAIOrigin, DeepSeekOrigin}
 	}
 	s := &Service{registry: registry, allowed: []string{}, known: known, factory: NewProvider, slots: make(chan struct{}, 2), available: true}
 	s.configCtx, s.configCancel = context.WithCancel(context.Background())
@@ -63,9 +63,10 @@ func New(registry *tools.Registry, allowed []string, known ...string) *Service {
 	s.settings = Settings{Provider: "ollama", Endpoint: "http://127.0.0.1:11434", ContextTokens: 4096}
 	if len(s.allowed) > 0 {
 		s.settings.Endpoint = s.allowed[0]
-		if s.settings.Endpoint == OpenRouterOrigin {
-			s.settings.Provider = "openrouter"
-			s.settings.Model = "openrouter/free"
+		for _, provider := range []string{"openrouter", "openai", "deepseek"} {
+			if s.settings.Endpoint == DefaultEndpoint(provider) {
+				s.settings.Provider, s.settings.Model = provider, DefaultModel(provider)
+			}
 		}
 	}
 	return s
@@ -94,8 +95,8 @@ func (s *Service) Configure(p policy.Principal, cfg Settings, key string) error 
 	if !p.Configure || p.Actor == "" {
 		return tools.ErrForbidden
 	}
-	if cfg.Provider != "ollama" && cfg.Provider != "openrouter" {
-		return errors.New("supported providers: ollama, openrouter")
+	if !SupportedProvider(cfg.Provider) {
+		return errors.New("supported providers: ollama, openrouter, openai, deepseek")
 	}
 	origin, err := Origin(cfg.Endpoint)
 	if err != nil {
@@ -128,8 +129,14 @@ func (s *Service) Configure(p policy.Principal, cfg Settings, key string) error 
 		if cfg.Model != "" && !cfg.AllowPaidModels && !freeModelID(cfg.Model) {
 			return errors.New("choose openrouter/free or a :free model, or explicitly allow paid models")
 		}
-	} else if origin == OpenRouterOrigin {
-		return errors.New("select the OpenRouter provider for this endpoint")
+	}
+	for _, provider := range []string{"openrouter", "openai", "deepseek"} {
+		if origin == DefaultEndpoint(provider) && cfg.Provider != provider || cfg.Provider == provider && origin != DefaultEndpoint(provider) {
+			return errors.New("select the matching provider and its fixed HTTPS origin")
+		}
+	}
+	if cfg.Enabled && (cfg.Provider == "openai" || cfg.Provider == "deepseek") && !cfg.AllowPaidModels {
+		return errors.New("direct GPT and DeepSeek inference requires explicit paid-model consent")
 	}
 	if len(key) > 4096 || strings.ContainsAny(key, "\r\n") {
 		return errors.New("invalid provider credential")
@@ -142,8 +149,8 @@ func (s *Service) Configure(p policy.Principal, cfg Settings, key string) error 
 	if key == "" && cfg.Provider == s.settings.Provider && cfg.Endpoint == s.settings.Endpoint {
 		key = s.key
 	}
-	if cfg.Enabled && cfg.Provider == "openrouter" && strings.TrimSpace(key) == "" {
-		return errors.New("an OpenRouter API key is required")
+	if cfg.Enabled && cfg.Provider != "ollama" && strings.TrimSpace(key) == "" {
+		return errors.New("an API key is required for the selected provider")
 	}
 	if !cfg.Enabled {
 		key = ""

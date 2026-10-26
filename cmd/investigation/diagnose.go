@@ -20,18 +20,22 @@ func diagnoseCommand(ctx context.Context, args []string, out io.Writer) error {
 	f.SetOutput(io.Discard)
 	input := f.String("in", "", "complete evidence-only snapshot (not a controller/report file)")
 	output := f.String("out", "", "new private diagnosis result file")
-	keyFile := f.String("key-file", "", "optional provider credential file; required for OpenRouter")
+	keyFile := f.String("key-file", "", "provider credential file; required for cloud providers")
 	share := f.Bool("share-context", false, "consent to send saved resource status/events to the selected provider")
 	cfg := ai.Settings{}
-	f.StringVar(&cfg.Provider, "provider", "ollama", "ollama or openrouter")
-	f.StringVar(&cfg.Endpoint, "endpoint", "http://127.0.0.1:11434", "explicit provider origin; OpenRouter uses https://openrouter.ai")
-	f.StringVar(&cfg.Model, "model", "", "explicit installed model or OpenRouter free model ID")
+	f.StringVar(&cfg.Provider, "provider", "ollama", "ollama, openrouter, openai or deepseek")
+	f.StringVar(&cfg.Endpoint, "endpoint", "", "provider origin; omitted uses the selected provider default")
+	f.BoolVar(&cfg.AllowPaidModels, "allow-paid-models", false, "explicitly allow paid inference (required for OpenAI/DeepSeek)")
+	f.StringVar(&cfg.Model, "model", "", "explicit model ID available to the selected provider")
 	f.IntVar(&cfg.ContextTokens, "context-tokens", 16384, "context size 2048–16384 (byte budget is a heuristic)")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
 	if *input == "" || *output == "" || cfg.Model == "" || !*share || f.NArg() != 0 {
 		return errors.New("diagnose requires -in FILE -out FILE -model MODEL -share-context; selected provider receives saved cluster evidence")
+	}
+	if cfg.Endpoint == "" {
+		cfg.Endpoint = ai.DefaultEndpoint(cfg.Provider)
 	}
 	file, err := os.Open(*input)
 	if err != nil {

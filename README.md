@@ -1,6 +1,6 @@
 # Cluster Brain
 
-A self-hosted Kubernetes dashboard with resource inventory, health findings, optional resource metrics, topology, and optional Ollama or OpenRouter investigations with reviewed related-resource scopes.
+A self-hosted Kubernetes dashboard with resource inventory, health findings, optional resource metrics, topology, and optional Ollama, OpenRouter, OpenAI GPT or DeepSeek investigations with reviewed related-resource scopes.
 
 - Browse nodes, namespaces, workloads, services, ingresses, and events.
 - Inspect resource conditions, containers, and bounded Pod logs.
@@ -19,10 +19,10 @@ Requires Docker, Helm, kubectl, and a Kubernetes cluster. Tested with Kubernetes
 ```sh
 git clone https://github.com/aiopensourcedata/cluster-brain.git
 cd cluster-brain
-docker build -t cluster-brain:0.4.0 .
+docker build -t cluster-brain:0.5.0 .
 
 # For kind; otherwise push the image to a registry your cluster can reach.
-kind load docker-image cluster-brain:0.4.0 --name YOUR_CLUSTER
+kind load docker-image cluster-brain:0.5.0 --name YOUR_CLUSTER
 
 kubectl create namespace cluster-brain
 umask 077
@@ -37,24 +37,25 @@ kubectl -n cluster-brain port-forward service/cluster-brain 8081:80
 
 Open **http://127.0.0.1:8081** and enter the token. Save it securely and remove the temporary file. All token holders have cluster-wide read access and provider administration; namespace filters do not restrict permissions. Keep the service private.
 
-## Upgrade to 0.4.0
+## Upgrade to 0.5.0
 
 Earlier images do not contain these changes. Build a new image from the latest code and upgrade the deployment; changing a tag alone does not rebuild an image. No registry image is published yet.
 
-Version 0.4.0 includes evidence capture/inspection, freshness checks, budgeted
-retrieval and optional structured answers. The scenario runner is a separate
-developer command. Keep your existing authentication Secret when upgrading.
+Version 0.5.0 adds direct OpenAI GPT and DeepSeek providers, explicit paid-inference
+consent, and saved-snapshot diagnosis. It also includes evidence capture, freshness
+checks, budgeted retrieval and structured answers. The scenario runner is a
+separate developer command. Keep your existing authentication Secret when upgrading.
 
 ```sh
 git pull --ff-only
-docker build -t cluster-brain:0.4.0 .
-kind load docker-image cluster-brain:0.4.0 --name YOUR_CLUSTER
+docker build -t cluster-brain:0.5.0 .
+kind load docker-image cluster-brain:0.5.0 --name YOUR_CLUSTER
 helm upgrade cluster-brain deploy/helm/cluster-brain \
   -n cluster-brain --reset-then-reuse-values \
-  --set image.tag=0.4.0 --wait --timeout 3m
+  --set image.tag=0.5.0 --wait --timeout 3m
 ```
 
-For other clusters, push the image to your registry and set `image.repository` accordingly. The upgrade preserves existing settings while merging new chart defaults. If your release explicitly pins `ai.endpoint` or `ai.allowedEndpoints`, update them before using OpenRouter. Optional metrics require `--set features.metrics=true` and an installed compatible Metrics API. See [installation and upgrades](docs/installation.md).
+For other clusters, push the image to your registry and set `image.repository` accordingly. The upgrade preserves existing settings while merging new chart defaults. If your release explicitly pins `ai.endpoint` or `ai.allowedEndpoints`, include the selected provider origin before using a cloud provider. Optional metrics require `--set features.metrics=true` and an installed compatible Metrics API. See [installation and upgrades](docs/installation.md).
 
 Restart your port-forward after the Pods change. Provider settings entered only
 through the UI are held in memory and must be configured again after a restart.

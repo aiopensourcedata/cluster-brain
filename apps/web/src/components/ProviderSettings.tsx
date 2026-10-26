@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, Checkbox, Select, TextField } from "@radix-ui/themes";
 import { request, type AIModel, type AIConfig } from "../api";
+import { aiProviders, providerEndpoints } from "../aiProviders";
 
 export function ProviderSettings({ token }: { token: string }) {
   const [config, setConfig] = useState<AIConfig>(),
@@ -69,9 +70,11 @@ export function ProviderSettings({ token }: { token: string }) {
       setMessage(
         provider === "openrouter"
           ? "OpenRouter catalog loaded. Free models are shown first; availability and quotas depend on your account."
-          : result.items.length
-            ? "Installed models loaded from the saved endpoint."
-            : "No installed models returned. Cluster Brain never downloads models automatically.",
+          : provider !== "ollama"
+            ? "Available models loaded from the saved provider. Access depends on your account."
+            : result.items.length
+              ? "Installed models loaded from the saved endpoint."
+              : "No installed models returned. Cluster Brain never downloads models automatically.",
       );
     } catch (e) {
       setError((e as Error).message);
@@ -79,10 +82,12 @@ export function ProviderSettings({ token }: { token: string }) {
       setBusy(false);
     }
   }
-  const cloud = provider === "openrouter";
+  const router = provider === "openrouter";
+  const cloud = provider !== "ollama";
+  const info = aiProviders[provider] || aiProviders.ollama;
   const editable = !!config?.available && !busy;
   const visibleModels = models.filter(
-    (entry) => !cloud || allowPaidModels || entry.free,
+    (entry) => !router || allowPaidModels || entry.free,
   );
   return (
     <article className="panel setting provider-settings">
@@ -93,9 +98,11 @@ export function ProviderSettings({ token }: { token: string }) {
         </Badge>
       </div>
       <p className="muted">
-        {cloud
+        {router
           ? "OpenRouter sends cluster evidence to an external model provider only after approval. Free models have usage limits; account privacy settings apply."
-          : "Connect to an Ollama server you trust. The server may route requests elsewhere."}{" "}
+          : cloud
+            ? `${info.keyLabel} receives cluster evidence only after approval. Direct inference is billed by the provider; account privacy and retention settings apply.`
+            : "Connect to an Ollama server you trust. The server may route requests elsewhere."}{" "}
         Cluster data is shared only with consent for each investigation.
       </p>
       {error && (
@@ -140,26 +147,28 @@ export function ProviderSettings({ token }: { token: string }) {
                 setMessage("");
                 setError("");
                 setAllowPaidModels(false);
-                setModel(value === "openrouter" ? "openrouter/free" : "");
+                setModel(aiProviders[value].model);
                 setEndpoint(
-                  value === "openrouter"
-                    ? "https://openrouter.ai"
-                    : config?.allowedEndpoints.find(
-                        (origin) => origin !== "https://openrouter.ai",
-                      ) || "",
+                  providerEndpoints(value, config?.allowedEndpoints || [])[0] ||
+                    aiProviders[value].endpoint,
                 );
               }}
             >
               <Select.Trigger id="provider-name" aria-label="Provider" />
               <Select.Content>
-                <Select.Item value="ollama">Ollama (local)</Select.Item>
-                <Select.Item value="openrouter">OpenRouter</Select.Item>
+                {Object.entries(aiProviders).map(([name, entry]) => (
+                  <Select.Item key={name} value={name}>
+                    {entry.label}
+                  </Select.Item>
+                ))}
               </Select.Content>
             </Select.Root>
             <small>
-              {cloud
+              {router
                 ? "Cloud inference with free models available."
-                : "Use an existing server and installed models."}
+                : cloud
+                  ? "Direct cloud inference with your own API key."
+                  : "Use an existing server and installed models."}
             </small>
           </div>
           <div className="form-field">
@@ -178,30 +187,26 @@ export function ProviderSettings({ token }: { token: string }) {
                 aria-label="Approved API endpoint"
               />
               <Select.Content>
-                {config?.allowedEndpoints
-                  .filter((origin) =>
-                    cloud
-                      ? origin === "https://openrouter.ai"
-                      : origin !== "https://openrouter.ai",
-                  )
-                  .map((origin) => (
-                    <Select.Item key={origin} value={origin}>
-                      {origin}
-                    </Select.Item>
-                  ))}
+                {providerEndpoints(
+                  provider,
+                  config?.allowedEndpoints || [],
+                ).map((origin) => (
+                  <Select.Item key={origin} value={origin}>
+                    {origin}
+                  </Select.Item>
+                ))}
               </Select.Content>
             </Select.Root>
             <small>
               {cloud
-                ? "OpenRouter uses its fixed HTTPS API origin."
+                ? `${info.keyLabel} uses its fixed HTTPS API origin.`
                 : "Use the Ollama API, normally port 11434."}
             </small>
-            {cloud &&
-              !config?.allowedEndpoints.includes("https://openrouter.ai") && (
-                <p role="alert" className="form-error">
-                  The administrator must allow https://openrouter.ai.
-                </p>
-              )}
+            {cloud && !config?.allowedEndpoints.includes(info.endpoint) && (
+              <p role="alert" className="form-error">
+                The administrator must allow {info.endpoint}.
+              </p>
+            )}
           </div>
           <div className="form-field">
             <label htmlFor="provider-model">Model</label>
@@ -209,7 +214,7 @@ export function ProviderSettings({ token }: { token: string }) {
               id="provider-model"
               value={model}
               disabled={!editable}
-              placeholder={cloud ? "openrouter/free" : "e.g. gemma3:1b"}
+              placeholder={cloud ? info.model : "e.g. gemma3:1b"}
               onChange={(event) => setModel(event.target.value)}
             />
             {visibleModels.length > 0 && (
@@ -230,16 +235,18 @@ export function ProviderSettings({ token }: { token: string }) {
                   {visibleModels.map((entry) => (
                     <Select.Item key={entry.id} value={entry.id}>
                       {entry.id}
-                      {cloud ? (entry.free ? " · Free" : " · Paid") : ""}
+                      {router ? (entry.free ? " · Free" : " · Paid") : ""}
                     </Select.Item>
                   ))}
                 </Select.Content>
               </Select.Root>
             )}
             <small>
-              {cloud
+              {router
                 ? "Load the catalog to browse available free models."
-                : "The model must already be installed on your server."}
+                : cloud
+                  ? "Enable and save the provider with a key before loading available models. Use a text chat model."
+                  : "The model must already be installed on your server."}
             </small>
           </div>
           <div className="form-field">
@@ -267,7 +274,7 @@ export function ProviderSettings({ token }: { token: string }) {
           </div>
           <div className="form-field form-field-full">
             <label htmlFor="provider-key">
-              {cloud ? "OpenRouter API key" : "API credential (optional)"}
+              {cloud ? `${info.keyLabel} API key` : "API credential (optional)"}
             </label>
             <TextField.Root
               id="provider-key"
@@ -282,7 +289,7 @@ export function ProviderSettings({ token }: { token: string }) {
                 config.endpoint === endpoint
                   ? "Credential stored; leave blank to preserve"
                   : cloud
-                    ? "Enter your OpenRouter API key"
+                    ? `Enter your ${info.keyLabel} API key`
                     : "Local Ollama normally requires no key"
               }
             />
@@ -293,12 +300,8 @@ export function ProviderSettings({ token }: { token: string }) {
                 <>
                   {" "}
                   Create a key at{" "}
-                  <a
-                    href="https://openrouter.ai/settings/keys"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    OpenRouter API keys
+                  <a href={info.keysURL} target="_blank" rel="noreferrer">
+                    {info.keyLabel} API keys
                   </a>
                   .
                 </>
@@ -314,6 +317,7 @@ export function ProviderSettings({ token }: { token: string }) {
                   onCheckedChange={(value) => {
                     setAllowPaidModels(value === true);
                     if (
+                      router &&
                       value !== true &&
                       model !== "openrouter/free" &&
                       !model.endsWith(":free")
@@ -321,12 +325,20 @@ export function ProviderSettings({ token }: { token: string }) {
                       setModel("openrouter/free");
                   }}
                 />{" "}
-                Allow paid models and paid routing
+                {router
+                  ? "Allow paid models and paid routing"
+                  : "Allow paid inference"}
               </label>
               <small>
-                Off by default. Free mode permits only the free router and :free
-                variants, with a zero-price routing cap. OpenRouter account
-                limits still apply.
+                {router ? (
+                  <>
+                    Off by default. Free mode permits only the free router and
+                    :free variants, with a zero-price routing cap. OpenRouter
+                    account limits still apply.
+                  </>
+                ) : (
+                  "Required for direct inference. Your provider bills requests; Cluster Brain does not provide a free tier or enforce a monetary spending limit."
+                )}
               </small>
             </div>
           )}
@@ -341,7 +353,7 @@ export function ProviderSettings({ token }: { token: string }) {
             disabled={!editable}
             onClick={() => void loadModels()}
           >
-            {cloud
+            {router
               ? "Load OpenRouter models"
               : "Check saved connection / models"}
           </Button>

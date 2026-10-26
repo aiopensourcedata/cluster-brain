@@ -1,7 +1,7 @@
 # Diagnose saved snapshots
 
 The source-built `investigation diagnose` command interprets a saved, complete
-`evidence-only` bundle using Ollama or OpenRouter. It needs no running dashboard,
+`evidence-only` bundle using Ollama, OpenRouter, OpenAI or DeepSeek. It needs no running dashboard,
 Kubernetes credentials, cluster or database. It cannot run tools or change resources.
 Use this after the [incident checks](scenarios.md) to compare model interpretations
 of the same captured observations. It is a fixed-context baseline, not a replay
@@ -52,8 +52,9 @@ chmod 600 /path/to/openrouter.key
 
 `-share-context` explicitly consents to sending saved resource status and events
 to the selected endpoint. OpenRouter forwards them to an external inference
-provider. Only `openrouter/free` or a `:free` model is allowed; zero-price routing
-caps and no-data-collection routing reuse the existing adapter. Availability and
+provider. By default only `openrouter/free` or a `:free` model is allowed; zero-price routing
+caps and no-data-collection routing reuse the existing adapter. Explicit
+`-allow-paid-models` permits paid OpenRouter IDs and removes the zero-price cap. Availability and
 privacy still depend on the service. Prefer a specific available model ID for
 comparisons: `openrouter/free` can route to different models. Actual routed model
 identity and token usage are currently recorded as unknown/not collected.
@@ -62,6 +63,26 @@ Provider endpoints require HTTPS or loopback HTTP. Bare origins only: no URL
 credentials, paths, queries, redirects or ambient HTTP proxies. Credentials stay
 in process memory, are passed explicitly to the adapter, and are redacted from
 input and output. No credential or endpoint is saved in the result.
+
+## Direct GPT and DeepSeek
+
+These providers require an explicit API key and `-allow-paid-models`. Context
+sharing and billing consent are separate. The endpoint defaults to the selected
+provider's fixed HTTPS origin, so it can be omitted:
+
+```sh
+./bin/investigation diagnose \
+  -in artifacts/scenarios/run-001/phase-001.json \
+  -out artifacts/investigations/readiness-gpt-001.json \
+  -provider openai -model gpt-5.4-mini \
+  -key-file /path/to/openai.key -allow-paid-models -share-context
+```
+
+For DeepSeek, use `-provider deepseek -model deepseek-flash`, a separate
+`-key-file /path/to/deepseek.key`, and a new output path. Both options use the
+same evidence projection, bounds, cancellation and structured validation. Keys
+stay out of arguments and output; expected controller outcomes remain excluded.
+See [provider configuration](ai.md) for privacy, billing and compatibility limits.
 
 ## Bounds and results
 

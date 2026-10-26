@@ -15,10 +15,10 @@ the project's request, so an older checkout may need reconciliation.
 ## 2. Build the current dashboard image
 
 ```sh
-docker build -t cluster-brain:0.4.0 .
+docker build -t cluster-brain:0.5.0 .
 ```
 
-The README/chart now use 0.4.0. A 0.3.1 image does not acquire new code by changing
+The README/chart now use 0.5.0. A 0.4.0 or earlier image does not acquire the new providers by changing
 its tag. Build from the updated checkout. No registry image is published.
 
 ## 3. Upgrade your existing kind installation
@@ -38,16 +38,16 @@ CB_CLUSTER=YOUR_CLUSTER
 CB_CONTEXT="kind-$CB_CLUSTER"
 
 kubectl --context "$CB_CONTEXT" get deployment cluster-brain -n cluster-brain
-kind load docker-image cluster-brain:0.4.0 --name "$CB_CLUSTER"
+kind load docker-image cluster-brain:0.5.0 --name "$CB_CLUSTER"
 helm upgrade cluster-brain deploy/helm/cluster-brain \
   --kube-context "$CB_CONTEXT" -n cluster-brain \
-  --reset-then-reuse-values --set image.tag=0.4.0 \
+  --reset-then-reuse-values --set image.tag=0.5.0 \
   --wait --timeout 3m
 kubectl --context "$CB_CONTEXT" -n cluster-brain \
   get deployment cluster-brain -o jsonpath='{.spec.template.spec.containers[0].image}'
 ```
 
-The final command should show `cluster-brain:0.4.0` unless you use a custom
+The final command should show `cluster-brain:0.5.0` unless you use a custom
 repository. For custom release/namespace names, substitute them consistently.
 For registry-backed installations, push your built image and use the matching
 repository/tag as described in [installation](installation.md).
@@ -124,3 +124,13 @@ kind delete cluster --name cluster-brain-scenarios
 
 Delete only that test cluster. The dashboard upgrade and the incident checks have
 separate cluster targets.
+
+## 8. Use GPT or DeepSeek
+
+Build/load the 0.5.0 image and upgrade as above. In Settings select **OpenAI (GPT)**
+or **DeepSeek**, enter your API key, check **Allow paid inference**, enable AI and
+save. Use your provider's model catalog to check access. Approve evidence sharing
+for each investigation; provider billing and privacy terms apply. If your saved
+allowlist is explicit, add `https://api.openai.com` or `https://api.deepseek.com`
+first. See [AI setup](ai.md) for persistent Secret-backed settings and
+[snapshot diagnosis](snapshot-diagnosis.md) to use the same models on saved data.

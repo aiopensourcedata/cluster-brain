@@ -8,4 +8,4 @@ build:
 web:
 	cd apps/web && npm ci && npm run build
 image:
-	docker build -t cluster-brain:0.4.0 .
+	docker build -t cluster-brain:0.5.0 .

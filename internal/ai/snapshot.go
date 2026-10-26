@@ -94,7 +94,6 @@ func diagnoseSnapshot(ctx context.Context, b evidence.Bundle, cfg Settings, key 
 	// Reuse provider configuration policy, including free-only OpenRouter models,
 	// explicit credentials and refusal of Ollama cloud aliases.
 	cfg.Enabled, cfg.Endpoint = true, origin
-	cfg.AllowPaidModels = false
 	service := New(&tools.Registry{}, []string{origin})
 	defer service.Close()
 	if err := service.Configure(policy.Operator(), cfg, key); err != nil {

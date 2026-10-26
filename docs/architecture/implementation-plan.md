@@ -2,12 +2,14 @@
 
 Implemented:
 
+- Direct GPT and DeepSeek adapters through the official OpenAI Go SDK, provider-specific credentials, paid consent and model discovery.
+
 - Informer inventory, resource details, events, and topology.
 - Deterministic health findings with field-level evidence and suggested checks.
 - Optional current Pod/Node CPU and memory metrics, configuration comparisons and stale/unavailable states.
 - Reviewed related-resource investigations with scope fingerprints, bounded tools and per-resource evidence.
 - Read-only Helm deployment with operator-token authentication.
-- Optional Pod logs and Ollama/OpenRouter investigations with bounded tools, evidence references, and cancellation.
+- Optional Pod logs and Ollama/OpenRouter/OpenAI/DeepSeek investigations with bounded tools, evidence references, and cancellation.
 - Versioned evidence capture, offline freshness/identity checks, and budgeted retrieval with collection records.
 - Optional structured interpretations with evidence references, uncertainty, abstention, and strict output validation.
 - Initial disposable scenario controller with a separate observer and evidence-only artifacts; all five phases and namespace cleanup verified on a live Kubernetes 1.34 kind cluster.

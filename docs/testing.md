@@ -111,7 +111,36 @@ The runner uses `/usr/bin/google-chrome`; set `CB_TEST_CHROME` for another Chrom
 
 For live inference, run a local backend with logs enabled, an approved Ollama endpoint, and an installed model. `tests/ai_smoke.py` defaults to backend port 18081 and model `gemma3:1b`. The browser equivalent is `CB_TEST_AI=1 npm run test:e2e -- assistant.spec.ts`; set the token file and backend URL as above. Both tests change provider configuration and should only target a test installation.
 
+## Direct provider checks
+
+OpenAI/DeepSeek tests exercise the official OpenAI Go SDK with controlled HTTP
+responses, including streaming JSON, bounded output, endpoint isolation, explicit
+keys, ambient OPENAI_* header rejection, no retries, safe HTTP/rate-limit errors,
+unauthorized tool-call refusal, cancellation and incomplete streams. They also
+exercise real registry investigations and saved-snapshot interpretation through
+the same adapters. Configuration API tests verify authorization, paid consent,
+key exclusion and credential removal. Catalog tests reject reflected keys and
+respect explicit administrator allowlists.
+
+Run `npm run test:e2e -- provider-settings.spec.ts` against the local Vite server
+for the three browser fixtures: OpenRouter, OpenAI and DeepSeek. These verify
+model selection, key entry/clearing, paid consent, provider switching and absence
+of keys in browser storage. They mock backend responses; they do not send data
+to external providers. Live GPT/DeepSeek inference with account-funded keys has
+not been run. Provider availability and diagnosis quality remain unverified.
+
 ## Tested environment
+
+The 0.5.0 image was built locally and smoke-tested in three temporary containers:
+AI disabled, OpenAI configured and DeepSeek configured. Each used a read-only
+filesystem, dropped capabilities, a synthetic operator/provider key and an
+unreachable Kubernetes endpoint. All served the UI and health endpoint,
+reported version 0.5.0, denied unauthenticated API access, returned readiness 503,
+kept the provider key out of configuration responses, and shut down with exit 0.
+The direct-provider profiles selected their documented default model and fixed
+origin without making an inference request. No existing cluster was upgraded.
+The full Go race suite, affected-package final race checks, `go vet`, frontend
+build/format checks, the three provider browser fixtures and Helm lint passed.
 
 The 0.4.0 production image was built and checked in a temporary container with an
 unreachable Kubernetes endpoint: startup and UI serving worked, `/api/v1/status`

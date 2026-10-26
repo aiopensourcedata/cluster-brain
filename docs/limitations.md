@@ -28,3 +28,8 @@ fixed-context path has no fresh retrieval, tool selection, measured token usage,
 known routed-model identity, or automatic semantic scoring. It does not inherit
 the dashboard's AI-disabled flag or provider configuration: local invocation and
 explicit sharing consent are separate operator decisions.
+
+Direct GPT/DeepSeek integration is covered by controlled SDK and browser tests.
+Live calls with user-funded credentials have not been executed. Model catalogs
+do not guarantee text/JSON compatibility, and direct providers require explicit
+paid consent; no monetary spending limit is enforced by Cluster Brain.

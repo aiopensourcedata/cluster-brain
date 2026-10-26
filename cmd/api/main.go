@@ -44,7 +44,7 @@ func run() error {
 	if err != nil {
 		return errors.New("Kubernetes configuration unavailable; use in-cluster credentials or explicit KUBECONFIG")
 	}
-	cfg.UserAgent = "cluster-brain/0.4.0"
+	cfg.UserAgent = "cluster-brain/0.5.0"
 	cfg.QPS = 20
 	cfg.Burst = 30
 	client, err := dynamic.NewForConfig(cfg)
@@ -79,10 +79,10 @@ func run() error {
 	initial.Model = os.Getenv("CB_AI_MODEL")
 	if provider := os.Getenv("CB_AI_PROVIDER"); provider != "" {
 		initial.Provider = provider
-		if provider == "openrouter" {
-			initial.Endpoint = ai.OpenRouterOrigin
+		if ai.SupportedProvider(provider) && provider != "ollama" {
+			initial.Endpoint = ai.DefaultEndpoint(provider)
 			if initial.Model == "" {
-				initial.Model = "openrouter/free"
+				initial.Model = ai.DefaultModel(provider)
 			}
 		}
 	}

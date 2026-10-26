@@ -93,13 +93,13 @@ func (s *Service) Catalog(ctx context.Context, p policy.Principal, selected stri
 		return nil, ErrDisabled
 	}
 	cfg, key, configCtx := s.session()
-	if selected != "" && selected != "openrouter" && selected != "ollama" {
+	if selected != "" && !SupportedProvider(selected) {
 		return nil, errors.New("unsupported provider")
 	}
 	if selected != "" && selected != cfg.Provider {
 		// Only the public OpenRouter catalog may be queried before saving configuration.
 		if selected != "openrouter" {
-			return nil, errors.New("save Ollama configuration before checking its connection")
+			return nil, errors.New("save the selected provider configuration before checking its connection")
 		}
 		cfg.Provider = "openrouter"
 		cfg.Endpoint = OpenRouterOrigin
@@ -121,18 +121,38 @@ func (s *Service) Catalog(ctx context.Context, p policy.Principal, selected stri
 	defer cancel()
 	stop := context.AfterFunc(configCtx, cancel)
 	defer stop()
+	entries := []Model{}
 	if catalog, ok := provider.(interface {
 		Catalog(context.Context) ([]Model, error)
 	}); ok {
-		return catalog.Catalog(ctx)
+		entries, err = catalog.Catalog(ctx)
+	} else {
+		var ids []string
+		ids, err = provider.Models(ctx)
+		for _, id := range ids {
+			entries = append(entries, Model{ID: id, Name: id})
+		}
 	}
-	ids, err := provider.Models(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Model, 0, len(ids))
-	for _, id := range ids {
-		out = append(out, Model{ID: id, Name: id})
+	known := append(append([]string{}, s.known...), key)
+	out := []Model{}
+	limit := 100
+	if cfg.Provider == "openrouter" {
+		limit = 500
+	}
+	for _, entry := range entries {
+		// Provider catalogs are untrusted too. A reflected credential must never
+		// become a frontend model ID, display name, or subsequent request target.
+		if entry.ID == "" || len(entry.ID) > 200 || sanitize.Text(entry.ID, known...) != entry.ID {
+			continue
+		}
+		entry.Name = sanitize.Text(entry.Name, known...)
+		out = append(out, entry)
+		if len(out) == limit {
+			break
+		}
 	}
 	return out, nil
 }

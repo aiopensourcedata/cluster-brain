@@ -1,6 +1,6 @@
 # AI providers and bounded logs
 
-Cluster Brain supports Ollama through its official MIT-licensed Go SDK and OpenRouter through its official Apache-2.0 Go SDK (v0.9.71, currently beta). Dependencies are pinned in go.mod and license copies are in `licenses/`. **Go 1.26.10+** is required; the Dockerfile supplies it. Ollama models must already be installed. Cluster Brain never pulls a model, runs a shell, or sends a write request to Kubernetes.
+Cluster Brain supports Ollama, OpenRouter, direct OpenAI GPT models and direct DeepSeek models. Ollama uses its official MIT-licensed SDK; OpenRouter uses its official Apache-2.0 SDK. OpenAI and DeepSeek share the official Apache-2.0 OpenAI Go SDK, pinned at v3.86.0. Dependencies are pinned in go.mod and license copies are in `licenses/`. **Go 1.26.10+** is required; the Dockerfile supplies it. Ollama models must already be installed. Cluster Brain never pulls a model, runs a shell, or sends a write request to Kubernetes.
 
 ## Local backend
 
@@ -30,7 +30,52 @@ Endpoint configuration is restricted to exact origins in the administrator allow
 
 The model list is public and can be loaded before saving a key; that request sends no key or cluster data. Inference always requires a key. Requests use `provider.data_collection=deny`, which can reduce available routes; this is not a zero-retention guarantee. Review your OpenRouter account privacy settings and upstream terms. See [free models](https://openrouter.ai/docs/guides/routing/model-variants/free), [provider routing](https://openrouter.ai/docs/guides/routing/provider-selection), and [data collection](https://openrouter.ai/docs/guides/privacy/data-collection).
 
-The default endpoint allowlist includes Ollama loopback origins and `https://openrouter.ai`. If `CB_AI_ALLOWED_ENDPOINTS` / `ai.allowedEndpoints` is set, it **replaces** those defaults: add the OpenRouter origin to allow this provider. OpenRouter is restricted to that HTTPS origin; custom OpenAI-compatible endpoints are not supported. Switching providers or endpoints clears the previous credential; disabling AI erases it. Runtime settings are lost on backend restart. For persistent configuration, set `CB_AI_PROVIDER=openrouter`, `CB_AI_ENABLED=true`, `CB_AI_MODEL=openrouter/free`, and supply `CB_AI_API_KEY` through a secret manager.
+The default endpoint allowlist includes Ollama loopback origins and the fixed HTTPS origins for OpenRouter, OpenAI and DeepSeek. If `CB_AI_ALLOWED_ENDPOINTS` / `ai.allowedEndpoints` is set, it **replaces** those defaults: add the OpenRouter origin to allow this provider. OpenRouter is restricted to that HTTPS origin; custom OpenAI-compatible endpoints are not supported. Switching providers or endpoints clears the previous credential; disabling AI erases it. Runtime settings are lost on backend restart. For persistent configuration, set `CB_AI_PROVIDER=openrouter`, `CB_AI_ENABLED=true`, `CB_AI_MODEL=openrouter/free`, and supply `CB_AI_API_KEY` through a secret manager.
+
+## Direct GPT and DeepSeek
+
+| Settings provider | Provider ID | Fixed origin | Default model |
+|---|---|---|---|
+| OpenAI (GPT) | `openai` | `https://api.openai.com` | `gpt-5.4-mini` |
+| DeepSeek | `deepseek` | `https://api.deepseek.com` | `deepseek-flash` |
+
+1. Obtain an API key from your own provider account: [OpenAI keys](https://platform.openai.com/api-keys) or [DeepSeek keys](https://platform.deepseek.com/api_keys).
+2. In **Settings → AI provider**, select **OpenAI (GPT)** or **DeepSeek**. Keep its fixed approved HTTPS origin and choose a model available to your account.
+3. Enter the provider key, check **Allow paid inference**, enable AI, and save. The key field clears on success. Direct inference is billed by that provider; Cluster Brain does not enforce a monetary spending limit.
+4. Use **Check saved connection / models** to list models using the saved credential. GPT discovery filters out known image, audio, realtime, search and embedding model families; returned IDs are not a guarantee of chat/JSON compatibility. You can enter a compatible model ID manually.
+5. Open a resource investigation and explicitly approve sharing its bounded evidence. Logs still require a separate opt-in. Structured interpretation is available through the existing checkbox.
+
+A dashboard investigation normally makes a planning request and an answer
+request; saved-snapshot diagnosis makes one interpretation request.
+
+Provider switches require a fresh key and new paid consent. A blank key preserves
+only the same saved provider/origin. No `OPENAI_*` ambient key, base URL, project,
+organization or custom headers are forwarded by the SDK transport. The server
+uses only the explicit key and its fixed API paths. Catalogs are authenticated
+for these two providers: save the selected provider before loading models.
+
+Chat Completions is used for these bounded, text-only investigations; neither
+provider receives executable tool definitions. OpenAI requests set `store=false`,
+use `max_completion_tokens`, and avoid temperature overrides. GPT-5.4/5.5 models
+use `reasoning_effort=none`; other GPT models use their own defaults. Reasoning
+can consume the output budget, and unsupported models/parameters fail visibly.
+DeepSeek requests use `max_tokens` and disable thinking for bounded latency and
+visible output. JSON mode is requested for tool selection and structured answers;
+returned claims still pass platform reference/shape checks. No provider response
+can change targets, grant authorization or execute a write.
+
+Default model names were checked on 2026-10-26 against the official
+[GPT-5.4 Mini model page](https://developers.openai.com/api/docs/models/gpt-5.4-mini),
+[OpenAI Chat Completions reference](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create),
+[DeepSeek API overview](https://api-docs.deepseek.com/) and
+[DeepSeek Chat Completions reference](https://api-docs.deepseek.com/api/create-chat-completion/).
+Account availability and provider aliases can change. Direct provider retention
+and privacy policies apply; `store=false` is not a zero-retention guarantee.
+
+For persistent settings use `CB_AI_PROVIDER=openai` or `deepseek`,
+`CB_AI_ENABLED=true`, `CB_AI_ALLOW_PAID_MODELS=true`, your model and a
+Secret-backed `CB_AI_API_KEY`. When `CB_AI_ALLOWED_ENDPOINTS` is explicit, include
+the corresponding fixed origin. The existing API-disable policy still applies.
 
 ## Helm
 
@@ -63,6 +108,25 @@ helm upgrade --install cluster-brain deploy/helm/cluster-brain \
 ```
 
 NetworkPolicy deployments also need DNS and HTTPS egress to OpenRouter. The chart does not install a cloud-aware egress policy.
+
+For direct providers, use the same existing-Secret configuration. For example,
+with an existing `cluster-brain-openai` Secret containing the `api-key` field:
+
+```sh
+helm upgrade --install cluster-brain deploy/helm/cluster-brain \
+  -n cluster-brain --set auth.existingSecret=cluster-brain-auth \
+  --set ai.provider=openai --set ai.enabled=true \
+  --set ai.allowPaidModels=true --set ai.model=gpt-5.4-mini \
+  --set-string 'ai.allowedEndpoints[0]=https://api.openai.com' \
+  --set ai.credentialsSecret=cluster-brain-openai \
+  --wait --timeout 3m
+```
+
+For DeepSeek, use `ai.provider=deepseek`, `ai.model=deepseek-flash`,
+`https://api.deepseek.com` in the allowlist and your DeepSeek credentials Secret.
+The endpoint may be omitted to select the provider default. Build/load the new
+image before upgrading; existing Pods do not gain providers from a chart edit.
+NetworkPolicy installations must permit DNS and the chosen external HTTPS API.
 
 ## Investigate a resource
 

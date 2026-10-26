@@ -139,3 +139,159 @@ test("OpenRouter free models, key entry and provider switching", async ({
   );
   expect(errors).toEqual([]);
 });
+
+for (const provider of [
+  {
+    id: "openai",
+    label: "OpenAI (GPT)",
+    key: "OpenAI",
+    endpoint: "https://api.openai.com",
+    model: "gpt-5.4-mini",
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    key: "DeepSeek",
+    endpoint: "https://api.deepseek.com",
+    model: "deepseek-flash",
+  },
+]) {
+  test(`${provider.key} settings, paid consent, model discovery and credential clearing`, async ({
+    page,
+  }) => {
+    let config: AIConfig = {
+      available: true,
+      enabled: false,
+      provider: "ollama",
+      endpoint: "http://127.0.0.1:11434",
+      model: "",
+      contextTokens: 4096,
+      credentialConfigured: false,
+      allowPaidModels: false,
+      allowedEndpoints: [
+        "http://127.0.0.1:11434",
+        "https://openrouter.ai",
+        "https://api.openai.com",
+        "https://api.deepseek.com",
+      ],
+      logsEnabled: false,
+      notice: "",
+    };
+    const saved: Record<string, unknown>[] = [];
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route("**/api/v1/**", async (route) => {
+      const url = new URL(route.request().url());
+      let body: unknown = { items: [], total: 0 };
+      if (url.pathname.endsWith("/ai/config")) {
+        if (route.request().method() === "PUT") {
+          const input = route.request().postDataJSON();
+          saved.push(input);
+          const { apiKey, ...settings } = input;
+          config = {
+            ...config,
+            ...settings,
+            credentialConfigured: settings.enabled && !!apiKey,
+          };
+        }
+        body = config;
+      } else if (url.pathname.endsWith("/ai/models")) {
+        expect(url.searchParams.get("provider")).toBe(provider.id);
+        body = {
+          items: [provider.model],
+          models: [{ id: provider.model, name: provider.model, free: false }],
+        };
+      } else if (url.pathname.endsWith("/status")) {
+        body = {
+          version: "test",
+          synced: true,
+          resources: {},
+          watchErrorAt: {},
+          ai: {
+            enabled: config.enabled,
+            provider: config.provider,
+            model: config.model,
+          },
+          logsEnabled: false,
+        };
+      } else if (url.pathname.endsWith("/overview")) {
+        body = {
+          counts: {},
+          podStates: {},
+          nodeStates: {},
+          workloads: [],
+          warnings: [],
+          workloadsTruncated: false,
+        };
+      }
+      await route.fulfill({ json: body });
+    });
+    await page.goto("/");
+    await page.getByLabel("Operator access token").fill("test-operator-token");
+    await page.getByRole("button", { name: "Connect to cluster" }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("combobox", { name: "Provider", exact: true }).click();
+    await page
+      .getByRole("option", { name: provider.label, exact: true })
+      .click();
+    await expect(page.getByLabel("Model", { exact: true })).toHaveValue(
+      provider.model,
+    );
+    await expect(
+      page.getByRole("combobox", { name: "Approved API endpoint" }),
+    ).toContainText(provider.endpoint);
+    await expect(
+      page.getByRole("checkbox", { name: "Allow paid inference", exact: true }),
+    ).not.toBeChecked();
+    await expect(
+      page.getByText("Direct inference is billed", { exact: false }),
+    ).toBeVisible();
+    await page
+      .getByLabel(`${provider.key} API key`, { exact: true })
+      .fill("private-browser-key");
+    await page
+      .getByRole("checkbox", { name: "Allow paid inference", exact: true })
+      .check();
+    await page
+      .getByRole("checkbox", { name: "Enable AI investigations" })
+      .check();
+    await page.getByRole("button", { name: "Save configuration" }).click();
+    await expect(page.getByRole("status")).toContainText("Configuration saved");
+    expect(saved[0]).toMatchObject({
+      provider: provider.id,
+      endpoint: provider.endpoint,
+      model: provider.model,
+      apiKey: "private-browser-key",
+      allowPaidModels: true,
+    });
+    await expect(
+      page.getByLabel(`${provider.key} API key`, { exact: true }),
+    ).toHaveValue("");
+    await page
+      .getByRole("button", { name: "Check saved connection / models" })
+      .click();
+    await expect(page.getByRole("status")).toContainText(
+      "Available models loaded",
+    );
+    await page.getByRole("combobox", { name: "Available models" }).click();
+    await expect(
+      page.getByRole("option", { name: provider.model, exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    expect(
+      await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
+    ).not.toContain("private-browser-key");
+    await page.getByRole("combobox", { name: "Provider", exact: true }).click();
+    const other = provider.id === "openai" ? "DeepSeek" : "OpenAI (GPT)";
+    await page.getByRole("option", { name: other, exact: true }).click();
+    await expect(
+      page.getByRole("checkbox", { name: "Allow paid inference", exact: true }),
+    ).not.toBeChecked();
+    await expect(page.locator("#provider-key")).toHaveValue("");
+    await expect(page.locator("#provider-key")).not.toHaveAttribute(
+      "placeholder",
+      "Credential stored; leave blank to preserve",
+    );
+    expect(errors).toEqual([]);
+  });
+}
