@@ -30,6 +30,6 @@ the dashboard's AI-disabled flag or provider configuration: local invocation and
 explicit sharing consent are separate operator decisions.
 
 Direct GPT/DeepSeek integration is covered by controlled SDK and browser tests.
-Live DeepSeek results now include the baseline and three incident/recovery snapshots with their main observations manually checked; the final recovery was rejected for an invalid assessment. Additional causal hypotheses were weakly supported. The revised branch prompt requires live verification; repeated validation and systematic semantic scoring remain pending. Live GPT inference has not been executed. Model catalogs
+Live DeepSeek results now include the baseline and three incident/recovery snapshots with their main observations manually checked; the initial final-recovery response was rejected for an invalid assessment and a subsequent revised-prompt retry completed with supported Ready observations and no causes. Each of the five snapshots now has an accepted interpretation across attempts. Some earlier causal hypotheses were weakly supported, and prompt versions/output budgets differ; repeated validation and systematic semantic scoring remain pending. Live GPT inference has not been executed. Model catalogs
 do not guarantee text/JSON compatibility, and direct providers require explicit
 paid consent; no monetary spending limit is enforced by Cluster Brain.

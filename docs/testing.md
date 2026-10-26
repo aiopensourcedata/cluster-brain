@@ -154,8 +154,12 @@ output bound. A subsequent live DeepSeek run completed three incident/recovery
 snapshots at 4096 tokens and rejected the last recovery's inconsistent assessment.
 The main observations aligned with recorded faults/recovery, while some extra
 causal hypotheses were speculative. New tests validate both prompt examples and
-ensure contradictory assessments still fail without leaking model text. Revised
-prompt `snapshot-v2` live compatibility has not yet been verified.
+ensure contradictory assessments still fail without leaking model text. The subsequent `snapshot-v2` / 4096-token retry completed for the final recovery.
+Manual review confirmed its Ready Deployment/Pod observations and empty cause
+list match the captured evidence. Each of the five phase snapshots now has an
+accepted interpretation across retained attempts, with no unknown references in
+the selected outputs. Mixed prompt versions and budgets, speculative earlier
+causes, and limited repetitions prevent a systematic accuracy claim.
 The full Go race suite, affected-package final race checks, `go vet`, frontend
 build/format checks, the three provider browser fixtures and Helm lint passed.
 

@@ -176,11 +176,16 @@ The revised `snapshot-v2` prompt gives both valid response branches, explains
 healthy assessments with no causes, and separates limitations from abstention.
 Validation remains strict and now distinguishes absent observations from a
 contradictory abstention reason. The invalid raw answer was not retained, so the
-legacy combined error cannot identify which condition failed in that run. Live
-compatibility of the revised prompt still needs verification. Retry only the
-rejected phase with a new output file for a smoke check. For comparisons, match
-prompt version and output budget across the full set; they are configuration,
-not quality metrics.
+legacy combined error cannot identify which condition failed in that run. The
+subsequent phase-004 retry completed with `snapshot-v2` and a 4096-token output
+budget. Its Deployment/Pod Ready observations match the captured status and it
+returned no possible causes, while retaining scope and freshness uncertainty.
+All five snapshots now have at least one accepted interpretation across retained
+attempts, with no unknown evidence references in those accepted outputs. This is
+functional workflow validation, not a diagnosis-accuracy score or proof of every
+claim. The selected outputs span prompt versions and token budgets; earlier
+causal hypotheses remain weakly supported. For comparisons, match prompt version
+and output budget across the full set and review claims independently.
 
 Live-phase model capture, retrieval-strategy comparisons, independent outcome
 annotation and automated scoring remain separate follow-up work. This local CLI
