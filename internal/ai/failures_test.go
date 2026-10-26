@@ -17,7 +17,7 @@ func TestSnapshotRetainsSafeProviderHTTPDiagnosticsAcrossSDK(t *testing.T) {
 				return providerResponse(status, "application/json", `{"error":{"message":"private-body explicit-provider-key"}}`), nil
 			})
 			cfg := Settings{Provider: "deepseek", Endpoint: DeepSeekOrigin, Model: DefaultModel("deepseek"), AllowPaidModels: true, ContextTokens: 16384}
-			result, err := diagnoseSnapshot(context.Background(), snapshotFixture(), cfg, "explicit-provider-key", true, func(Settings, string) (Provider, error) { return p, nil })
+			result, err := diagnoseSnapshot(context.Background(), snapshotFixture(), cfg, "explicit-provider-key", true, func(Settings, string) (Provider, error) { return p, nil }, SnapshotOptions{})
 			if err == nil || result.Failure != want || result.FailureDetails == nil || result.FailureDetails.HTTPStatus != status || result.FailureDetails.Stage != "provider" {
 				t.Fatal(result, err)
 			}
@@ -42,7 +42,7 @@ func TestSnapshotSeparatesTokenLimitsFromValidationErrors(t *testing.T) {
 				return providerResponse(200, "text/event-stream", tc.body+"data: [DONE]\n\n"), nil
 			})
 			cfg := Settings{Provider: "deepseek", Endpoint: DeepSeekOrigin, Model: DefaultModel("deepseek"), AllowPaidModels: true, ContextTokens: 16384}
-			result, err := diagnoseSnapshot(context.Background(), snapshotFixture(), cfg, "explicit-provider-key", true, func(Settings, string) (Provider, error) { return p, nil })
+			result, err := diagnoseSnapshot(context.Background(), snapshotFixture(), cfg, "explicit-provider-key", true, func(Settings, string) (Provider, error) { return p, nil }, SnapshotOptions{})
 			if err == nil || result.Failure != tc.code || result.Diagnosis != nil || result.FailureDetails == nil || result.FailureDetails.Stage != tc.stage || result.FailureDetails.FinishReason != tc.reason {
 				t.Fatal(result, err)
 			}

@@ -23,6 +23,7 @@ func diagnoseCommand(ctx context.Context, args []string, out io.Writer) error {
 	keyFile := f.String("key-file", "", "provider credential file; required for cloud providers")
 	share := f.Bool("share-context", false, "consent to send saved resource status/events to the selected provider")
 	cfg := ai.Settings{}
+	maxOutputTokens := f.Int("max-output-tokens", ai.DefaultSnapshotOutputTokens, "requested output tokens, 256–4096; larger budgets can increase provider cost")
 	f.StringVar(&cfg.Provider, "provider", "ollama", "ollama, openrouter, openai or deepseek")
 	f.StringVar(&cfg.Endpoint, "endpoint", "", "provider origin; omitted uses the selected provider default")
 	f.BoolVar(&cfg.AllowPaidModels, "allow-paid-models", false, "explicitly allow paid inference (required for OpenAI/DeepSeek)")
@@ -33,6 +34,9 @@ func diagnoseCommand(ctx context.Context, args []string, out io.Writer) error {
 	}
 	if *input == "" || *output == "" || cfg.Model == "" || !*share || f.NArg() != 0 {
 		return errors.New("diagnose requires -in FILE -out FILE -model MODEL -share-context; selected provider receives saved cluster evidence")
+	}
+	if *maxOutputTokens < 256 || *maxOutputTokens > ai.MaxSnapshotOutputTokens {
+		return errors.New("max-output-tokens must be 256–4096")
 	}
 	if cfg.Endpoint == "" {
 		cfg.Endpoint = ai.DefaultEndpoint(cfg.Provider)
@@ -70,7 +74,7 @@ func diagnoseCommand(ctx context.Context, args []string, out io.Writer) error {
 			_ = os.Remove(*output)
 		}
 	}()
-	result, runErr := ai.DiagnoseSnapshot(ctx, b, cfg, key, *share)
+	result, runErr := ai.DiagnoseSnapshot(ctx, b, cfg, key, *share, ai.SnapshotOptions{MaxOutputTokens: *maxOutputTokens})
 	if result.SchemaVersion == "" {
 		return runErr
 	}

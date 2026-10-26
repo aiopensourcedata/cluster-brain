@@ -10,6 +10,7 @@ import (
 
 const TextResponse = "text"
 const StructuredResponse = "structured-v1"
+const defaultStructuredOutputTokens = 1024
 
 func (r Investigation) responseFormat() string {
 	if r.ResponseFormat == "" {
@@ -26,12 +27,16 @@ func synthesize(ctx context.Context, provider Provider, messages []Message, form
 	if format == TextResponse {
 		return streamTextAnswer(ctx, provider, messages, known, emit)
 	}
+	return synthesizeStructured(ctx, provider, messages, known, evidence, defaultStructuredOutputTokens, emit)
+}
+
+func synthesizeStructured(ctx context.Context, provider Provider, messages []Message, known []string, evidence []tools.Evidence, maxOutputTokens int, emit Emit) (string, error) {
 	if err := emit("progress", map[string]string{"message": "Preparing a structured interpretation"}); err != nil {
 		return "", err
 	}
 	var raw strings.Builder
 	var outputErr error
-	err := provider.Stream(ctx, Generation{Messages: messages, MaxTokens: 1024, JSON: true}, func(delta string) error {
+	err := provider.Stream(ctx, Generation{Messages: messages, MaxTokens: maxOutputTokens, JSON: true}, func(delta string) error {
 		if raw.Len()+len(delta) > diagnosis.MaxBytes {
 			outputErr = responseProblem("response_size_limit", "generation", "Structured model response exceeded the 16 KiB output limit.", "")
 			return outputErr

@@ -146,6 +146,10 @@ reported version 0.5.0, denied unauthenticated API access, returned readiness 50
 kept the provider key out of configuration responses, and shut down with exit 0.
 The direct-provider profiles selected their documented default model and fixed
 origin without making an inference request. No existing cluster was upgraded.
+Snapshot output-budget checks subsequently verified explicit 4096-token requests
+through controlled DeepSeek and Ollama SDKs, unchanged input fingerprints, early
+rejection of invalid limits, extra context reservation and the unchanged 16 KiB
+output bound. Larger-budget live model results have not yet been verified.
 The full Go race suite, affected-package final race checks, `go vet`, frontend
 build/format checks, the three provider browser fixtures and Helm lint passed.
 

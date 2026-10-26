@@ -74,7 +74,7 @@ provider's fixed HTTPS origin, so it can be omitted:
 ./bin/investigation diagnose \
   -in artifacts/scenarios/run-001/phase-001.json \
   -out artifacts/investigations/readiness-gpt-001.json \
-  -provider openai -model gpt-5.4-mini \
+  -provider openai -model gpt-5.4-mini -max-output-tokens 4096 \
   -key-file /path/to/openai.key -allow-paid-models -share-context
 ```
 
@@ -92,11 +92,20 @@ resources. Secret targets and log-sharing captures are rejected. Imported
 artifacts are not authenticated; use trusted captures, inspect their contents,
 and do not assume redaction detects every secret.
 
-All projected evidence must fit `min(32768, contextTokens*2 - 4096)` serialized
-bytes. Context size is 2048–16384; the byte allowance is a heuristic, not a token
-count. A larger snapshot fails before inference; nothing is silently dropped.
-The model output is capped at 1024 requested tokens and 16 KiB. One inference
-request has a 120-second deadline with cancellation and no repair/fallback call.
+The default output budget remains 1024 requested tokens. Set
+`-max-output-tokens 4096` explicitly for longer structured answers; supported
+values are 256–4096. Larger budgets can increase provider cost and latency.
+The effective choice is saved as `maxOutputTokens`. The response must still fit
+16 KiB and pass the same schema, reference and rendered-text checks. There is
+no automatic retry or budget increase after a truncated response.
+
+Projected evidence must fit
+`min(32768, contextTokens*2 - max(4096, (maxOutputTokens+1024)*2))` serialized
+bytes. This retains the original allowance at the default output budget and
+reserves extra context for larger answers. Context size is 2048–16384; byte
+allowances are heuristics, not token counts. An oversized capture fails before
+inference; nothing is silently dropped. One inference request has a 120-second
+deadline with cancellation and no repair/fallback call.
 
 Results use `cluster-brain/snapshot-diagnosis/v1`, separate from evidence bundles:
 
@@ -133,6 +142,31 @@ finish records `response_token_limit` and `finishReason: length`; an invalid
 citation records a validation error. No malformed answer is accepted or repaired
 automatically. Older `interpretation_failed` records did not retain these details;
 their underlying cause cannot be reconstructed from the saved result alone.
+
+## Retry a token-limited response
+
+A `response_token_limit` result with `finishReason: length` means the provider
+stopped generation at its output-token cap. It is separate from an HTTP error
+or a schema-validation failure. The result is retained without a partial answer.
+After rebuilding the CLI, explicitly select a larger budget and a new output
+file. For example, keeping the original failed files:
+
+```sh
+./bin/investigation diagnose \
+  -in artifacts/scenarios/run-001/phase-001.json \
+  -out artifacts/investigations/readiness-deepseek-4096.json \
+  -provider deepseek -model deepseek-flash \
+  -context-tokens 16384 -max-output-tokens 4096 \
+  -key-file /path/to/deepseek.key -allow-paid-models -share-context
+```
+
+On 2026-10-26, the four saved incident/recovery attempts at 1024 tokens all
+recorded `response_token_limit`. Their captured input data fits the 4096-output
+allowance at a 16384-token context. Controlled SDK tests verify the explicit
+budget reaches DeepSeek's `max_tokens` and Ollama's `num_predict`, is recorded in
+results, reserves context and leaves source hashes unchanged. Larger-budget
+live results still require execution and review. Keep comparison runs' output
+budgets equal; the budget is part of the configuration, not a quality metric.
 
 Live-phase model capture, retrieval-strategy comparisons, independent outcome
 annotation and automated scoring remain separate follow-up work. This local CLI

@@ -43,7 +43,7 @@ func savedSnapshot(t *testing.T) (string, string, string) {
 // diagnosis decoder -> private result file. No live model or cluster is used.
 func TestDiagnoseAcrossSDK(t *testing.T) {
 	t.Setenv("OLLAMA_AUTH", "false")
-	for _, name := range []string{"assessment", "abstention", "malformed", "provider failure"} {
+	for _, name := range []string{"assessment", "larger budget", "abstention", "malformed", "provider failure"} {
 		t.Run(name, func(t *testing.T) {
 			var calls atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -54,9 +54,19 @@ func TestDiagnoseAcrossSDK(t *testing.T) {
 				var request struct {
 					Messages []ai.Message `json:"messages"`
 					Format   string       `json:"format"`
+					Options  struct {
+						NumPredict int `json:"num_predict"`
+					} `json:"options"`
 				}
 				if json.NewDecoder(r.Body).Decode(&request) != nil || request.Format != "json" {
 					t.Error("invalid SDK request")
+				}
+				wantTokens := 1024
+				if name == "larger budget" {
+					wantTokens = 4096
+				}
+				if request.Options.NumPredict != wantTokens {
+					t.Error("wrong SDK token budget", request.Options.NumPredict, wantTokens)
 				}
 				encoded, _ := json.Marshal(request.Messages)
 				for _, private := range []string{"private-incident-name", "private-run-id", "private-controller-expectation", "cli-provider-credential"} {
@@ -82,8 +92,14 @@ func TestDiagnoseAcrossSDK(t *testing.T) {
 			input, output, key := savedSnapshot(t)
 			before, _ := os.ReadFile(input)
 			var stdout bytes.Buffer
-			err := run(context.Background(), []string{"diagnose", "-in", input, "-out", output, "-key-file", key, "-endpoint", server.URL, "-model", "test-local", "-share-context"}, &stdout)
-			success := name == "assessment" || name == "abstention"
+			args := []string{"diagnose", "-in", input, "-out", output, "-key-file", key, "-endpoint", server.URL, "-model", "test-local", "-share-context"}
+			wantTokens := 1024
+			if name == "larger budget" {
+				args = append(args, "-max-output-tokens", "4096")
+				wantTokens = 4096
+			}
+			err := run(context.Background(), args, &stdout)
+			success := name == "assessment" || name == "abstention" || name == "larger budget"
 			if (err == nil) != success || calls.Load() != 1 {
 				t.Fatal(err, calls.Load())
 			}
@@ -94,6 +110,9 @@ func TestDiagnoseAcrossSDK(t *testing.T) {
 			var result ai.SnapshotResult
 			if json.Unmarshal(raw, &result) != nil || result.SchemaVersion != ai.SnapshotSchema || (result.Diagnosis != nil) != success {
 				t.Fatal(string(raw))
+			}
+			if result.MaxOutputTokens != wantTokens {
+				t.Fatal("result lost requested token budget", result.MaxOutputTokens, wantTokens)
 			}
 			var compact bytes.Buffer
 			if json.Compact(&compact, result.Input) != nil || result.InputSHA256 != fmt.Sprintf("%x", sha256.Sum256(compact.Bytes())) {
@@ -124,7 +143,7 @@ func TestDiagnoseAcrossSDK(t *testing.T) {
 
 func TestDiagnoseRefusesCallsWithoutConsentOrNewOutput(t *testing.T) {
 	t.Setenv("OLLAMA_AUTH", "false")
-	for _, name := range []string{"consent", "existing", "symlink", "controller input", "budget", "missing key"} {
+	for _, name := range []string{"consent", "existing", "symlink", "controller input", "budget", "missing key", "negative output", "zero output", "small output", "large output"} {
 		t.Run(name, func(t *testing.T) {
 			var calls atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1); w.WriteHeader(500) }))
@@ -135,6 +154,14 @@ func TestDiagnoseRefusesCallsWithoutConsentOrNewOutput(t *testing.T) {
 				args = append(args, "-share-context")
 			}
 			switch name {
+			case "negative output":
+				args = append(args, "-max-output-tokens", "-1")
+			case "zero output":
+				args = append(args, "-max-output-tokens", "0")
+			case "small output":
+				args = append(args, "-max-output-tokens", "255")
+			case "large output":
+				args = append(args, "-max-output-tokens", "4097")
 			case "existing":
 				if err := os.WriteFile(output, []byte("keep"), 0600); err != nil {
 					t.Fatal(err)

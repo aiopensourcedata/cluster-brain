@@ -63,7 +63,7 @@ func snapshotAnswer() string {
 func TestSnapshotProjectsOnlyEvidenceAndValidatesInterpretation(t *testing.T) {
 	b := snapshotFixture()
 	p := &snapshotProvider{raw: snapshotAnswer()}
-	result, err := diagnoseSnapshot(context.Background(), b, snapshotSettings(), "provider-private", true, func(Settings, string) (Provider, error) { return p, nil })
+	result, err := diagnoseSnapshot(context.Background(), b, snapshotSettings(), "provider-private", true, func(Settings, string) (Provider, error) { return p, nil }, SnapshotOptions{})
 	if err != nil || result.Outcome != "complete" || result.Diagnosis == nil || !p.closed || !p.request.JSON || p.request.MaxTokens != 1024 {
 		t.Fatal(result, err, p)
 	}
@@ -117,7 +117,7 @@ func TestSnapshotRejectsInputsBeforeProviderCreation(t *testing.T) {
 				cfg.Endpoint = "http://example.invalid"
 			}
 			called := false
-			result, err := diagnoseSnapshot(context.Background(), b, cfg, "", share, func(Settings, string) (Provider, error) { called = true; return nil, nil })
+			result, err := diagnoseSnapshot(context.Background(), b, cfg, "", share, func(Settings, string) (Provider, error) { called = true; return nil, nil }, SnapshotOptions{})
 			if err == nil || called || result.SchemaVersion != "" {
 				t.Fatal("invalid input reached provider", result, err, called)
 			}
@@ -150,7 +150,7 @@ func TestSnapshotFailuresNeverSavePartialOrInvalidModelOutput(t *testing.T) {
 					return nil, errors.New("private-provider-body")
 				}
 				return p, nil
-			})
+			}, SnapshotOptions{})
 			if err == nil || result.Outcome != "failed" || result.Diagnosis != nil || result.Failure == "" || result.FinishedAt.IsZero() {
 				t.Fatal(result, err)
 			}

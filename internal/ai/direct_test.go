@@ -270,7 +270,7 @@ func TestDirectInvestigationsAndSnapshotUseExistingEvidenceValidation(t *testing
 			}
 			// Same adapter supports saved snapshots with a single interpretation
 			// call. No controller or Kubernetes credential enters this path.
-			result, err := diagnoseSnapshot(context.Background(), snapshotFixture(), cfg, "explicit-provider-key", true, s.factory)
+			result, err := diagnoseSnapshot(context.Background(), snapshotFixture(), cfg, "explicit-provider-key", true, s.factory, SnapshotOptions{})
 			if err != nil || result.Diagnosis == nil || result.Outcome != "complete" || result.Provider != provider || calls != 3 {
 				t.Fatal(result, err, calls)
 			}
