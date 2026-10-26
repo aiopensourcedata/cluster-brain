@@ -133,8 +133,9 @@ between an earlier scheduling warning and later successful scheduling supported
 by the cited evidence. The input/source hashes matched the earlier failed
 baseline attempt. The old failures retained no underlying reason, so this does
 not establish their cause or resolution. The binary recorded modified build
-provenance. Four incident/recovery snapshots, repeated runs and systematic
-semantic scoring remain unverified. Live GPT inference has not been run.
+provenance. Subsequent larger-budget results are described below. Repeated runs
+and systematic semantic scoring remain unverified. Live GPT inference has not
+been run.
 
 ## Tested environment
 
@@ -149,7 +150,12 @@ origin without making an inference request. No existing cluster was upgraded.
 Snapshot output-budget checks subsequently verified explicit 4096-token requests
 through controlled DeepSeek and Ollama SDKs, unchanged input fingerprints, early
 rejection of invalid limits, extra context reservation and the unchanged 16 KiB
-output bound. Larger-budget live model results have not yet been verified.
+output bound. A subsequent live DeepSeek run completed three incident/recovery
+snapshots at 4096 tokens and rejected the last recovery's inconsistent assessment.
+The main observations aligned with recorded faults/recovery, while some extra
+causal hypotheses were speculative. New tests validate both prompt examples and
+ensure contradictory assessments still fail without leaking model text. Revised
+prompt `snapshot-v2` live compatibility has not yet been verified.
 The full Go race suite, affected-package final race checks, `go vet`, frontend
 build/format checks, the three provider browser fixtures and Helm lint passed.
 

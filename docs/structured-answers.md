@@ -40,6 +40,12 @@ IDs. `O1`/`C1` identify interpretations; `E1` identifies a tool result. Text fie
 must not contain `[E1]`-style citations; those are rendered from reference arrays.
 
 An assessment requires at least one observation but need not propose a cause.
+A healthy status can be reported as an assessment with `possibleCauses: []`.
+Its limitations belong in `uncertainty`; it must not include a nonempty
+`abstentionReason`. Missing observations and contradictory abstention reasons now
+have separate static validation errors. The prompt provides valid examples for
+both branches and asks for directly supported causes; these instructions do not
+replace semantic review or relax validation.
 Abstention requires a reason and no possible causes; it can describe observed
 symptoms or missing information. It may have no observations if nothing can be cited.
 
@@ -53,7 +59,7 @@ Unknown or differently cased fields, duplicate keys (including escaped duplicate
 markdown fences, missing arrays, invalid dispositions and excessive nesting fail.
 Model JSON, sanitized encoded output and the readable projection each have a
 16 KiB bound. Errors do not echo raw model text or keys. Structured generation
-requests up to 1024 output tokens and reserves an additional 1024 bytes from the
+in the dashboard requests up to 1024 output tokens and reserves an additional 1024 bytes from the
 heuristic evidence allowance. Provider context limits can still reject a request;
 this is not exact tokenizer accounting.
 
@@ -88,3 +94,9 @@ model-supplied HTML is not interpreted as markup.
 Live structured inference across model versions has not been verified. Current
 checks use controlled providers and SDK endpoints. Valid JSON can still contain
 incorrect explanations or inappropriate abstention.
+
+The saved-snapshot CLI separately supports an explicit output budget up to 4096
+tokens; see [snapshot diagnosis](snapshot-diagnosis.md). Its updated branch prompt
+is recorded as `snapshot-v2`. Comparing runs requires matching prompt version
+and output budget as well as evidence/model configuration. There is no automatic
+response repair, branch relabeling, invented observation or model retry.

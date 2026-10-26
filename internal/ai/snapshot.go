@@ -19,6 +19,7 @@ import (
 )
 
 const SnapshotSchema = "cluster-brain/snapshot-diagnosis/v1"
+const SnapshotPromptVersion = "snapshot-v2"
 const DefaultSnapshotOutputTokens = defaultStructuredOutputTokens
 const MaxSnapshotOutputTokens = 4096
 
@@ -152,7 +153,7 @@ func diagnoseSnapshot(ctx context.Context, b evidence.Bundle, cfg Settings, key 
 		return result, errors.New("could not sanitize snapshot input")
 	}
 	result = SnapshotResult{
-		SchemaVersion: SnapshotSchema, Strategy: "fixed-context-v1", PromptVersion: "snapshot-v1",
+		SchemaVersion: SnapshotSchema, Strategy: "fixed-context-v1", PromptVersion: SnapshotPromptVersion,
 		SourceSHA256: fmt.Sprintf("%x", sha256.Sum256(source)), InputSHA256: fmt.Sprintf("%x", sha256.Sum256(raw)), Input: raw,
 		Provider: cfg.Provider, ModelRequested: sanitize.Text(cfg.Model, key), RoutedModel: "unknown",
 		ContextTokens: cfg.ContextTokens, MaxOutputTokens: maxOutputTokens, StartedAt: time.Now().UTC(),

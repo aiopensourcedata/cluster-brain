@@ -95,8 +95,11 @@ func (a Answer) Validate(evidence []tools.Evidence) error {
 	}
 	switch a.Disposition {
 	case "assessment":
-		if a.AbstentionReason != "" || len(a.Observations) == 0 {
-			return errors.New("assessment requires observations and no abstention reason")
+		if len(a.Observations) == 0 {
+			return errors.New("assessment requires at least one evidence-backed observation")
+		}
+		if a.AbstentionReason != "" {
+			return errors.New("assessment must omit abstentionReason; record limitations in uncertainty")
 		}
 	case "abstained":
 		if !validText(a.AbstentionReason) || len(a.PossibleCauses) != 0 {

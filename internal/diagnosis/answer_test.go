@@ -47,6 +47,28 @@ func TestAbstentionAllowsNoClaimsAndNoInventedEvidence(t *testing.T) {
 	}
 }
 
+func TestAssessmentRequirementsRemainStrictAndErrorsDoNotExposeModelText(t *testing.T) {
+	for _, tc := range []struct {
+		name, reason, want string
+		empty              bool
+	}{
+		{"no observations", "", "assessment requires at least one evidence-backed observation", true},
+		{"contradictory abstention reason", "private-model-reason", "assessment must omit abstentionReason; record limitations in uncertainty", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, e := fixture()
+			if tc.empty {
+				a.Observations = []Observation{}
+			}
+			a.AbstentionReason = tc.reason
+			raw, _ := json.Marshal(a)
+			if _, err := Decode(raw, e); err == nil || err.Error() != tc.want || strings.Contains(err.Error(), "private-model-reason") {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestRejectsUnsupportedClaimsAndMalformedContracts(t *testing.T) {
 	for _, change := range []func(*Answer){
 		func(a *Answer) { a.SchemaVersion = "unknown" },

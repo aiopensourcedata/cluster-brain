@@ -111,7 +111,7 @@ Results use `cluster-brain/snapshot-diagnosis/v1`, separate from evidence bundle
 
 | Field | Meaning |
 |---|---|
-| `strategy`, `promptVersion` | `fixed-context-v1`, `snapshot-v1`; no tool-selection call |
+| `strategy`, `promptVersion` | `fixed-context-v1`, `snapshot-v2` (earlier runs: `snapshot-v1`); no tool-selection call |
 | `sourceSha256` | Hash of the JSON re-encoding of the decoded source bundle, not its original file bytes |
 | `input`, `inputSha256` | Sanitized snapshot data passed to the model; SHA-256 of its compact JSON encoding (ignore indentation) |
 | `provider`, `modelRequested`, `routedModel` | Requested configuration; routed identity is `unknown` |
@@ -164,9 +164,23 @@ On 2026-10-26, the four saved incident/recovery attempts at 1024 tokens all
 recorded `response_token_limit`. Their captured input data fits the 4096-output
 allowance at a 16384-token context. Controlled SDK tests verify the explicit
 budget reaches DeepSeek's `max_tokens` and Ollama's `num_predict`, is recorded in
-results, reserves context and leaves source hashes unchanged. Larger-budget
-live results still require execution and review. Keep comparison runs' output
-budgets equal; the budget is part of the configuration, not a quality metric.
+results, reserves context and leaves source hashes unchanged. In the subsequent
+live DeepSeek attempt, phases 001–003 completed at 4096 tokens; phase 004 was
+rejected because its assessment violated the observation/abstention requirements.
+Manual review found the main 404 readiness failure, Ready recovery and
+selector/affinity scheduling mismatch grounded in the captured facts. Additional
+causal hypotheses were weakly supported; structural acceptance is not semantic
+validation. The three completed results and the failed result remain unchanged.
+
+The revised `snapshot-v2` prompt gives both valid response branches, explains
+healthy assessments with no causes, and separates limitations from abstention.
+Validation remains strict and now distinguishes absent observations from a
+contradictory abstention reason. The invalid raw answer was not retained, so the
+legacy combined error cannot identify which condition failed in that run. Live
+compatibility of the revised prompt still needs verification. Retry only the
+rejected phase with a new output file for a smoke check. For comparisons, match
+prompt version and output budget across the full set; they are configuration,
+not quality metrics.
 
 Live-phase model capture, retrieval-strategy comparisons, independent outcome
 annotation and automated scoring remain separate follow-up work. This local CLI
