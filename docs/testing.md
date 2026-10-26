@@ -126,8 +126,15 @@ Run `npm run test:e2e -- provider-settings.spec.ts` against the local Vite serve
 for the three browser fixtures: OpenRouter, OpenAI and DeepSeek. These verify
 model selection, key entry/clearing, paid consent, provider switching and absence
 of keys in browser storage. They mock backend responses; they do not send data
-to external providers. Live GPT/DeepSeek inference with account-funded keys has
-not been run. Provider availability and diagnosis quality remain unverified.
+to external providers. A subsequent live DeepSeek `deepseek-flash` interpretation of the saved healthy
+baseline completed on 2026-10-26 in about 5.8 seconds. Structured validation
+passed; manual inspection found the Ready Deployment/Pod and the distinction
+between an earlier scheduling warning and later successful scheduling supported
+by the cited evidence. The input/source hashes matched the earlier failed
+baseline attempt. The old failures retained no underlying reason, so this does
+not establish their cause or resolution. The binary recorded modified build
+provenance. Four incident/recovery snapshots, repeated runs and systematic
+semantic scoring remain unverified. Live GPT inference has not been run.
 
 ## Tested environment
 

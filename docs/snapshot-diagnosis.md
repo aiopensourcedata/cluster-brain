@@ -157,6 +157,12 @@ immediately and was retained separately; it is not a model-quality result.
 These attempts verify bounded failure recording, not successful live-model
 interpretation or the cause of the timeout. Raw local artifacts remain private
 and uncommitted. Live OpenRouter inference has not been tested by this command.
-A successful live provider run and independent review of its claims are still
-required before comparing diagnosis outcomes. Do not count failed provider runs
+On 2026-10-26, a subsequent live DeepSeek `deepseek-flash` call completed on the
+healthy baseline snapshot, with structured validation passing. Manual review
+found its Ready workload observations and historical-warning distinction
+supported by the cited evidence. It used the same input/source hashes as a prior
+failed DeepSeek baseline run; the legacy failure did not retain a cause. The CLI
+recorded modified build provenance. This is one inspected result, not evidence
+of systematic diagnosis accuracy or resolution of the earlier failures. Fault,
+recovery and repeated-run checks remain necessary before comparisons. Do not count failed provider runs
 as successful diagnoses or omit them from subsequent comparisons.

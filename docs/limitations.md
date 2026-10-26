@@ -30,6 +30,6 @@ the dashboard's AI-disabled flag or provider configuration: local invocation and
 explicit sharing consent are separate operator decisions.
 
 Direct GPT/DeepSeek integration is covered by controlled SDK and browser tests.
-Live calls with user-funded credentials have not been executed. Model catalogs
+One live DeepSeek interpretation of a saved healthy baseline completed and its main observations were manually checked against evidence; incident/recovery runs and repeated validation remain pending. Live GPT inference has not been executed. Model catalogs
 do not guarantee text/JSON compatibility, and direct providers require explicit
 paid consent; no monetary spending limit is enforced by Cluster Brain.
