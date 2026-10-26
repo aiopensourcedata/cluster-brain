@@ -137,12 +137,16 @@ conflicting records. Claim-review templates now preserve model qualifications,
 citations and interpretation identities, start unreviewed and summarize
 human-provided judgments separately. No semantic accuracy is inferred from
 completion or unedited templates. See [offline evaluation](../evaluation.md).
-Independent annotations, case-level ground truth and a consistent run manifest
-remain needed. Next,
+Fixed [case manifests and run plans](../experiments.md) now pin the verified pilot
+snapshots, configuration, prompt, exact executable and planned repetition slots.
+Single-slot diagnosis binds results to a plan; reports flag missing, repeated
+and incompatible slots without relabeling historical attempts. Expectations stay
+outside model context. Automatic resumable execution, independent annotations
+and broader case-level ground truth remain needed. Next,
 run a consistently configured batch and independent incident repetitions, add
 live-phase retrieval capture and broader faults/applications, and implement the
 comparisons and semantic review described below. No additional paid inference is
-needed to implement the initial offline reporting step.
+needed to create manifests or report coverage.
 
 ## 6. Comparisons, validation, and open artifacts
 

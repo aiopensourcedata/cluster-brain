@@ -37,7 +37,7 @@ Schema: `cluster-brain/evaluation/v1`.
 |---|---|
 | `counts` | All unique retained attempts, completed/failed attempts, assessments/abstentions, distinct snapshot/input hashes, first-attempt and eventual structural completion counts |
 | `attempts` | Stable content ID, relative source filenames, cohort/source/input identifiers, recorded timing, outcome, static failure metadata and claim counts; no claim text or raw evidence |
-| `cohorts` | Groups matching provider, requested/routed model, strategy, prompt, context/output limits, build revision and modified-build state |
+| `cohorts` | Groups matching provider, requested/routed model, strategy, prompt, context/output limits, build revision/modified state and available binary/endpoint/policy metadata |
 | `snapshots` | Attempts and configuration groups per recorded source hash, first recorded outcome and eventual completion |
 | `latency` | Median elapsed interpretation time, separately for all, complete and failed attempts; absent populations are `null` |
 | `duplicateCopies` | Identical copies excluded from attempt counts, including differently indented JSON |
@@ -45,6 +45,7 @@ Schema: `cluster-brain/evaluation/v1`.
 | `mixedConfiguration` | More than one recorded configuration group is present |
 | `notices` | Interpretation and privacy limits |
 | `reviews` | Optional human-label coverage, per-reviewer judgments and disagreement counts; never automatic semantic accuracy |
+| `planCoverage` | Optional fixed-plan slots, missing/repeated results, unplanned attempts and incompatible bindings |
 
 Input hashes are verified against compact JSON. Duplicate JSON keys, unknown
 artifact fields, invalid response contracts, unknown citations, unsupported
@@ -79,14 +80,14 @@ in arbitrary filenames or imported configuration strings.
 - Elapsed interpretation time is not detection or recovery time. The report
   cannot measure availability, MTTR, actual tokens, monetary cost or policy
   violations from these artifacts; it does not invent zero measurements.
-- Missing cases or unrecorded requests cannot be detected without an independent
+- Without `-plan`, missing cases or unrecorded requests cannot be detected without an independent
   case/run manifest. A directory containing only successes is still incomplete
   evidence about reliability.
 
-Claim-review templates and review summaries are available below. Case manifests,
-standardized batch execution and live retrieval comparisons remain subsequent
-steps. Expected outcomes and human reviews must stay outside investigator/model
-input.
+Claim-review templates and review summaries are available below. [Fixed case
+manifests and planned single-slot execution](experiments.md) provide optional
+coverage checks. Automatic batch execution and live retrieval comparisons remain
+subsequent steps. Expected outcomes and human reviews stay outside model input.
 
 ## Executed pilot inventory
 

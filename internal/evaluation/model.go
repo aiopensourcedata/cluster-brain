@@ -14,15 +14,18 @@ const SchemaVersion = "cluster-brain/evaluation/v1"
 const MaxFiles = 512
 
 type Configuration struct {
-	Provider        string `json:"provider"`
-	ModelRequested  string `json:"modelRequested"`
-	RoutedModel     string `json:"routedModel"`
-	Strategy        string `json:"strategy"`
-	PromptVersion   string `json:"promptVersion"`
-	ContextTokens   int    `json:"contextTokens"`
-	MaxOutputTokens int    `json:"maxOutputTokens"`
-	BuildRevision   string `json:"buildRevision"`
-	BuildModified   *bool  `json:"buildModified"`
+	Provider          string `json:"provider"`
+	ModelRequested    string `json:"modelRequested"`
+	RoutedModel       string `json:"routedModel"`
+	Strategy          string `json:"strategy"`
+	PromptVersion     string `json:"promptVersion"`
+	ContextTokens     int    `json:"contextTokens"`
+	MaxOutputTokens   int    `json:"maxOutputTokens"`
+	BuildRevision     string `json:"buildRevision"`
+	BuildModified     *bool  `json:"buildModified"`
+	BinarySHA256      string `json:"binarySha256,omitempty"`
+	EndpointSHA256    string `json:"endpointSha256,omitempty"`
+	PaidModelsAllowed *bool  `json:"paidModelsAllowed,omitempty"`
 }
 
 type Counts struct {
@@ -61,6 +64,8 @@ type Attempt struct {
 	Observations    int       `json:"observations"`
 	PossibleCauses  int       `json:"possibleCauses"`
 	Warnings        []string  `json:"warnings"`
+	PlanID          string    `json:"planId,omitempty"`
+	SlotID          string    `json:"slotId,omitempty"`
 }
 
 type Cohort struct {
@@ -98,6 +103,7 @@ type Report struct {
 	Ignored            []Issue        `json:"ignored"`
 	Notices            []string       `json:"notices"`
 	Reviews            *ReviewSummary `json:"reviews,omitempty"`
+	PlanCoverage       *PlanCoverage  `json:"planCoverage,omitempty"`
 }
 
 type input struct {
@@ -109,8 +115,13 @@ type input struct {
 
 type artifact struct {
 	ai.SnapshotResult
-	BuildRevision string `json:"buildRevision,omitempty"`
-	BuildModified *bool  `json:"buildModified,omitempty"`
+	BuildRevision     string `json:"buildRevision,omitempty"`
+	BuildModified     *bool  `json:"buildModified,omitempty"`
+	BinarySHA256      string `json:"binarySha256,omitempty"`
+	EndpointSHA256    string `json:"endpointSha256,omitempty"`
+	PaidModelsAllowed *bool  `json:"paidModelsAllowed,omitempty"`
+	PlanID            string `json:"planId,omitempty"`
+	SlotID            string `json:"slotId,omitempty"`
 }
 
 // Loaded records are private to the evaluator: raw input and generated text are

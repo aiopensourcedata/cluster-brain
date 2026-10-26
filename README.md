@@ -74,6 +74,7 @@ For step-by-step kind upgrades and the next incident checks, see the
 - [Disposable incident checks](docs/scenarios.md)
 - [Diagnose saved snapshots (source-built CLI)](docs/snapshot-diagnosis.md)
 - [Offline reports and claim review](docs/evaluation.md)
+- [Fixed case manifests and planned model invocations](docs/experiments.md)
 - [Reliable investigation roadmap](docs/architecture/investigation-roadmap.md)
 - [API](docs/api.md) and [architecture](docs/architecture/overview.md)
 - [Project comparison](docs/architecture/competitive-analysis.md)

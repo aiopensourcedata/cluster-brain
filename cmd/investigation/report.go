@@ -11,6 +11,7 @@ import (
 
 	"github.com/aiopensourcedata/cluster-brain/internal/evaluation"
 	"github.com/aiopensourcedata/cluster-brain/internal/evidence"
+	"github.com/aiopensourcedata/cluster-brain/internal/experiments"
 )
 
 func reportCommand(ctx context.Context, args []string, out io.Writer) error {
@@ -18,6 +19,8 @@ func reportCommand(ctx context.Context, args []string, out io.Writer) error {
 	f.SetOutput(io.Discard)
 	directory := f.String("dir", "", "explicit directory of saved snapshot diagnoses")
 	output := f.String("out", "", "new private JSON report file")
+	planFile := f.String("plan", "", "optional fixed run plan for explicit slot coverage")
+	requireCoverage := f.Bool("require-plan-coverage", false, "fail if planned results are missing, repeated or incompatible; failed model responses still count as recorded")
 	var reviewFiles reviewPaths
 	f.Var(&reviewFiles, "reviews", "explicit claim-review file; repeat for independent reviewers (max eight)")
 	if err := f.Parse(args); err != nil {
@@ -26,9 +29,25 @@ func reportCommand(ctx context.Context, args []string, out io.Writer) error {
 	if *directory == "" || *output == "" || f.NArg() != 0 {
 		return errors.New("report requires -dir DIRECTORY -out FILE")
 	}
+	if *requireCoverage && *planFile == "" {
+		return errors.New("-require-plan-coverage requires -plan")
+	}
 	dataset, err := evaluation.Load(ctx, *directory)
 	if err != nil {
 		return err
+	}
+	if *planFile != "" {
+		raw, err := boundedFile(*planFile, evidence.MaxBundleBytes)
+		if err != nil {
+			return err
+		}
+		plan, err := experiments.DecodePlan(raw)
+		if err != nil {
+			return err
+		}
+		if err := dataset.ApplyPlan(plan); err != nil {
+			return err
+		}
 	}
 	if len(reviewFiles) > 0 {
 		documents := []evaluation.ReviewDocument{}
@@ -58,6 +77,12 @@ func reportCommand(ctx context.Context, args []string, out io.Writer) error {
 	fmt.Fprintf(out, "Saved report to %s: %d attempts, %d complete, %d failed, %d unique snapshots, %d cohorts; %d rejected files.\n", *output, c.Attempts, c.Complete, c.Failed, c.UniqueSnapshots, len(dataset.Report.Cohorts), len(dataset.Report.Rejected))
 	if len(dataset.Report.Rejected) > 0 {
 		return errors.New("report saved with rejected artifact files; inspect rejected entries before interpreting counts")
+	}
+	if dataset.PlanHasInvalidBindings() {
+		return errors.New("report saved with incompatible plan bindings")
+	}
+	if *requireCoverage && (len(dataset.Report.PlanCoverage.MissingSlots) > 0 || len(dataset.Report.PlanCoverage.RepeatedSlots) > 0) {
+		return errors.New("report saved: planned results are missing or slots were repeated")
 	}
 	if c.Attempts == 0 {
 		return errors.New("report saved but no valid snapshot-diagnosis artifacts were found")

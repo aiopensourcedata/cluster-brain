@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,20 +9,26 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"runtime/debug"
 	"strings"
 
 	"github.com/aiopensourcedata/cluster-brain/internal/ai"
 	"github.com/aiopensourcedata/cluster-brain/internal/evidence"
+	"github.com/aiopensourcedata/cluster-brain/internal/experiments"
 )
 
 func diagnoseCommand(ctx context.Context, args []string, out io.Writer) error {
+	return diagnoseWithPin(ctx, args, out, executablePin)
+}
+
+func diagnoseWithPin(ctx context.Context, args []string, out io.Writer, pinExecutable func() (experiments.BuildPin, error)) error {
 	f := flag.NewFlagSet("diagnose", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
 	input := f.String("in", "", "complete evidence-only snapshot (not a controller/report file)")
 	output := f.String("out", "", "new private diagnosis result file")
 	keyFile := f.String("key-file", "", "provider credential file; required for cloud providers")
 	share := f.Bool("share-context", false, "consent to send saved resource status/events to the selected provider")
+	planFile := f.String("plan", "", "optional fixed run plan; requires -slot and forbids configuration overrides")
+	slotID := f.String("slot", "", "planned invocation slot ID")
 	cfg := ai.Settings{}
 	maxOutputTokens := f.Int("max-output-tokens", ai.DefaultSnapshotOutputTokens, "requested output tokens, 256–4096; larger budgets can increase provider cost")
 	f.StringVar(&cfg.Provider, "provider", "ollama", "ollama, openrouter, openai or deepseek")
@@ -32,8 +39,47 @@ func diagnoseCommand(ctx context.Context, args []string, out io.Writer) error {
 	if err := f.Parse(args); err != nil {
 		return err
 	}
-	if *input == "" || *output == "" || cfg.Model == "" || !*share || f.NArg() != 0 {
+	if *input == "" || *output == "" || (cfg.Model == "" && *planFile == "") || !*share || f.NArg() != 0 {
 		return errors.New("diagnose requires -in FILE -out FILE -model MODEL -share-context; selected provider receives saved cluster evidence")
+	}
+	var plan experiments.Plan
+	var plannedCase experiments.Case
+	var pin experiments.BuildPin
+	if (*planFile == "") != (*slotID == "") {
+		return errors.New("-plan and -slot must be supplied together")
+	}
+	if *planFile != "" {
+		override := false
+		f.Visit(func(v *flag.Flag) {
+			switch v.Name {
+			case "provider", "model", "endpoint", "context-tokens", "max-output-tokens":
+				override = true
+			}
+		})
+		if override {
+			return errors.New("planned invocations must use the plan configuration without overrides")
+		}
+		raw, err := boundedFile(*planFile, evidence.MaxBundleBytes)
+		if err != nil {
+			return err
+		}
+		plan, err = experiments.DecodePlan(raw)
+		if err != nil {
+			return err
+		}
+		if cfg.AllowPaidModels != plan.Settings.AllowPaidModels {
+			return errors.New("execution paid-inference consent must match the plan policy")
+		}
+		pin, err = pinExecutable()
+		if err != nil {
+			return err
+		}
+		plannedCase, err = plan.Resolve(*slotID, pin)
+		if err != nil {
+			return err
+		}
+		cfg = plan.Settings
+		*maxOutputTokens = plan.MaxOutputTokens
 	}
 	if *maxOutputTokens < 256 || *maxOutputTokens > ai.MaxSnapshotOutputTokens {
 		return errors.New("max-output-tokens must be 256–4096")
@@ -41,14 +87,18 @@ func diagnoseCommand(ctx context.Context, args []string, out io.Writer) error {
 	if cfg.Endpoint == "" {
 		cfg.Endpoint = ai.DefaultEndpoint(cfg.Provider)
 	}
-	file, err := os.Open(*input)
+	rawInput, err := boundedFile(*input, evidence.MaxBundleBytes)
 	if err != nil {
 		return err
 	}
-	b, decodeErr := evidence.Decode(file)
-	_ = file.Close()
-	if decodeErr != nil {
-		return decodeErr
+	var b evidence.Bundle
+	if *planFile != "" {
+		b, err = experiments.VerifyBundle(plannedCase, rawInput)
+	} else {
+		b, err = evidence.Decode(bytes.NewReader(rawInput))
+	}
+	if err != nil {
+		return err
 	}
 	key := ""
 	if *keyFile != "" {
@@ -81,19 +131,20 @@ func diagnoseCommand(ctx context.Context, args []string, out io.Writer) error {
 	// Build provenance describes this executable, not the capture's controller.
 	record := struct {
 		ai.SnapshotResult
-		BuildRevision string `json:"buildRevision,omitempty"`
-		BuildModified *bool  `json:"buildModified,omitempty"`
+		BuildRevision     string `json:"buildRevision,omitempty"`
+		BuildModified     *bool  `json:"buildModified,omitempty"`
+		BinarySHA256      string `json:"binarySha256,omitempty"`
+		EndpointSHA256    string `json:"endpointSha256,omitempty"`
+		PaidModelsAllowed *bool  `json:"paidModelsAllowed,omitempty"`
+		PlanID            string `json:"planId,omitempty"`
+		SlotID            string `json:"slotId,omitempty"`
 	}{SnapshotResult: result}
-	if info, ok := debug.ReadBuildInfo(); ok {
-		for _, setting := range info.Settings {
-			switch setting.Key {
-			case "vcs.revision":
-				record.BuildRevision = setting.Value
-			case "vcs.modified":
-				modified := setting.Value == "true"
-				record.BuildModified = &modified
-			}
-		}
+	record.BuildRevision, record.BuildModified = buildMetadata()
+	if *planFile != "" {
+		record.BuildRevision, record.BuildModified = pin.Revision, &pin.Modified
+		record.BinarySHA256, record.EndpointSHA256 = pin.BinarySHA256, plan.EndpointHash()
+		record.PaidModelsAllowed = &cfg.AllowPaidModels
+		record.PlanID, record.SlotID = plan.ID, *slotID
 	}
 	raw, err := json.MarshalIndent(record, "", "  ")
 	if err != nil || len(raw)+1 > evidence.MaxBundleBytes {

@@ -17,11 +17,12 @@ Implemented:
 - Fixed-context interpretation of saved evidence-only snapshots with private, separately recorded model results.
 - Offline attempt reports with input-hash/contract validation, retained failures, duplicate detection, configuration groups and first/eventual completion counts.
 - Private claim-review templates, immutable interpretation binding and separate human-review summaries with disagreement counts.
+- Verified five-phase case import, fixed configuration/binary run plans, single-slot snapshot invocation and explicit missing/repeated/incompatible result coverage.
 
 Next priorities:
 
 Continue the [reliable investigation roadmap](investigation-roadmap.md) with
-live-phase model capture, extension of the incident harness, and comparable
+resumable planned execution, live-phase model capture, extension of the incident harness, and comparable
 baselines with independent annotation.
 
 Durable history, OIDC/namespace-scoped authorization, and additional integrations

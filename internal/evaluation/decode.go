@@ -21,34 +21,7 @@ var failureCode = regexp.MustCompile(`^[a-z][a-z0-9_]{0,79}$`)
 
 func hash(v any) string { raw, _ := json.Marshal(v); return fmt.Sprintf("%x", sha256.Sum256(raw)) }
 
-func exactObject(raw []byte, t reflect.Type) bool {
-	names := map[string]bool{}
-	var fields func(reflect.Type)
-	fields = func(t reflect.Type) {
-		for i := 0; i < t.NumField(); i++ {
-			f := t.Field(i)
-			if f.Anonymous {
-				fields(f.Type)
-				continue
-			}
-			name := strings.Split(f.Tag.Get("json"), ",")[0]
-			if name != "" && name != "-" {
-				names[name] = true
-			}
-		}
-	}
-	fields(t)
-	var object map[string]json.RawMessage
-	if json.Unmarshal(raw, &object) != nil || object == nil {
-		return false
-	}
-	for key := range object {
-		if !names[key] {
-			return false
-		}
-	}
-	return true
-}
+func exactObject(raw []byte, t reflect.Type) bool { return jsoncheck.Fields(raw, t) }
 
 func decode(raw []byte) (loaded, string) {
 	var l loaded
@@ -79,6 +52,12 @@ func decode(raw []byte) (loaded, string) {
 		return l, "invalid_artifact_fields"
 	}
 	a := &l.artifact
+	if (a.PlanID == "") != (a.SlotID == "") || a.PlanID != "" && (!digest.MatchString(a.PlanID) || !digest.MatchString(a.SlotID) || !digest.MatchString(a.BinarySHA256) || !digest.MatchString(a.EndpointSHA256) || a.PaidModelsAllowed == nil) {
+		return l, "invalid_plan_binding"
+	}
+	if a.BinarySHA256 != "" && !digest.MatchString(a.BinarySHA256) || a.EndpointSHA256 != "" && !digest.MatchString(a.EndpointSHA256) {
+		return l, "invalid_provenance_digest"
+	}
 	if !digest.MatchString(a.SourceSHA256) || !digest.MatchString(a.InputSHA256) {
 		return l, "invalid_digest"
 	}
@@ -120,8 +99,9 @@ func decode(raw []byte) (loaded, string) {
 			return l, "unsafe_configuration_metadata"
 		}
 	}
-	l.config = Configuration{Provider: a.Provider, ModelRequested: a.ModelRequested, RoutedModel: a.RoutedModel, Strategy: a.Strategy, PromptVersion: a.PromptVersion, ContextTokens: a.ContextTokens, MaxOutputTokens: a.MaxOutputTokens, BuildRevision: a.BuildRevision, BuildModified: a.BuildModified}
+	l.config = Configuration{Provider: a.Provider, ModelRequested: a.ModelRequested, RoutedModel: a.RoutedModel, Strategy: a.Strategy, PromptVersion: a.PromptVersion, ContextTokens: a.ContextTokens, MaxOutputTokens: a.MaxOutputTokens, BuildRevision: a.BuildRevision, BuildModified: a.BuildModified, BinarySHA256: a.BinarySHA256, EndpointSHA256: a.EndpointSHA256, PaidModelsAllowed: a.PaidModelsAllowed}
 	l.attempt = Attempt{CohortID: hash(l.config), SourceSHA256: a.SourceSHA256, InputSHA256: a.InputSHA256, StartedAt: a.StartedAt, FinishedAt: a.FinishedAt, DurationSeconds: a.FinishedAt.Sub(a.StartedAt).Seconds(), Outcome: a.Outcome, Failure: a.Failure, Warnings: []string{}}
+	l.attempt.PlanID, l.attempt.SlotID = a.PlanID, a.SlotID
 	switch a.Outcome {
 	case "complete":
 		if a.Diagnosis == nil || a.Failure != "" || a.FailureDetails != nil {
@@ -179,6 +159,9 @@ func decode(raw []byte) (loaded, string) {
 		Diagnosis             *diagnosis.Answer
 		FailureDetails        *ai.FailureDetails
 	}{l.attempt.CohortID, a.SourceSHA256, a.InputSHA256, a.StartedAt.String(), a.FinishedAt.String(), a.Outcome, a.Failure, a.Diagnosis, a.FailureDetails})
+	if a.PlanID != "" {
+		l.attempt.ID = hash([]string{l.attempt.ID, a.PlanID, a.SlotID})
+	}
 	// Large unused notices/error prose and unredacted model strings need not be
 	// retained after fingerprinting. The review view uses the validated answer.
 	a.Notice = ""
