@@ -85,8 +85,10 @@ support/conflict references, uncertainty, next checks, and abstention. Invalid
 JSON, unknown references/fields, duplicate keys, and unavailable cause references
 are rejected before model output is displayed. Plain streaming remains default.
 The dashboard exposes a format option; capture/import preserve and validate the
-structured object. See [structured answers](../structured-answers.md). Semantic
-correctness and live model compatibility remain unverified.
+structured object. See [structured answers](../structured-answers.md). Live DeepSeek snapshot responses now cover all five pilot phases across retained
+attempts; some earlier causal hypotheses were weakly supported. Prompt versions
+and output budgets differed. This verifies the workflow for those calls, not
+systematic semantic correctness, model reliability or strategy superiority.
 
 ## 5. Reproducible incident harness (initial live pilot verified)
 
@@ -115,17 +117,25 @@ limit the result; see the scenario documentation. Additional applications, live 
 capture, missing-data cases and external adapters remain work.
 
 The source-built `investigation diagnose` command now provides a fixed-context
-interpretation of saved evidence-only bundles with Ollama or free-only OpenRouter.
+interpretation of saved evidence-only bundles with Ollama, OpenRouter, OpenAI or DeepSeek.
 It excludes controller plans, outcomes and filenames from model input, retains
 capture timestamps, requires sharing consent, and saves validated structured
 answers or explicit failures separately. It has no Kubernetes client. See
 [snapshot diagnosis](../snapshot-diagnosis.md). This does not replace live-phase
 capture, retrieval comparisons or independent semantic annotation.
 
-Two clean-build local snapshot attempts reached the inference deadline without a
-valid diagnosis; failures were preserved separately. A successful live provider
-run remains necessary before diagnosis comparisons. See the snapshot guide for
-the executed checks and limits.
+Two clean-build local Ollama snapshot attempts reached the inference deadline;
+failures were preserved. Subsequent live DeepSeek attempts produced accepted
+responses for each of the five phase snapshots after output-budget and prompt
+adjustments. They are a functional smoke check across retries, not a consistent
+comparison batch. See the snapshot guide for executed checks and limits.
+
+Next: consolidate existing artifacts into an offline report, preserving all
+failures and grouping results by source/build/model/prompt/output budget. Then
+run a consistently configured batch and independent incident repetitions, add
+live-phase retrieval capture and broader faults/applications, and implement the
+comparisons and semantic review described below. No additional paid inference is
+needed to implement the initial offline reporting step.
 
 ## 6. Comparisons, validation, and open artifacts
 
