@@ -44,6 +44,7 @@ Schema: `cluster-brain/evaluation/v1`.
 | `rejected`, `ignored` | Relative filenames and static issue codes, without raw input/error bodies |
 | `mixedConfiguration` | More than one recorded configuration group is present |
 | `notices` | Interpretation and privacy limits |
+| `reviews` | Optional human-label coverage, per-reviewer judgments and disagreement counts; never automatic semantic accuracy |
 
 Input hashes are verified against compact JSON. Duplicate JSON keys, unknown
 artifact fields, invalid response contracts, unknown citations, unsupported
@@ -82,9 +83,10 @@ in arbitrary filenames or imported configuration strings.
   case/run manifest. A directory containing only successes is still incomplete
   evidence about reliability.
 
-Independent claim review, case manifests, standardized batch execution and live
-retrieval comparisons are subsequent steps. Expected outcomes and human reviews
-must stay outside all investigator/model input.
+Claim-review templates and review summaries are available below. Case manifests,
+standardized batch execution and live retrieval comparisons remain subsequent
+steps. Expected outcomes and human reviews must stay outside investigator/model
+input.
 
 ## Executed pilot inventory
 
@@ -97,3 +99,88 @@ not a diagnosis-accuracy rate or a controlled model comparison. Tests cover
 corruption, duplicate/conflicting records, bounds, private output, cancellation,
 path isolation and deterministic reporting. No new inference or cluster operation
 was needed to generate this report.
+
+## Independent claim review
+
+Generate a private template from completed outputs. Failed attempts remain in
+report counts but have no accepted claims to review:
+
+```sh
+./bin/investigation review-template \
+  -dir artifacts/investigations \
+  -out "$CB_EVAL_DIR/review-template.json"
+```
+
+Use `-cohort COHORT_ID` to limit scope to one configuration group. The template
+uses schema `cluster-brain/claim-review/v1` and starts every verdict at
+`unreviewed`, with no assigned reviewer or timestamp. It includes observations
+and possible causes, the original citations/support/counter-evidence, causal
+uncertainty, overall limitations and disposition. It contains model text and
+relative source filenames; treat it as sensitive operational data. Next-check
+suggestions and case-level diagnosis accuracy are not scored by this workflow.
+
+A reviewer should inspect the original artifact's `input.evidence` and assess the
+claim as worded, including its qualifications. Citation existence alone is not
+support. Expected case outcomes should be established independently from the
+controller/source evidence, before judging model performance; never derive them
+from model answers. For independent ratings, reviewers should not see each
+other's verdicts before adjudication.
+
+Edit only:
+
+- `reviewer`: a consistent reviewer identifier or pseudonym, not an API key.
+- `reviewedAt`: actual review time as an RFC3339 timestamp after the interpretation.
+- Each claim's `verdict`, `checkedEvidenceIds` and `rationale`.
+
+Do not rewrite the claim, qualifications, disposition, source hashes, attempt
+ID or original citations. Do not delete claims to hide unreviewed entries.
+Incomplete review is allowed: leave those verdicts `unreviewed` with empty
+rationale and checked-evidence arrays. An included attempt must retain all its
+claims. The attempt content ID prevents applying old reviews to edited answers.
+
+| Verdict | Use |
+|---|---|
+| `supported` | Checked evidence backs the statement as worded |
+| `partially_supported` | Some content is backed, but other parts or the strength of the claim are not |
+| `unsupported` | Checked evidence does not substantiate the claim; this need not mean it is false in the real system |
+| `contradicted` | Checked evidence directly conflicts with the claim |
+| `unverifiable` | Required observations are absent or insufficient for a decision |
+| `unreviewed` | No judgment has been made |
+
+Every completed judgment needs a reviewer, timestamp, at least one checked
+retained evidence ID and a nonempty rationale (at most 2048 bytes). A checked ID
+may cite counter-evidence elsewhere in the same retained input. Unsupported and
+unverifiable judgments require a documented reason; decide borderline cases
+using an agreed annotation protocol. These labels do not establish causal truth
+beyond available evidence. Reviewer identities and timestamps are self-reported,
+not authenticated or independently certified by the CLI.
+
+Summarize completed or partial reviews without sending them to a model:
+
+```sh
+./bin/investigation report \
+  -dir artifacts/investigations \
+  -reviews "$CB_EVAL_DIR/reviewer-a.json" \
+  -reviews "$CB_EVAL_DIR/reviewer-b.json" \
+  -out "$CB_EVAL_DIR/report-reviewed.json"
+```
+
+`-reviews` accepts up to eight explicit regular files. Omit the second flag for
+one reviewer. Use distinct output paths to preserve earlier reports. Duplicate
+reviews by the same reviewer for the same attempt are rejected. Multiple raters'
+labels stay separate; disagreements are counted without choosing a winner or
+manufacturing consensus. Invalid/stale annotations produce no annotated report.
+
+The optional `reviews` summary contains available claims, unique claims reviewed,
+per-reviewer judgment/verdict counts and disagreements. Raw claim text and human
+rationales are excluded from that summary. An unedited template produces zero
+reviewed claims, not perfect accuracy. This implements a review workflow; it does
+not supply independent expert judgments, case-level ground truth, reviewer
+agreement statistics, or automated semantic accuracy scores.
+
+The actual pilot review template contains five completed outputs and 48 claims;
+all remain unreviewed. Applying it to the report yields zero reviewed claims.
+This verifies the annotation plumbing without fabricating expert judgments.
+Regression tests cover stale/altered claims, preserved causal/global uncertainty,
+unknown evidence, duplicate reviewers, disagreements, ambiguous verdict fields,
+private output and refusal to create reports from invalid annotations.

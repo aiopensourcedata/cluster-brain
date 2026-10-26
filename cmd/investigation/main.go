@@ -34,13 +34,15 @@ func main() {
 
 func run(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: investigation capture -request request.json -token-file FILE -out bundle.json | inspect -in bundle.json | diagnose -in snapshot.json -out diagnosis.json -model MODEL -share-context")
+		return errors.New("usage: investigation <capture|inspect|diagnose|report|review-template> [flags]; see docs/investigations.md and docs/evaluation.md")
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	switch args[0] {
 	case "report":
 		return reportCommand(ctx, args[1:], out)
+	case "review-template":
+		return reviewTemplateCommand(ctx, args[1:], out)
 	case "diagnose":
 		return diagnoseCommand(ctx, args[1:], out)
 	case "inspect":
@@ -89,7 +91,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		}
 		return capture(ctx, *origin, *requestFile, *tokenFile, *output, out)
 	default:
-		return errors.New("supported commands: capture, inspect, diagnose, report")
+		return errors.New("supported commands: capture, inspect, diagnose, report, review-template")
 	}
 }
 

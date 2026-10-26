@@ -133,7 +133,12 @@ comparison batch. See the snapshot guide for executed checks and limits.
 The offline `investigation report` command now consolidates existing artifacts,
 preserves failures and groups results by source/build/model/prompt/output budget.
 It verifies input hashes and response contracts, deduplicates copies and flags
-conflicting records. See [offline evaluation](../evaluation.md). Next,
+conflicting records. Claim-review templates now preserve model qualifications,
+citations and interpretation identities, start unreviewed and summarize
+human-provided judgments separately. No semantic accuracy is inferred from
+completion or unedited templates. See [offline evaluation](../evaluation.md).
+Independent annotations, case-level ground truth and a consistent run manifest
+remain needed. Next,
 run a consistently configured batch and independent incident repetitions, add
 live-phase retrieval capture and broader faults/applications, and implement the
 comparisons and semantic review described below. No additional paid inference is

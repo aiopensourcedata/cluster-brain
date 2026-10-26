@@ -16,6 +16,7 @@ Implemented:
 
 - Fixed-context interpretation of saved evidence-only snapshots with private, separately recorded model results.
 - Offline attempt reports with input-hash/contract validation, retained failures, duplicate detection, configuration groups and first/eventual completion counts.
+- Private claim-review templates, immutable interpretation binding and separate human-review summaries with disagreement counts.
 
 Next priorities:
 

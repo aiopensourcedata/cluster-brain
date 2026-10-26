@@ -85,18 +85,19 @@ type Issue struct {
 }
 
 type Report struct {
-	SchemaVersion      string     `json:"schemaVersion"`
-	Counts             Counts     `json:"counts"`
-	Latency            Latency    `json:"latency"`
-	JSONFiles          int        `json:"jsonFiles"`
-	DuplicateCopies    int        `json:"duplicateCopies"`
-	MixedConfiguration bool       `json:"mixedConfiguration"`
-	Attempts           []Attempt  `json:"attempts"`
-	Cohorts            []Cohort   `json:"cohorts"`
-	Snapshots          []Snapshot `json:"snapshots"`
-	Rejected           []Issue    `json:"rejected"`
-	Ignored            []Issue    `json:"ignored"`
-	Notices            []string   `json:"notices"`
+	SchemaVersion      string         `json:"schemaVersion"`
+	Counts             Counts         `json:"counts"`
+	Latency            Latency        `json:"latency"`
+	JSONFiles          int            `json:"jsonFiles"`
+	DuplicateCopies    int            `json:"duplicateCopies"`
+	MixedConfiguration bool           `json:"mixedConfiguration"`
+	Attempts           []Attempt      `json:"attempts"`
+	Cohorts            []Cohort       `json:"cohorts"`
+	Snapshots          []Snapshot     `json:"snapshots"`
+	Rejected           []Issue        `json:"rejected"`
+	Ignored            []Issue        `json:"ignored"`
+	Notices            []string       `json:"notices"`
+	Reviews            *ReviewSummary `json:"reviews,omitempty"`
 }
 
 type input struct {

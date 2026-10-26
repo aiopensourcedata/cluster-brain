@@ -18,6 +18,8 @@ func reportCommand(ctx context.Context, args []string, out io.Writer) error {
 	f.SetOutput(io.Discard)
 	directory := f.String("dir", "", "explicit directory of saved snapshot diagnoses")
 	output := f.String("out", "", "new private JSON report file")
+	var reviewFiles reviewPaths
+	f.Var(&reviewFiles, "reviews", "explicit claim-review file; repeat for independent reviewers (max eight)")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -27,6 +29,27 @@ func reportCommand(ctx context.Context, args []string, out io.Writer) error {
 	dataset, err := evaluation.Load(ctx, *directory)
 	if err != nil {
 		return err
+	}
+	if len(reviewFiles) > 0 {
+		documents := []evaluation.ReviewDocument{}
+		for _, path := range reviewFiles {
+			info, err := os.Lstat(path)
+			if err != nil || !info.Mode().IsRegular() {
+				return errors.New("review input must be a regular file, not a symlink")
+			}
+			raw, err := boundedFile(path, evidence.MaxBundleBytes)
+			if err != nil {
+				return err
+			}
+			doc, err := evaluation.DecodeReviews(raw)
+			if err != nil {
+				return err
+			}
+			documents = append(documents, doc)
+		}
+		if err := dataset.ApplyReviews(documents); err != nil {
+			return err
+		}
 	}
 	if err := writePrivateJSON(*output, dataset.Report); err != nil {
 		return err
