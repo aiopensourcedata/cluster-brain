@@ -2,7 +2,6 @@ package ai
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/aiopensourcedata/cluster-brain/internal/diagnosis"
@@ -31,13 +30,18 @@ func synthesize(ctx context.Context, provider Provider, messages []Message, form
 		return "", err
 	}
 	var raw strings.Builder
+	var outputErr error
 	err := provider.Stream(ctx, Generation{Messages: messages, MaxTokens: 1024, JSON: true}, func(delta string) error {
 		if raw.Len()+len(delta) > diagnosis.MaxBytes {
-			return errors.New("structured model response exceeded the output limit")
+			outputErr = responseProblem("response_size_limit", "generation", "Structured model response exceeded the 16 KiB output limit.", "")
+			return outputErr
 		}
 		raw.WriteString(delta)
 		return ctx.Err()
 	})
+	if outputErr != nil {
+		return "", outputErr
+	}
 	if err != nil {
 		return "", err
 	}
@@ -46,7 +50,9 @@ func synthesize(ctx context.Context, provider Provider, messages []Message, form
 	}
 	answer, err := diagnosis.Decode([]byte(raw.String()), evidence, known...)
 	if err != nil {
-		return "", err
+		// diagnosis.Decode returns only static, platform-owned validation messages;
+		// it never embeds model text, field names, keys or evidence payloads.
+		return "", responseProblem("structured_response_invalid", "validation", err.Error(), "")
 	}
 	if err := emit("diagnosis", answer); err != nil {
 		return "", err

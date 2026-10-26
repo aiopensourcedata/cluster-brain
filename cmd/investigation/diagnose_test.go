@@ -102,6 +102,9 @@ func TestDiagnoseAcrossSDK(t *testing.T) {
 			if success && result.Outcome != "complete" || !success && (result.Outcome != "failed" || result.Failure == "") {
 				t.Fatal(result)
 			}
+			if !success && (result.FailureDetails == nil || result.FailureDetails.Stage == "" || result.FailureDetails.Message == "") {
+				t.Fatal("failure lost safe diagnostics", result)
+			}
 			for _, private := range []string{"cli-provider-credential", "private-upstream-error", "private-unvalidated-text", "private-controller-expectation"} {
 				if strings.Contains(string(raw), private) || strings.Contains(stdout.String(), private) {
 					t.Fatal("private output persisted", private)

@@ -38,6 +38,7 @@ type SnapshotResult struct {
 	FinishedAt      time.Time         `json:"finishedAt"`
 	Outcome         string            `json:"outcome"`
 	Failure         string            `json:"failure,omitempty"`
+	FailureDetails  *FailureDetails   `json:"failureDetails,omitempty"`
 	Diagnosis       *diagnosis.Answer `json:"diagnosis,omitempty"`
 	Notice          string            `json:"notice"`
 }
@@ -132,24 +133,23 @@ func diagnoseSnapshot(ctx context.Context, b evidence.Bundle, cfg Settings, key 
 		ContextTokens: cfg.ContextTokens, MaxOutputTokens: 1024, StartedAt: time.Now().UTC(),
 		Notice: "Historical bounded snapshot; no live retrieval or actions. Complete scope and source freshness are unknown. Input SHA-256 identifies sanitized model data; source SHA-256 identifies the canonical decoded bundle. Model routing and actual token usage are not recorded. " + diagnosis.ValidationNotice,
 	}
-	fail := func(code string) (SnapshotResult, error) {
-		result.Outcome, result.Failure, result.FinishedAt = "failed", code, time.Now().UTC()
+	fail := func(err error) (SnapshotResult, error) {
 		if ctx.Err() != nil {
-			result.Failure = "canceled"
-			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				result.Failure = "timed_out"
-			}
+			err = ctx.Err()
 		}
-		return result, errors.New("snapshot diagnosis failed: " + result.Failure)
+		code, details := describeFailure(err)
+		result.Outcome, result.Failure, result.FinishedAt = "failed", code, time.Now().UTC()
+		result.FailureDetails = &details
+		return result, errors.New("snapshot diagnosis failed: " + code + ": " + details.Message)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 120*time.Second)
 	defer cancel()
 	if ctx.Err() != nil {
-		return fail("canceled")
+		return fail(ctx.Err())
 	}
 	provider, err := factory(cfg, key)
 	if err != nil {
-		return fail("provider_unavailable")
+		return fail(responseProblem("provider_unavailable", "provider", "Provider could not be initialized; check provider configuration.", ""))
 	}
 	defer provider.Close()
 	messages := []Message{
@@ -165,7 +165,7 @@ func diagnoseSnapshot(ctx context.Context, b evidence.Bundle, cfg Settings, key 
 	})
 	if err != nil {
 		result.Diagnosis = nil
-		return fail("interpretation_failed")
+		return fail(err)
 	}
 	result.Outcome, result.FinishedAt = "complete", time.Now().UTC()
 	return result, nil

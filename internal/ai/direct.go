@@ -184,10 +184,10 @@ func (p *directProvider) Stream(ctx context.Context, g Generation, emit func(str
 				continue
 			}
 			if len(choice.Delta.ToolCalls) != 0 || choice.Delta.FunctionCall.Name != "" || choice.Delta.FunctionCall.Arguments != "" {
-				return errors.New("provider returned an unauthorized tool call")
+				return finishProblem("tool_calls")
 			}
 			if choice.Delta.Refusal != "" {
-				return errors.New("provider declined the request")
+				return responseProblem("response_filtered", "generation", "Provider declined the request.", "")
 			}
 			if choice.Delta.Content != "" {
 				if err := emit(choice.Delta.Content); err != nil {
@@ -196,7 +196,7 @@ func (p *directProvider) Stream(ctx context.Context, g Generation, emit func(str
 			}
 			if choice.FinishReason != "" {
 				if choice.FinishReason != "stop" {
-					return errors.New("provider response was incomplete, filtered, or exceeded its token limit")
+					return finishProblem(choice.FinishReason)
 				}
 				complete = true
 			}
@@ -209,7 +209,7 @@ func (p *directProvider) Stream(ctx context.Context, g Generation, emit func(str
 		return ctx.Err()
 	}
 	if !complete {
-		return errors.New("provider stream ended before completion")
+		return finishProblem("")
 	}
 	return nil
 }

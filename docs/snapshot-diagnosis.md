@@ -110,6 +110,7 @@ Results use `cluster-brain/snapshot-diagnosis/v1`, separate from evidence bundle
 | `buildRevision`, `buildModified` | CLI executable provenance when Go includes VCS information |
 | `startedAt`, `finishedAt` | Interpretation timing, separate from original capture timestamps |
 | `outcome`, `failure` | Completion or a static failure code |
+| `failureDetails` | Failed runs: platform-owned message, provider/generation/validation stage, and optional HTTP status or known finish reason; never raw provider/model text |
 | `diagnosis` | Validated structured interpretation, present only on success |
 
 The result retains historical timestamps; no live freshness claim is made.
@@ -122,6 +123,16 @@ created with mode `0600`. Provider or invalid-response failures save a failed
 result and exit nonzero, without raw response bodies or partial diagnoses.
 Invalid input/configuration creates no result. Capture files stay unchanged.
 Default artifact directories are Git-ignored; review before sharing results.
+
+Failed runs now distinguish `provider_authentication_failed`,
+`provider_balance_exhausted`, `provider_rate_limited`, `provider_model_unavailable`,
+`provider_request_rejected`, `response_token_limit`, `response_size_limit`,
+`response_incomplete`, and `structured_response_invalid`, among other safe codes.
+`failureDetails` explains the stage and static reason. For example, a length
+finish records `response_token_limit` and `finishReason: length`; an invalid
+citation records a validation error. No malformed answer is accepted or repaired
+automatically. Older `interpretation_failed` records did not retain these details;
+their underlying cause cannot be reconstructed from the saved result alone.
 
 Live-phase model capture, retrieval-strategy comparisons, independent outcome
 annotation and automated scoring remain separate follow-up work. This local CLI
