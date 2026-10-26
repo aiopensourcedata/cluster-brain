@@ -130,8 +130,10 @@ responses for each of the five phase snapshots after output-budget and prompt
 adjustments. They are a functional smoke check across retries, not a consistent
 comparison batch. See the snapshot guide for executed checks and limits.
 
-Next: consolidate existing artifacts into an offline report, preserving all
-failures and grouping results by source/build/model/prompt/output budget. Then
+The offline `investigation report` command now consolidates existing artifacts,
+preserves failures and groups results by source/build/model/prompt/output budget.
+It verifies input hashes and response contracts, deduplicates copies and flags
+conflicting records. See [offline evaluation](../evaluation.md). Next,
 run a consistently configured batch and independent incident repetitions, add
 live-phase retrieval capture and broader faults/applications, and implement the
 comparisons and semantic review described below. No additional paid inference is

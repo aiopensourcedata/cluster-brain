@@ -18,3 +18,4 @@ apps/web/playwright-report/
 __pycache__/
 artifacts/investigations/
 artifacts/scenarios/
+artifacts/evaluations/

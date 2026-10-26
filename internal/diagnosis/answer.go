@@ -6,10 +6,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"io"
 	"regexp"
 	"strings"
 
+	"github.com/aiopensourcedata/cluster-brain/internal/jsoncheck"
 	"github.com/aiopensourcedata/cluster-brain/internal/sanitize"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 )
@@ -51,7 +51,7 @@ var inlineCitation = regexp.MustCompile(`\[E[0-9]+\]`)
 
 func Decode(raw []byte, evidence []tools.Evidence, known ...string) (Answer, error) {
 	var answer Answer
-	if len(raw) > MaxBytes || uniqueKeys(raw) != nil {
+	if len(raw) > MaxBytes || jsoncheck.Unique(raw, 16) != nil {
 		return answer, errors.New("structured diagnosis is invalid, ambiguous, or oversized JSON")
 	}
 	if !exactFields(raw) {
@@ -169,50 +169,4 @@ func validRefs(refs []string, known map[string]bool, min int) bool {
 		seen[ref] = true
 	}
 	return true
-}
-
-// Reject duplicate keys, trailing documents, and excessive nesting before typed
-// decoding. Error messages never contain model text or attacker-controlled keys.
-func uniqueKeys(raw []byte) error {
-	d := json.NewDecoder(bytes.NewReader(raw))
-	var value func(int) error
-	value = func(depth int) error {
-		if depth > 16 {
-			return errors.New("nesting limit")
-		}
-		token, err := d.Token()
-		if err != nil {
-			return err
-		}
-		delim, ok := token.(json.Delim)
-		if !ok {
-			return nil
-		}
-		seen := map[string]bool{}
-		for d.More() {
-			if delim == '{' {
-				key, err := d.Token()
-				if err != nil {
-					return err
-				}
-				name, ok := key.(string)
-				if !ok || seen[name] {
-					return errors.New("duplicate key")
-				}
-				seen[name] = true
-			}
-			if err := value(depth + 1); err != nil {
-				return err
-			}
-		}
-		_, err = d.Token()
-		return err
-	}
-	if err := value(0); err != nil {
-		return err
-	}
-	if _, err := d.Token(); err != io.EOF {
-		return errors.New("trailing content")
-	}
-	return nil
 }

@@ -39,6 +39,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	switch args[0] {
+	case "report":
+		return reportCommand(ctx, args[1:], out)
 	case "diagnose":
 		return diagnoseCommand(ctx, args[1:], out)
 	case "inspect":
@@ -87,7 +89,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		}
 		return capture(ctx, *origin, *requestFile, *tokenFile, *output, out)
 	default:
-		return errors.New("supported commands: capture, inspect, diagnose")
+		return errors.New("supported commands: capture, inspect, diagnose, report")
 	}
 }
 
