@@ -111,7 +111,7 @@ Results use `cluster-brain/snapshot-diagnosis/v1`, separate from evidence bundle
 
 | Field | Meaning |
 |---|---|
-| `strategy`, `promptVersion` | `fixed-context-v1`, `snapshot-v2` (earlier runs: `snapshot-v1`); no tool-selection call |
+| `strategy`, `promptVersion` | `fixed-context-v1`, `snapshot-v3` for new builds (earlier runs: `snapshot-v1`/`snapshot-v2`); no tool-selection call |
 | `sourceSha256` | Hash of the JSON re-encoding of the decoded source bundle, not its original file bytes |
 | `input`, `inputSha256` | Sanitized snapshot data passed to the model; SHA-256 of its compact JSON encoding (ignore indentation) |
 | `provider`, `modelRequested`, `routedModel` | Requested configuration; routed identity is `unknown` |

@@ -35,6 +35,8 @@ func TestSnapshotSeparatesTokenLimitsFromValidationErrors(t *testing.T) {
 		{"unknown finish", chunk("private-output", "private-secret-reason"), "response_incomplete", "generation", ""},
 		{"JSON syntax", chunk("private-output", "stop"), "structured_response_invalid", "validation", ""},
 		{"unknown citation", chunk(strings.Replace(snapshotAnswer(), "E1", "E999", 1), "stop"), "structured_response_invalid", "validation", ""},
+		{"cause uncertainty type", chunk(strings.Replace(causeExample, `"uncertainty":"A limitation on this explanation"`, `"uncertainty":["private-output"]`, 1), "stop"), "structured_response_invalid", "validation", ""},
+		{"unknown private field", chunk(strings.Replace(assessmentExample, `"disposition":`, `"private-secret-reason":`, 1), "stop"), "structured_response_invalid", "validation", ""},
 		{"content filtering", chunk("private-output", "content_filter"), "response_filtered", "generation", "content_filter"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -45,6 +47,12 @@ func TestSnapshotSeparatesTokenLimitsFromValidationErrors(t *testing.T) {
 			result, err := diagnoseSnapshot(context.Background(), snapshotFixture(), cfg, "explicit-provider-key", true, func(Settings, string) (Provider, error) { return p, nil }, SnapshotOptions{})
 			if err == nil || result.Failure != tc.code || result.Diagnosis != nil || result.FailureDetails == nil || result.FailureDetails.Stage != tc.stage || result.FailureDetails.FinishReason != tc.reason {
 				t.Fatal(result, err)
+			}
+			if tc.name == "cause uncertainty type" && (result.FailureDetails.Validation == nil || result.FailureDetails.Validation.Path != "$.possibleCauses[].uncertainty" || result.FailureDetails.Validation.Actual != "array") {
+				t.Fatal(result.FailureDetails)
+			}
+			if tc.name == "unknown private field" && (result.FailureDetails.Validation == nil || result.FailureDetails.Validation.Code != "unknown_field" || result.FailureDetails.Validation.Path != "$") {
+				t.Fatal(result.FailureDetails)
 			}
 			raw, _ := json.Marshal(result)
 			if strings.Contains(string(raw), "private-output") || strings.Contains(string(raw), "private-secret-reason") {

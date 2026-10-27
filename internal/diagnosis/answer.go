@@ -54,8 +54,8 @@ func Decode(raw []byte, evidence []tools.Evidence, known ...string) (Answer, err
 	if len(raw) > MaxBytes || jsoncheck.Unique(raw, 16) != nil {
 		return answer, errors.New("structured diagnosis is invalid, ambiguous, or oversized JSON")
 	}
-	if !exactFields(raw) {
-		return answer, errors.New("structured diagnosis has invalid or unknown fields")
+	if err := checkShape(raw, "$", "object"); err != nil {
+		return answer, err
 	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()

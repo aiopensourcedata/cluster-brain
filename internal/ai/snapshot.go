@@ -19,7 +19,7 @@ import (
 )
 
 const SnapshotSchema = "cluster-brain/snapshot-diagnosis/v1"
-const SnapshotPromptVersion = "snapshot-v2"
+const SnapshotPromptVersion = "snapshot-v3"
 const DefaultSnapshotOutputTokens = defaultStructuredOutputTokens
 const MaxSnapshotOutputTokens = 4096
 

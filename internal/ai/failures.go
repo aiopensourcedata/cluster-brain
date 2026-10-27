@@ -3,16 +3,19 @@ package ai
 import (
 	"context"
 	"errors"
+
+	"github.com/aiopensourcedata/cluster-brain/internal/diagnosis"
 )
 
 // FailureDetails contains only platform-defined descriptions and metadata. Never
 // put raw provider bodies, generated text, URLs, credentials or unknown finish
 // reasons here. This is safe to retain even when a provider reflects a secret.
 type FailureDetails struct {
-	Stage        string `json:"stage"`
-	Message      string `json:"message"`
-	HTTPStatus   int    `json:"httpStatus,omitempty"`
-	FinishReason string `json:"finishReason,omitempty"`
+	Stage        string                     `json:"stage"`
+	Message      string                     `json:"message"`
+	HTTPStatus   int                        `json:"httpStatus,omitempty"`
+	FinishReason string                     `json:"finishReason,omitempty"`
+	Validation   *diagnosis.ShapeDiagnostic `json:"validation,omitempty"`
 }
 
 type responseFailure struct {

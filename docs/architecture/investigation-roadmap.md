@@ -155,6 +155,12 @@ repetitions, live-phase retrieval capture, broader faults/applications and the
 comparisons below. No additional paid inference is needed to inspect the saved
 results or develop local contract tests.
 
+Local [contract hardening](../structured-output.md) now distinguishes the
+uncertainty field types, adds a tested cause-bearing example, versions new
+snapshot prompts as v3 and records allowlisted shape diagnostics. Existing v2
+reports remain unchanged. A separate live v3 batch is needed before claiming
+improvement; the old rejected bodies do not establish their precise format error.
+
 ## 6. Comparisons, validation, and open artifacts
 
 Add adapters for rules-only, fixed-context, existing retrieval, and the proposed

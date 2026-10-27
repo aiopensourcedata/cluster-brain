@@ -197,3 +197,7 @@ The new template contains 51 claims, all still unreviewed. See the
 [complete run record](evaluation/pilot-batch-2026-10-27.md) for phase-level
 outcomes, executed checks and limitations. This later batch remains separate
 from the earlier 18-attempt mixed-configuration history.
+
+New failed attempts can include safe `attempts[].validation` shape diagnostics;
+see [structured-output checks](structured-output.md). Historical generic failures
+are preserved without inferring missing details or changing their outcomes.

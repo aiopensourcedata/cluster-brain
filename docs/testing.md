@@ -185,3 +185,10 @@ template generation and a post-run ledger dry run passed; 51 accepted claims
 remain unreviewed. This is distinct from the earlier mixed-configuration smoke
 calls and from controlled SDK/process-kill tests. See the
 [run record](evaluation/pilot-batch-2026-10-27.md).
+
+Subsequent local contract checks cover nonempty cause examples, safe schema-path
+and JSON-type diagnostics through controlled SDK output, and rejection of unsafe
+imported diagnostic metadata. The full Go race suite and `go vet` passed. The new
+reporter reproduced the v2 batch report exactly and preserved all 58 original
+artifact hashes. `snapshot-v3` clarifies cause-level string uncertainty versus
+the top-level array; improved live-model completion has not yet been measured.

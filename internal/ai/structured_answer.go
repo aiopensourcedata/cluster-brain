@@ -52,8 +52,9 @@ func synthesizeStructured(ctx context.Context, provider Provider, messages []Mes
 	answer, err := diagnosis.Decode([]byte(raw.String()), evidence, known...)
 	if err != nil {
 		// diagnosis.Decode returns only static, platform-owned validation messages;
-		// it never embeds model text, field names, keys or evidence payloads.
-		return "", responseProblem("structured_response_invalid", "validation", err.Error(), "")
+		// it never embeds model text, unknown keys or evidence payloads. Shape
+		// diagnostics use only known schema paths and fixed JSON type categories.
+		return "", &responseFailure{code: "structured_response_invalid", details: FailureDetails{Stage: "validation", Message: err.Error(), Validation: diagnosis.ShapeDetails(err)}}
 	}
 	if err := emit("diagnosis", answer); err != nil {
 		return "", err

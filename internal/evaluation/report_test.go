@@ -163,3 +163,41 @@ func TestDecoderDoesNotRetainUnusedLargeTextAndRejectsFutureSnapshotSchemas(t *t
 		t.Fatal(code)
 	}
 }
+
+func TestValidationDiagnosticsArePreservedButUnsafeImportsAreRejected(t *testing.T) {
+	a := fixture("one", 1, false, 4096)
+	a.Failure = "structured_response_invalid"
+	a.FailureDetails = &ai.FailureDetails{Stage: "validation", Message: "private-model-text", Validation: &diagnosis.ShapeDiagnostic{Code: "type_mismatch", Path: "$.possibleCauses[].uncertainty", Expected: "string", Actual: "array"}}
+	raw, _ := json.Marshal(a)
+	l, code := decode(raw)
+	if code != "" || l.attempt.Validation == nil || l.attempt.Validation.Actual != "array" {
+		t.Fatal(code, l.attempt)
+	}
+	encoded, _ := json.Marshal(l.attempt)
+	if strings.Contains(string(encoded), "private-model-text") {
+		t.Fatal("diagnostic leaked untrusted prose")
+	}
+	for _, mode := range []string{"path", "type", "stage", "failure"} {
+		t.Run(mode, func(t *testing.T) {
+			bad := a
+			details := *a.FailureDetails
+			diagnostic := *details.Validation
+			bad.FailureDetails = &details
+			details.Validation = &diagnostic
+			switch mode {
+			case "path":
+				diagnostic.Path = "$.private-secret-key"
+			case "type":
+				diagnostic.Actual = "private-value"
+			case "stage":
+				details.Stage = "provider"
+			case "failure":
+				bad.Failure = "provider_failed"
+			}
+			raw, _ := json.Marshal(bad)
+			if _, code := decode(raw); code != "invalid_validation_diagnostic" {
+				t.Fatal(code)
+			}
+		})
+	}
+}

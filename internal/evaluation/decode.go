@@ -130,6 +130,12 @@ func decode(raw []byte) (loaded, string) {
 			l.attempt.Warnings = append(l.attempt.Warnings, "failure_details_missing")
 		} else {
 			fd := a.FailureDetails
+			if fd.Validation != nil {
+				if a.Failure != "structured_response_invalid" || fd.Stage != "validation" || !fd.Validation.Valid() {
+					return l, "invalid_validation_diagnostic"
+				}
+				l.attempt.Validation = fd.Validation
+			}
 			if fd.Stage != "provider" && fd.Stage != "generation" && fd.Stage != "validation" {
 				return l, "invalid_failure_stage"
 			}

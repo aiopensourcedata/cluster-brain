@@ -147,15 +147,17 @@ func TestPlannedSourceAndBuildCannotDrift(t *testing.T) {
 
 func TestHistoricalPromptCanBeInspectedButNotExecuted(t *testing.T) {
 	c, _ := manifest(t)
-	p, err := newPlan(c, settings(), 4096, 1, pin(), false, "snapshot-v1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := p.Validate(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.Resolve(p.Slots[0].ID, pin()); err == nil {
-		t.Fatal("historical prompt executed by current CLI")
+	for _, version := range []string{"snapshot-v1", "snapshot-v2"} {
+		p, err := newPlan(c, settings(), 4096, 1, pin(), false, version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.Resolve(p.Slots[0].ID, pin()); err == nil {
+			t.Fatal("historical prompt executed by current CLI")
+		}
 	}
 }
 

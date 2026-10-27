@@ -47,25 +47,26 @@ type Latency struct {
 }
 
 type Attempt struct {
-	ID              string    `json:"id"`
-	Files           []string  `json:"files"`
-	CohortID        string    `json:"cohortId"`
-	SourceSHA256    string    `json:"sourceSha256"`
-	InputSHA256     string    `json:"inputSha256"`
-	StartedAt       time.Time `json:"startedAt"`
-	FinishedAt      time.Time `json:"finishedAt"`
-	DurationSeconds float64   `json:"durationSeconds"`
-	Outcome         string    `json:"outcome"`
-	Failure         string    `json:"failure,omitempty"`
-	FailureStage    string    `json:"failureStage,omitempty"`
-	HTTPStatus      int       `json:"httpStatus,omitempty"`
-	FinishReason    string    `json:"finishReason,omitempty"`
-	Disposition     string    `json:"disposition,omitempty"`
-	Observations    int       `json:"observations"`
-	PossibleCauses  int       `json:"possibleCauses"`
-	Warnings        []string  `json:"warnings"`
-	PlanID          string    `json:"planId,omitempty"`
-	SlotID          string    `json:"slotId,omitempty"`
+	ID              string                     `json:"id"`
+	Files           []string                   `json:"files"`
+	CohortID        string                     `json:"cohortId"`
+	SourceSHA256    string                     `json:"sourceSha256"`
+	InputSHA256     string                     `json:"inputSha256"`
+	StartedAt       time.Time                  `json:"startedAt"`
+	FinishedAt      time.Time                  `json:"finishedAt"`
+	DurationSeconds float64                    `json:"durationSeconds"`
+	Outcome         string                     `json:"outcome"`
+	Failure         string                     `json:"failure,omitempty"`
+	FailureStage    string                     `json:"failureStage,omitempty"`
+	HTTPStatus      int                        `json:"httpStatus,omitempty"`
+	FinishReason    string                     `json:"finishReason,omitempty"`
+	Validation      *diagnosis.ShapeDiagnostic `json:"validation,omitempty"`
+	Disposition     string                     `json:"disposition,omitempty"`
+	Observations    int                        `json:"observations"`
+	PossibleCauses  int                        `json:"possibleCauses"`
+	Warnings        []string                   `json:"warnings"`
+	PlanID          string                     `json:"planId,omitempty"`
+	SlotID          string                     `json:"slotId,omitempty"`
 }
 
 type Cohort struct {
