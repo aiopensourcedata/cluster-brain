@@ -201,3 +201,12 @@ from the earlier 18-attempt mixed-configuration history.
 New failed attempts can include safe `attempts[].validation` shape diagnostics;
 see [structured-output checks](structured-output.md). Historical generic failures
 are preserved without inferring missing details or changing their outcomes.
+
+## Separate v3 live batch
+
+The [v3 run record](evaluation/pilot-v3-2026-10-27.md) reports 15/15 structurally
+accepted responses on matched snapshots/settings, including 6/6 fault-phase
+responses, without retries. Its template has 117 claims, all unreviewed. Selected
+temporal and causal statements still need semantic scrutiny. The observed
+completion improvement is a development-set result, not diagnosis accuracy or
+a randomized prompt-only comparison; all v2 artifacts remain unchanged.

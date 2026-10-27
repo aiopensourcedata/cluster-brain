@@ -191,4 +191,10 @@ and JSON-type diagnostics through controlled SDK output, and rejection of unsafe
 imported diagnostic metadata. The full Go race suite and `go vet` passed. The new
 reporter reproduced the v2 batch report exactly and preserved all 58 original
 artifact hashes. `snapshot-v3` clarifies cause-level string uncertainty versus
-the top-level array; improved live-model completion has not yet been measured.
+the top-level array.
+
+The subsequent [v3 live pilot](evaluation/pilot-v3-2026-10-27.md) accepted 15/15
+responses with no retries, including 6/6 fault-phase responses. Plan coverage,
+post-run ledger validation, cross-batch source/input matching and privacy checks
+passed. All 58 v2 artifact hashes were preserved. The 117 v3 claims remain
+unreviewed; these are completion/workflow checks, not semantic-accuracy tests.

@@ -35,6 +35,13 @@ responses were rejected, so it has not demonstrated usable fault diagnosis for
 that configuration. No retries were substituted. All 51 accepted claims remain
 unreviewed. See the [27 October run record](evaluation/pilot-batch-2026-10-27.md).
 
+A separate v3 batch subsequently accepted all 15 responses on the same snapshots,
+including all six fault-phase answers. That establishes structural completion
+for those calls, not correct diagnosis: all 117 claims remain unreviewed, with
+selected temporal and causal claims needing scrutiny. It is a small development
+set with no new incident injections or held-out evaluation. See the
+[v3 comparison](evaluation/pilot-v3-2026-10-27.md).
+
 Direct GPT/DeepSeek integration is covered by controlled SDK and browser tests.
 Earlier mixed-configuration DeepSeek calls included accepted outputs for each of the five snapshots across retained attempts, with their main observations inspected. The initial final-recovery response was rejected and a revised-prompt retry completed. Some causal hypotheses were weakly supported, and prompt versions/output budgets differed. Those selected successes do not override the later fixed-batch failures above; systematic semantic scoring remains pending. Live GPT inference has not been executed. Model catalogs
 do not guarantee text/JSON compatibility, and direct providers require explicit

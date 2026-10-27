@@ -79,5 +79,10 @@ For a later live check, build the committed v3 executable and create a **new**
 plan and batch using the same case manifest and matched model/context/output
 settings. Preserve the v2 result set, retain every v3 failure, and report
 phase-level completion separately from human claim judgments. Do not overwrite
-old results or change a plan's prompt/build pins. A live v3 improvement has not
-yet been established.
+old results or change a plan's prompt/build pins.
+
+The subsequent [separate v3 pilot](evaluation/pilot-v3-2026-10-27.md) recorded
+15/15 accepted responses, compared with 7/15 for v2 on the same five snapshots.
+That is an observed completion improvement on a development set. The 117 v3
+claims remain unreviewed, with selected temporal/causal statements flagged for
+scrutiny; semantic accuracy and general reliability are not established.

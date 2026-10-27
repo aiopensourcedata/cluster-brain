@@ -20,12 +20,13 @@ Implemented:
 - Verified five-phase case import, fixed configuration/binary run plans, single-slot snapshot invocation and explicit missing/repeated/incompatible result coverage.
 - Sequential batch execution with private synced intent/result ledgers, exclusive runner locks, cancellation, bounded dispatch and conservative crash recovery without automatic retries.
 - First fixed live DeepSeek batch executed: 15/15 slots recorded, seven structurally accepted and eight rejected; all six fault-phase responses rejected. The 51 accepted claims remain unreviewed. See the [run record](../evaluation/pilot-batch-2026-10-27.md).
-- Local output-contract hardening: explicit cause/top-level uncertainty types, a tested cause example, `snapshot-v3`, and allowlisted field/type diagnostics in failed results and offline reports. Live v3 reliability is not yet measured.
+- Local output-contract hardening: explicit cause/top-level uncertainty types, a tested cause example, `snapshot-v3`, and allowlisted field/type diagnostics in failed results and offline reports.
+- Separate fixed live v3 batch: 15/15 accepted responses (6/6 fault phases), no retries and matched v2 source/input hashes. Its 117 claims remain unreviewed; selected temporal/causal statements need scrutiny. See the [comparison](../evaluation/pilot-v3-2026-10-27.md).
 
 Next priorities:
 
 Continue the [reliable investigation roadmap](investigation-roadmap.md) with
-a separate fixed v3 check, independent review/repetitions, live-phase model capture, extension of the incident harness, and comparable
+independent review/repetitions, live-phase model capture, extension of the incident harness, and comparable
 baselines with independent annotation.
 
 Durable history, OIDC/namespace-scoped authorization, and additional integrations
