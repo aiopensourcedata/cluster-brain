@@ -18,6 +18,8 @@ func TestRunnerRequiresExplicitContextKubeconfigAndMutationConsent(t *testing.T)
 		{},
 		{"-kubeconfig", "/nonexistent", "-context", "production", "-image", "app:test", "-out", "not-created", "-allow-mutations"},
 		{"-kubeconfig", "/nonexistent", "-context", "kind-cluster-brain-test", "-image", "app:test", "-out", "not-created"},
+		{"-kubeconfig", "/nonexistent", "-context", "kind-cluster-brain-test", "-image", "app:test", "-out", "not-created", "-allow-mutations", "-repetitions", "0"},
+		{"-kubeconfig", "/nonexistent", "-context", "kind-cluster-brain-test", "-image", "app:test", "-out", "not-created", "-allow-mutations", "-repetitions", "13"},
 	} {
 		if err := run(context.Background(), args, &bytes.Buffer{}); err == nil {
 			t.Fatal("unsafe CLI accepted", args)

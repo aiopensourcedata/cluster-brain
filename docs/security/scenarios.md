@@ -36,6 +36,14 @@ not replace/adopt test resources during a run. Replacement or ownership changes
 cause refusal rather than broad cleanup. Cancellation uses a separate bounded
 cleanup context; unavailable APIs/finalizers can require manual cleanup.
 
+`-repetitions` reuses this boundary sequentially. Each lifecycle creates a new
+namespace and observer credentials; cleanup must complete before the next run.
+The series rejects reused run/namespace identities and runtime-image drift,
+stops on failure, and never retries an uncertain injection. Its plan and summary
+are controller-only files, not model context. A killed series is not resumed;
+inspect retained identities and any leftover namespace before a separate new
+series. No additional Kubernetes permissions or fault types are introduced.
+
 Private expected outcomes never enter the observer's input. Evidence files can
 contain sensitive operational context despite redaction. No provider is called,
 no admin/observer credential is stored, and there are no automatic artifact

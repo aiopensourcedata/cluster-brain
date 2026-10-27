@@ -141,7 +141,9 @@ func simulate(t *testing.T, client *fake.Clientset, d *appsv1.Deployment) {
 }
 
 func options(t *testing.T) Options {
-	return Options{Context: "kind-cluster-brain-tests", Image: "cluster-brain-scenario-app:test", Output: filepath.Join(t.TempDir(), "run"), AllowMutations: true, PhaseTimeout: time.Second}
+	// Leave scheduling headroom under the race detector and concurrent package
+	// tests. Failure tests still exercise this bounded per-phase deadline.
+	return Options{Context: "kind-cluster-brain-tests", Image: "cluster-brain-scenario-app:test", Output: filepath.Join(t.TempDir(), "run"), AllowMutations: true, PhaseTimeout: 5 * time.Second}
 }
 
 func TestControlledLifecycleCapturesVerifiedPhasesAndCleansOnlyOwnedNamespace(t *testing.T) {

@@ -22,6 +22,7 @@ Implemented:
 - First fixed live DeepSeek batch executed: 15/15 slots recorded, seven structurally accepted and eight rejected; all six fault-phase responses rejected. The 51 accepted claims remain unreviewed. See the [run record](../evaluation/pilot-batch-2026-10-27.md).
 - Local output-contract hardening: explicit cause/top-level uncertainty types, a tested cause example, `snapshot-v3`, and allowlisted field/type diagnostics in failed results and offline reports.
 - Separate fixed live v3 batch: 15/15 accepted responses (6/6 fault phases), no retries and matched v2 source/input hashes. Its 117 claims remain unreviewed; selected temporal/causal statements need scrutiny. See the [comparison](../evaluation/pilot-v3-2026-10-27.md).
+- Bounded scenario repetitions recreate workloads in distinct namespaces, require successful cleanup between runs, reject identity/image drift and retain per-run evidence plus a series summary. Controlled client tests cover success, stop conditions and existing-output refusal; a live repeated series is the next check.
 
 Next priorities:
 

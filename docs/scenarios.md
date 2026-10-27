@@ -10,6 +10,64 @@ Broader applications, live model investigations, workload generation, and
 adapter integration are remaining work. The dashboard's Kubernetes client remains
 read-only; this separate command owns test-only mutations.
 
+## Fresh repeated captures
+
+Use `-repetitions 3` with the same explicit cluster/image/consent flags to run
+three fresh workload lifecycles sequentially:
+
+```sh
+./bin/scenarios \
+  -kubeconfig /tmp/cluster-brain-scenarios.kubeconfig \
+  -context kind-cluster-brain-scenarios \
+  -image cluster-brain-scenario-app:local -pull-never \
+  -out artifacts/scenarios/series-001 -repetitions 3 -allow-mutations
+```
+
+The root must not exist. Values 2–12 create `series-plan.json`,
+`series-report.json` (`cluster-brain/scenario-series/v1`) and separate
+`run-001/`, `run-002/`, etc. directories with the normal per-run artifacts.
+The default `-repetitions 1` keeps the original single-run directory layout.
+
+The requested run count is saved before mutations. Each new run has a different
+namespace, namespace UID and run ID, and a newly created workload. The previous
+run must verify all phases and delete its namespace before another starts. The
+runtime image ID must stay constant across runs. Any failed run/cleanup,
+identity reuse, incomplete phase or image drift stops the series without retry.
+Successful child reports remain intact when a later run or series check fails.
+The summary embeds the returned child reports and their relative report paths;
+early failures can leave an intended child report path absent.
+
+This is **not** the same as repeating model responses on saved snapshots.
+Three successful runs produce 15 fresh phase captures and six fault injections
+of the existing two types. They still share one cluster, fixture and fixed phase
+order; distinct workload identities do not prove statistical independence or
+generalization to other environments. No model is called or scored.
+
+Import explicitly selected successful runs using the existing manifest tool:
+
+```sh
+./bin/investigation case-manifest \
+  -root artifacts/scenarios/series-001 \
+  -report run-001/report.json \
+  -report run-002/report.json \
+  -report run-003/report.json \
+  -out artifacts/evaluations/fresh-cases.json
+```
+
+The manifest keeps three controller-run groups rather than merging the 15
+snapshots into one incident or inventing 15 independent incidents. It rechecks
+the child reports and coarse evidence; a successful series summary alone is
+not enough to import a case. Keep summaries/expectations outside model input.
+
+Series execution is deliberately not resumable: an existing output root is
+refused before any new mutation. On a forced process kill, `series-plan.json`
+and completed child artifacts remain, but `series-report.json` can be absent
+and the active namespace can remain. Inspect ownership/UIDs and clean up as
+described below before starting a separate new series. No finalizers or shared
+resources are force-deleted. The series has per-run setup/phase/cleanup bounds,
+not an additional global deadline. Build from a committed clean checkout for
+new captures where possible; every child records its own build provenance.
+
 ## Build and run
 
 Use a disposable cluster with a `kind-cluster-brain-*` context and loopback HTTPS

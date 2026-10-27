@@ -31,6 +31,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	f.SetOutput(io.Discard)
 	path := f.String("kubeconfig", "", "explicit disposable-cluster kubeconfig")
 	o := scenarios.Options{}
+	repetitions := f.Int("repetitions", 1, "fresh workload runs, 1–12; values above one create a private series directory")
 	f.StringVar(&o.Context, "context", "", "dedicated kind-cluster-brain-* context")
 	f.StringVar(&o.Image, "image", "", "scenario-app image digest or explicit tag")
 	f.StringVar(&o.Output, "out", "", "new private output directory")
@@ -45,6 +46,9 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	if err := o.Validate(); err != nil {
 		return err
+	}
+	if *repetitions < 1 || *repetitions > scenarios.MaxRepetitions {
+		return errors.New("repetitions must be 1–12")
 	}
 	loading := &clientcmd.ClientConfigLoadingRules{ExplicitPath: *path}
 	cfg, err := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(loading, &clientcmd.ConfigOverrides{CurrentContext: o.Context}).ClientConfig()
@@ -65,6 +69,13 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return errors.New("could not create scenario controller client")
 	}
 	runner := scenarios.Runner{Admin: admin, Reader: scenarios.TokenReader(admin, cfg)}
+	if *repetitions > 1 {
+		report, err := runner.RunSeries(ctx, o, *repetitions)
+		if report.SchemaVersion != "" {
+			fmt.Fprintf(out, "Scenario series: %s; %d/%d completed runs; results %s/series-report.json\n", report.Outcome, report.CompletedRuns, report.Repetitions, o.Output)
+		}
+		return err
+	}
 	report, err := runner.Run(ctx, o)
 	if report.RunID != "" {
 		fmt.Fprintf(out, "Scenario run %s: %s; cleanup %s; results %s/report.json\n", report.RunID, report.Outcome, report.Cleanup, o.Output)
