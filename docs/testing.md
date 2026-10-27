@@ -198,3 +198,10 @@ responses with no retries, including 6/6 fault-phase responses. Plan coverage,
 post-run ledger validation, cross-batch source/input matching and privacy checks
 passed. All 58 v2 artifact hashes were preserved. The 117 v3 claims remain
 unreviewed; these are completion/workflow checks, not semantic-accuracy tests.
+
+The subsequent repeated-capture workflow passed controlled-client tests, the full
+race suite and `go vet`. Clean-build live verification completed three new
+workload lifecycles on Kubernetes 1.34.0: 15 verified captures, six injections,
+constant runtime image, distinct identities and successful namespace cleanup.
+All 15 bundles passed offline inspection/import; the new v3 plan passed dry-run
+with no model calls. See the [record](evaluation/fresh-series-2026-10-27.md).

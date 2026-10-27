@@ -206,3 +206,11 @@ accuracy was measured. Raw local artifacts remain private and are not committed.
 An earlier bootstrap failed allocating a systemd inotify object. After the host
 limits were raised by the operator, the test cluster booted successfully. The
 runner never changes host limits or removes existing clusters.
+
+A subsequent clean-build three-run series on 27 October verified all 15 phases
+and six new injections, with distinct run/namespace identities, a constant runtime
+image and successful cleanup before each next run. The same Ready node and five
+pre-existing namespace identities remained afterward. All bundles passed offline
+inspection and manifest import as three groups. A separate one-response-per-case
+v3 plan passed dry-run; no AI was called. See the
+[fresh-capture record](evaluation/fresh-series-2026-10-27.md) for limits and paths.

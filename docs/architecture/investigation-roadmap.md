@@ -164,6 +164,12 @@ development-set completion result; its 117 claims remain unreviewed. Selected
 temporal/causal statements need scrutiny. The old rejected bodies do not establish
 their precise format error, and general diagnostic reliability remains unproven.
 
+Three [fresh workload lifecycles](../evaluation/fresh-series-2026-10-27.md) then
+verified 15 new phase captures and six injections using clean controller builds.
+Distinct namespace identities and cleanup were checked, while all runs still
+share one fixture/cluster and two fault types. The separate 15-case, one-response
+v3 plan has only passed dry-run; no model or human-review result is inferred.
+
 ## 6. Comparisons, validation, and open artifacts
 
 Add adapters for rules-only, fixed-context, existing retrieval, and the proposed
