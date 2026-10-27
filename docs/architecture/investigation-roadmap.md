@@ -144,11 +144,16 @@ and incompatible slots without relabeling historical attempts. Expectations stay
 outside model context. A [resumable sequential runner](../batch-runner.md) now
 records durable intents and retains results, skips failed/uncertain slots and
 recovers validated results saved before an interrupted finish record. Independent
-annotations and broader case-level ground truth remain needed. Next,
-run a consistently configured batch and independent incident repetitions, add
-live-phase retrieval capture and broader faults/applications, and implement the
-comparisons and semantic review described below. No additional paid inference is
-needed to create manifests or report coverage.
+annotations and broader case-level ground truth remain needed.
+
+The [first fixed live batch](../evaluation/pilot-batch-2026-10-27.md) recorded all
+15 slots: seven accepted assessments and eight structural validation failures,
+including all six fault-phase responses. None of its 51 accepted claims have
+independent review. Investigate output-contract reliability before additional
+comparative runs; preserve this batch unchanged. Then add independent incident
+repetitions, live-phase retrieval capture, broader faults/applications and the
+comparisons below. No additional paid inference is needed to inspect the saved
+results or develop local contract tests.
 
 ## 6. Comparisons, validation, and open artifacts
 

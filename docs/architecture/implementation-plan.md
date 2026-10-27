@@ -19,11 +19,12 @@ Implemented:
 - Private claim-review templates, immutable interpretation binding and separate human-review summaries with disagreement counts.
 - Verified five-phase case import, fixed configuration/binary run plans, single-slot snapshot invocation and explicit missing/repeated/incompatible result coverage.
 - Sequential batch execution with private synced intent/result ledgers, exclusive runner locks, cancellation, bounded dispatch and conservative crash recovery without automatic retries.
+- First fixed live DeepSeek batch executed: 15/15 slots recorded, seven structurally accepted and eight rejected; all six fault-phase responses rejected. The 51 accepted claims remain unreviewed. See the [run record](../evaluation/pilot-batch-2026-10-27.md).
 
 Next priorities:
 
 Continue the [reliable investigation roadmap](investigation-roadmap.md) with
-independent planned repetitions, live-phase model capture, extension of the incident harness, and comparable
+output-contract reliability, independent review/repetitions, live-phase model capture, extension of the incident harness, and comparable
 baselines with independent annotation.
 
 Durable history, OIDC/namespace-scoped authorization, and additional integrations

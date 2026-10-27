@@ -186,3 +186,14 @@ This verifies the annotation plumbing without fabricating expert judgments.
 Regression tests cover stale/altered claims, preserved causal/global uncertainty,
 unknown evidence, duplicate reviewers, disagreements, ambiguous verdict fields,
 private output and refusal to create reports from invalid annotations.
+
+## First fixed live batch
+
+On 27 October 2026, the frozen DeepSeek plan recorded all 15 slots in one
+configuration: seven accepted assessments and eight structural validation
+failures. All six fault-phase responses were rejected; the accepted responses
+were baseline/recovery assessments. No slots were retried or left missing.
+The new template contains 51 claims, all still unreviewed. See the
+[complete run record](evaluation/pilot-batch-2026-10-27.md) for phase-level
+outcomes, executed checks and limitations. This later batch remains separate
+from the earlier 18-attempt mixed-configuration history.

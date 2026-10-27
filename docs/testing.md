@@ -177,3 +177,11 @@ Related investigations are tested end-to-end through the HTTP/SSE boundary with 
 Current metrics collection is covered with Kubernetes test clients, HTTP integration tests and browser fixtures. A live Metrics Server installation has not yet been verified.
 
 NetworkPolicy enforcement, an in-cluster Ollama deployment, TLS gateways, other Kubernetes versions, and large-cluster performance have not been verified. Small-model answers can omit citations or misinterpret evidence; citation validation does not establish semantic correctness.
+
+On 27 October 2026, the first fixed live DeepSeek snapshot batch recorded all
+15 planned slots: seven accepted assessments and eight output-contract failures.
+All six fault-phase responses were rejected. Coverage validation, report/review
+template generation and a post-run ledger dry run passed; 51 accepted claims
+remain unreviewed. This is distinct from the earlier mixed-configuration smoke
+calls and from controlled SDK/process-kill tests. See the
+[run record](evaluation/pilot-batch-2026-10-27.md).

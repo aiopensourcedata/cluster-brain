@@ -29,7 +29,13 @@ known routed-model identity, or automatic semantic scoring. It does not inherit
 the dashboard's AI-disabled flag or provider configuration: local invocation and
 explicit sharing consent are separate operator decisions.
 
+The first fixed 15-slot DeepSeek batch subsequently recorded seven accepted
+assessments and eight structural validation failures. All six fault-phase
+responses were rejected, so it has not demonstrated usable fault diagnosis for
+that configuration. No retries were substituted. All 51 accepted claims remain
+unreviewed. See the [27 October run record](evaluation/pilot-batch-2026-10-27.md).
+
 Direct GPT/DeepSeek integration is covered by controlled SDK and browser tests.
-Live DeepSeek results now include the baseline and three incident/recovery snapshots with their main observations manually checked; the initial final-recovery response was rejected for an invalid assessment and a subsequent revised-prompt retry completed with supported Ready observations and no causes. Each of the five snapshots now has an accepted interpretation across attempts. Some earlier causal hypotheses were weakly supported, and prompt versions/output budgets differ; repeated validation and systematic semantic scoring remain pending. Live GPT inference has not been executed. Model catalogs
+Earlier mixed-configuration DeepSeek calls included accepted outputs for each of the five snapshots across retained attempts, with their main observations inspected. The initial final-recovery response was rejected and a revised-prompt retry completed. Some causal hypotheses were weakly supported, and prompt versions/output budgets differed. Those selected successes do not override the later fixed-batch failures above; systematic semantic scoring remains pending. Live GPT inference has not been executed. Model catalogs
 do not guarantee text/JSON compatibility, and direct providers require explicit
 paid consent; no monetary spending limit is enforced by Cluster Brain.
