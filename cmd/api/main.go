@@ -57,6 +57,9 @@ func run() error {
 	if os.Getenv("CB_TLS_CERTIFICATE_TRACKING_ENABLED") == "true" {
 		store.EnableTLSCertificateTracking()
 	}
+	if os.Getenv("CB_CERT_MANAGER_CERTIFICATES_ENABLED") == "true" {
+		store.EnableCertManagerCertificateTracking()
+	}
 	registry := &tools.Registry{Store: store, LogsEnabled: os.Getenv("CB_LOGS_ENABLED") == "true"}
 	if registry.LogsEnabled {
 		reader, err := cluster.NewLogs(cfg, token, os.Getenv("CB_AI_API_KEY"))

@@ -56,5 +56,50 @@ func tlsCertificateFindings(objects []*unstructured.Unstructured, now time.Time)
 			NextSteps: []string{"Renew the certificate through its configured certificate management workflow.", "Confirm the consuming Ingress or workload has received the renewed certificate."},
 		})
 	}
+	for _, certificate := range objects {
+		if certificate.GetKind() != "Certificate" || certificate.GetDeletionTimestamp() != nil {
+			continue
+		}
+		resource := cluster.Summary(certificate)
+		readyCondition := ""
+		for _, condition := range resource.Conditions {
+			if condition.Type == "Ready" {
+				readyCondition = condition.Status
+				if condition.Status == "False" {
+					out = append(out, Finding{
+						ID:   cluster.ID("Certificate", certificate.GetNamespace(), certificate.GetName()) + "/cert_manager_certificate_not_ready",
+						Code: "cert_manager_certificate_not_ready", Severity: "warning", Title: "cert-manager Certificate is not Ready",
+						Resource: resource, Evidence: Evidence{Field: "status.conditions.Ready", Value: "False; reason: " + condition.Reason},
+						NextSteps: []string{"Inspect cert-manager events and issuer status to find why issuance or renewal is not complete."},
+					})
+				}
+			}
+		}
+		expiryText, found, _ := unstructured.NestedString(certificate.Object, "status", "notAfter")
+		if !found {
+			continue
+		}
+		expiry, err := time.Parse(time.RFC3339, expiryText)
+		if err != nil || expiry.Sub(now) > tlsExpiryNoticeWindow {
+			continue
+		}
+		remaining := expiry.Sub(now)
+		severity, code, title := "warning", "cert_manager_certificate_expiring", "cert-manager Certificate expires within 30 days"
+		value := fmt.Sprintf("expires at %s (%d days remaining)", expiry.UTC().Format(time.RFC3339), int(remaining.Hours()/24))
+		if remaining <= 0 {
+			severity, code, title = "critical", "cert_manager_certificate_expired", "cert-manager Certificate has expired"
+			value = "expired at " + expiry.UTC().Format(time.RFC3339)
+		}
+		if readyCondition == "False" && remaining <= 0 {
+			severity = "critical"
+		}
+		out = append(out, Finding{
+			ID:   cluster.ID("Certificate", certificate.GetNamespace(), certificate.GetName()) + "/" + code,
+			Code: code, Severity: severity, Title: title, Resource: resource,
+			Evidence:  Evidence{Field: "status.notAfter", Value: value},
+			Details:   []FindingDetail{{Field: "status.notAfter", Value: expiry.UTC().Format(time.RFC3339)}},
+			NextSteps: []string{"Review the configured cert-manager issuer and renewal conditions.", "Confirm the issued certificate is propagated to its consuming Secret and workload."},
+		})
+	}
 	return out
 }

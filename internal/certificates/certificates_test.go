@@ -64,3 +64,25 @@ func TestSanitizeSecretIgnoresNonTLSAndMissingCertificate(t *testing.T) {
 		t.Fatal("missing certificate status was not retained")
 	}
 }
+
+func TestSanitizeCertificateDropsSpecAndFreeTextStatus(t *testing.T) {
+	certificate := &unstructured.Unstructured{Object: map[string]interface{}{
+		"apiVersion": "cert-manager.io/v1", "kind": "Certificate",
+		"metadata": map[string]interface{}{"name": "edge", "namespace": "apps", "annotations": map[string]interface{}{"sensitive": "ANNOTATION-SENTINEL"}},
+		"spec":     map[string]interface{}{"dnsNames": []interface{}{"private.example"}, "secretName": "edge-key"},
+		"status":   map[string]interface{}{"notAfter": "2026-11-01T00:00:00Z", "conditions": []interface{}{map[string]interface{}{"type": "Ready", "status": "False", "reason": "Pending", "message": "PRIVATE-STATUS-SENTINEL"}}},
+	}}
+	got, ok := SanitizeCertificate(certificate)
+	if !ok {
+		t.Fatal("certificate was not sanitized")
+	}
+	raw, _ := got.MarshalJSON()
+	for _, secret := range []string{"spec", "private.example", "edge-key", "ANNOTATION-SENTINEL", "PRIVATE-STATUS-SENTINEL"} {
+		if strings.Contains(string(raw), secret) {
+			t.Fatalf("unapproved field retained: %s", secret)
+		}
+	}
+	if expiry, found, _ := unstructured.NestedString(got.Object, "status", "notAfter"); !found || expiry != "2026-11-01T00:00:00Z" {
+		t.Fatalf("expiry not retained: %q", expiry)
+	}
+}

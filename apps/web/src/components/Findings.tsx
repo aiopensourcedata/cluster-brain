@@ -44,12 +44,13 @@ export function HealthFindings({
                   </Badge>
                   <strong>{finding.title}</strong>
                 </div>
-                {finding.resource.kind === "Secret" ? (
+                {finding.resource.kind === "Secret" ||
+                finding.resource.kind === "Certificate" ? (
                   <p className="muted">
                     {finding.resource.namespace
                       ? `${finding.resource.namespace}/`
                       : ""}
-                    {finding.resource.name} · TLS certificate metadata only
+                    {finding.resource.name} · certificate status metadata only
                   </p>
                 ) : (
                   <Button

@@ -18,6 +18,11 @@ rules:
     resources: [secrets]
     verbs: [get, list, watch]
   {{- end }}
+  {{- if (.Values.features.certManagerCertificates | default false) }}
+  - apiGroups: [cert-manager.io]
+    resources: [certificates]
+    verbs: [get, list, watch]
+  {{- end }}
   - apiGroups: ['']
     resources: [nodes, namespaces, pods, services, events, resourcequotas, limitranges, persistentvolumeclaims, persistentvolumes]
     verbs: [get, list, watch]

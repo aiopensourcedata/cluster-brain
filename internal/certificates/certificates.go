@@ -12,6 +12,46 @@ import (
 
 const trackingField = "clusterBrainTLS"
 
+// SanitizeCertificate keeps only identity and the expiry/readiness fields used
+// by findings. It deliberately drops spec, annotations, and condition messages.
+func SanitizeCertificate(certificate *unstructured.Unstructured) (*unstructured.Unstructured, bool) {
+	if certificate == nil {
+		return nil, false
+	}
+	redacted := &unstructured.Unstructured{Object: map[string]interface{}{}}
+	redacted.SetAPIVersion(certificate.GetAPIVersion())
+	redacted.SetKind("Certificate")
+	redacted.SetName(certificate.GetName())
+	redacted.SetNamespace(certificate.GetNamespace())
+	redacted.SetUID(certificate.GetUID())
+	redacted.SetResourceVersion(certificate.GetResourceVersion())
+	redacted.SetCreationTimestamp(certificate.GetCreationTimestamp())
+	status := map[string]interface{}{}
+	if notAfter, found, _ := unstructured.NestedString(certificate.Object, "status", "notAfter"); found {
+		status["notAfter"] = notAfter
+	}
+	conditions, _, _ := unstructured.NestedSlice(certificate.Object, "status", "conditions")
+	safeConditions := []interface{}{}
+	for _, raw := range conditions {
+		condition, ok := raw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		typeName := stringField(condition["type"])
+		if typeName != "Ready" {
+			continue
+		}
+		safeConditions = append(safeConditions, map[string]interface{}{
+			"type": typeName, "status": stringField(condition["status"]), "reason": stringField(condition["reason"]),
+		})
+	}
+	if len(safeConditions) > 0 {
+		status["conditions"] = safeConditions
+	}
+	redacted.Object["status"] = status
+	return redacted, true
+}
+
 // SanitizeSecret returns only metadata and parsed certificate validity fields.
 // Secret data, annotations, labels, and all unrecognized fields are discarded.
 func SanitizeSecret(secret *unstructured.Unstructured) (*unstructured.Unstructured, bool) {

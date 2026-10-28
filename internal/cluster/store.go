@@ -3,6 +3,7 @@ package cluster
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"sync"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/aiopensourcedata/cluster-brain/internal/certificates"
 	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic"
@@ -52,12 +55,14 @@ type Store struct {
 	objects                map[string]*unstructured.Unstructured
 	informers              map[string]cache.SharedIndexInformer
 	watchErrors            map[string]string
+	optionalInformers      map[string]bool
 	tlsCertificateTracking bool
+	certManagerTracking    bool
 	expectedInformers      int
 }
 
 func New() *Store {
-	return &Store{objects: map[string]*unstructured.Unstructured{}, informers: map[string]cache.SharedIndexInformer{}, watchErrors: map[string]string{}, expectedInformers: len(Definitions)}
+	return &Store{objects: map[string]*unstructured.Unstructured{}, informers: map[string]cache.SharedIndexInformer{}, watchErrors: map[string]string{}, optionalInformers: map[string]bool{}, expectedInformers: len(Definitions)}
 }
 func (s *Store) EnableTLSCertificateTracking() {
 	s.mu.Lock()
@@ -65,6 +70,13 @@ func (s *Store) EnableTLSCertificateTracking() {
 	if !s.tlsCertificateTracking {
 		s.tlsCertificateTracking = true
 		s.expectedInformers++
+	}
+}
+func (s *Store) EnableCertManagerCertificateTracking() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.certManagerTracking {
+		s.certManagerTracking = true
 	}
 }
 func ID(kind, ns, name string) string { return kind + "/" + ns + "/" + name }
@@ -79,6 +91,8 @@ func (s *Store) Upsert(kind string, u *unstructured.Unstructured) {
 			s.mu.Unlock()
 			return
 		}
+	} else if kind == "Certificate" {
+		c, _ = certificates.SanitizeCertificate(c)
 	}
 	c.SetKind(kind)
 	s.mu.Lock()
@@ -99,10 +113,25 @@ func (s *Store) Run(ctx context.Context, client dynamic.Interface) {
 	factory := dynamicinformer.NewDynamicSharedInformerFactory(client, 0)
 	s.mu.RLock()
 	enabled := s.tlsCertificateTracking
+	certManagerEnabled := s.certManagerTracking
 	s.mu.RUnlock()
 	definitions := Definitions
 	if enabled {
 		definitions = append(append([]Definition{}, Definitions...), Definition{"Secret", schema.GroupVersionResource{Version: "v1", Resource: "secrets"}})
+	}
+	if certManagerEnabled {
+		ctxWithTimeout, cancel := context.WithTimeout(ctx, 5*time.Second)
+		crd, err := client.Resource(schema.GroupVersionResource{Group: "apiextensions.k8s.io", Version: "v1", Resource: "customresourcedefinitions"}).Get(ctxWithTimeout, "certificates.cert-manager.io", metav1.GetOptions{})
+		cancel()
+		if err == nil && established(crd) {
+			definitions = append(append([]Definition{}, definitions...), Definition{"Certificate", schema.GroupVersionResource{Group: "cert-manager.io", Version: "v1", Resource: "certificates"}})
+		} else {
+			s.mu.Lock()
+			if err != nil && !apierrors.IsNotFound(err) {
+				s.watchErrors["Certificate"] = time.Now().UTC().Format(time.RFC3339)
+			}
+			s.mu.Unlock()
+		}
 	}
 	for _, d := range definitions {
 		kind := d.Kind
@@ -111,9 +140,25 @@ func (s *Store) Run(ctx context.Context, client dynamic.Interface) {
 			if err := inf.SetTransform(func(obj interface{}) (interface{}, error) {
 				secret, ok := obj.(*unstructured.Unstructured)
 				if !ok {
-					return obj, nil
+					return nil, errors.New("unexpected Secret object type")
 				}
 				redacted, _ := certificates.SanitizeSecret(secret)
+				return redacted, nil
+			}); err != nil {
+				s.mu.Lock()
+				s.watchErrors[kind] = time.Now().UTC().Format(time.RFC3339)
+				s.mu.Unlock()
+				factory.Shutdown()
+				return
+			}
+		}
+		if kind == "Certificate" {
+			if err := inf.SetTransform(func(obj interface{}) (interface{}, error) {
+				certificate, ok := obj.(*unstructured.Unstructured)
+				if !ok {
+					return nil, errors.New("unexpected Certificate object type")
+				}
+				redacted, _ := certificates.SanitizeCertificate(certificate)
 				return redacted, nil
 			}); err != nil {
 				s.mu.Lock()
@@ -135,22 +180,41 @@ func (s *Store) Run(ctx context.Context, client dynamic.Interface) {
 		})
 		s.mu.Lock()
 		s.informers[kind] = inf
+		if kind == "Certificate" {
+			s.optionalInformers[kind] = true
+		}
 		s.mu.Unlock()
 	}
 	factory.Start(ctx.Done())
 	<-ctx.Done()
 	factory.Shutdown()
 }
+
+func established(crd *unstructured.Unstructured) bool {
+	conditions, _, _ := unstructured.NestedSlice(crd.Object, "status", "conditions")
+	for _, raw := range conditions {
+		condition, ok := raw.(map[string]interface{})
+		if ok && condition["type"] == "Established" && condition["status"] == "True" {
+			return true
+		}
+	}
+	return false
+}
 func (s *Store) SyncStatus() (bool, map[string]bool, map[string]string) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	states := map[string]bool{}
 	warnings := map[string]string{}
-	ready := len(s.informers) == s.expectedInformers && s.expectedInformers > 0
+	ready := s.expectedInformers > 0
+	requiredInformers := 0
 	for k, inf := range s.informers {
 		states[k] = inf.HasSynced()
-		ready = ready && states[k]
+		if !s.optionalInformers[k] {
+			requiredInformers++
+			ready = ready && states[k]
+		}
 	}
+	ready = ready && requiredInformers == s.expectedInformers
 	for k, v := range s.watchErrors {
 		warnings[k] = v
 	}
@@ -301,6 +365,13 @@ func Summary(u *unstructured.Unstructured) inventory.Resource {
 			}
 			if ok && condition["type"] == "Terminating" && condition["status"] == "True" {
 				r.Status = "Terminating"
+			}
+		}
+	case "Certificate":
+		r.Status = "Unknown"
+		for _, condition := range r.Conditions {
+			if condition.Type == "Ready" {
+				r.Status = condition.Status
 			}
 		}
 	default:

@@ -489,3 +489,22 @@ func TestTLSCertificateExpiryFindings(t *testing.T) {
 		})
 	}
 }
+
+func TestCertManagerFindingsUseSanitizedExpiryAndReadiness(t *testing.T) {
+	now := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
+	certificate := object("Certificate", "edge", map[string]interface{}{
+		"notAfter":   now.Add(10 * 24 * time.Hour).Format(time.RFC3339),
+		"conditions": []interface{}{map[string]interface{}{"type": "Ready", "status": "False", "reason": "IssuerUnavailable"}},
+	})
+	items := Scan([]*unstructured.Unstructured{certificate}, nil, now)
+	if len(items) != 2 {
+		t.Fatalf("expected expiry and readiness findings, got %+v", items)
+	}
+	codes := map[string]bool{}
+	for _, item := range items {
+		codes[item.Code] = true
+	}
+	if !codes["cert_manager_certificate_expiring"] || !codes["cert_manager_certificate_not_ready"] {
+		t.Fatalf("missing cert-manager findings: %+v", items)
+	}
+}

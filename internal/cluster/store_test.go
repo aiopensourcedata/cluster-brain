@@ -187,6 +187,66 @@ func TestTLSSecretInformerCachesOnlySanitizedCertificateMetadata(t *testing.T) {
 	}
 }
 
+func TestCertManagerInformerStartsOnlyForEstablishedCRDAndCachesSafeStatus(t *testing.T) {
+	lists := map[schema.GroupVersionResource]string{}
+	for _, d := range Definitions {
+		lists[d.GVR] = d.Kind + "List"
+	}
+	crdGVR := schema.GroupVersionResource{Group: "apiextensions.k8s.io", Version: "v1", Resource: "customresourcedefinitions"}
+	certGVR := schema.GroupVersionResource{Group: "cert-manager.io", Version: "v1", Resource: "certificates"}
+	lists[certGVR] = "CertificateList"
+	client := fake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), lists)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	crd := &unstructured.Unstructured{Object: map[string]interface{}{"apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition", "metadata": map[string]interface{}{"name": "certificates.cert-manager.io"}, "status": map[string]interface{}{"conditions": []interface{}{map[string]interface{}{"type": "Established", "status": "True"}}}}}
+	if _, err := client.Resource(crdGVR).Create(ctx, crd, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	certificate := &unstructured.Unstructured{Object: map[string]interface{}{"apiVersion": "cert-manager.io/v1", "kind": "Certificate", "metadata": map[string]interface{}{"name": "edge", "namespace": "team", "annotations": map[string]interface{}{"secret": "ANNOTATION-SENTINEL"}}, "spec": map[string]interface{}{"dnsNames": []interface{}{"SENSITIVE-DNS-SENTINEL"}}, "status": map[string]interface{}{"notAfter": "2026-11-01T00:00:00Z", "conditions": []interface{}{map[string]interface{}{"type": "Ready", "status": "True", "reason": "Issued", "message": "STATUS-MESSAGE-SENTINEL"}}}}}
+	if _, err := client.Resource(certGVR).Namespace("team").Create(ctx, certificate, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	store := New()
+	store.EnableCertManagerCertificateTracking()
+	done := make(chan struct{})
+	go func() { store.Run(ctx, client); close(done) }()
+	defer func() { cancel(); <-done }()
+	waitFor(t, func() bool {
+		ready, _, _ := store.SyncStatus()
+		_, found := store.Get("Certificate", "team", "edge")
+		return ready && found
+	})
+	current, _ := store.Get("Certificate", "team", "edge")
+	raw, _ := json.Marshal(current.Object)
+	for _, sensitive := range []string{"spec", "ANNOTATION-SENTINEL", "SENSITIVE-DNS-SENTINEL", "STATUS-MESSAGE-SENTINEL"} {
+		if strings.Contains(string(raw), sensitive) {
+			t.Fatalf("sensitive Certificate field retained: %s", sensitive)
+		}
+	}
+	if expiry, found, _ := unstructured.NestedString(current.Object, "status", "notAfter"); !found || expiry != "2026-11-01T00:00:00Z" {
+		t.Fatalf("sanitized expiry missing: %q", expiry)
+	}
+}
+
+func TestMissingCertManagerCRDDoesNotBlockCoreReadiness(t *testing.T) {
+	lists := map[schema.GroupVersionResource]string{}
+	for _, d := range Definitions {
+		lists[d.GVR] = d.Kind + "List"
+	}
+	client := fake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), lists)
+	store := New()
+	store.EnableCertManagerCertificateTracking()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { store.Run(ctx, client); close(done) }()
+	defer func() { cancel(); <-done }()
+	waitFor(t, func() bool { ready, _, _ := store.SyncStatus(); return ready })
+	_, states, _ := store.SyncStatus()
+	if _, exists := states["Certificate"]; exists {
+		t.Fatal("missing cert-manager CRD should not start an informer")
+	}
+}
+
 func waitFor(t *testing.T, f func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
