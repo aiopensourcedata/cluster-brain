@@ -8,7 +8,7 @@ The chart grants only `get`, `list`, `watch` on:
 | apps | deployments, replicasets, statefulsets, daemonsets |
 | batch | jobs, cronjobs |
 | policy | poddisruptionbudgets |
-| networking.k8s.io | ingresses |
+| networking.k8s.io | ingresses, networkpolicies |
 | discovery.k8s.io | endpointslices |
 | storage.k8s.io | storageclasses, volumeattachments |
 

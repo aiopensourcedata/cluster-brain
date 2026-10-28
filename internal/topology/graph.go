@@ -31,7 +31,7 @@ func Build(objects []*unstructured.Unstructured) Graph { return build(objects, 5
 func Confirmed(objects []*unstructured.Unstructured) Graph { return build(objects, 5000, 10000, true) }
 
 func build(objects []*unstructured.Unstructured, nodeLimit, edgeLimit int, confirmedOnly bool) Graph {
-	g := Graph{Nodes: []inventory.Resource{}, Edges: []Edge{}, Notice: fmt.Sprintf("Kubernetes relationships do not prove application traffic. Reference targets may be absent. Selector matches, when included, are inferred. Graph limited to %d nodes and %d edges.", nodeLimit, edgeLimit)}
+	g := Graph{Nodes: []inventory.Resource{}, Edges: []Edge{}, Notice: fmt.Sprintf("Kubernetes relationships do not prove application traffic. NetworkPolicy edges show matching in-cluster Pod allow rules; IPBlock peers and effective reachability are not computed. Other policies and CNI enforcement can change traffic, so no edge does not mean traffic is denied. Reference targets may be absent. Selector matches are inferred. Graph limited to %d nodes and %d edges.", nodeLimit, edgeLimit)}
 	uids := map[string]*unstructured.Unstructured{}
 	objectsByID := map[string]*unstructured.Unstructured{}
 	nodes := map[string]bool{}
@@ -221,6 +221,13 @@ func build(objects []*unstructured.Unstructured, nodeLimit, edgeLimit int, confi
 				}
 			})
 		}
+	}
+	if !confirmedOnly {
+		policyEdges, truncated := networkPolicyEdges(objects, nodes)
+		for _, edge := range policyEdges {
+			add(edge.Source, edge.Target, edge.Evidence, edge.Confidence)
+		}
+		g.Truncated = g.Truncated || truncated
 	}
 	sort.Slice(g.Nodes, func(i, j int) bool { return g.Nodes[i].ID < g.Nodes[j].ID })
 	sort.Slice(g.Edges, func(i, j int) bool {

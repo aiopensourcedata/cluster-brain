@@ -42,6 +42,7 @@ var Definitions = []Definition{
 	{"PersistentVolume", schema.GroupVersionResource{Version: "v1", Resource: "persistentvolumes"}},
 	{"StorageClass", schema.GroupVersionResource{Group: "storage.k8s.io", Version: "v1", Resource: "storageclasses"}},
 	{"VolumeAttachment", schema.GroupVersionResource{Group: "storage.k8s.io", Version: "v1", Resource: "volumeattachments"}},
+	{"NetworkPolicy", schema.GroupVersionResource{Group: "networking.k8s.io", Version: "v1", Resource: "networkpolicies"}},
 }
 
 type Store struct {

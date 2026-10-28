@@ -43,6 +43,7 @@ export function Topology({
     "PersistentVolume",
     "StorageClass",
     "VolumeAttachment",
+    "NetworkPolicy",
     "ConfigMap",
     "Secret",
     "Node",

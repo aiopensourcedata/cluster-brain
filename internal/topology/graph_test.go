@@ -90,3 +90,64 @@ func TestStorageTopologyRequiresVerifiedClaimBinding(t *testing.T) {
 		t.Fatalf("pending or stale claim reference became a relationship: %+v", g.Edges)
 	}
 }
+
+func TestNetworkPolicyGraphShowsSelectorMatchedAllowRulesAndDirection(t *testing.T) {
+	objects := []*unstructured.Unstructured{
+		object(`{"kind":"Namespace","metadata":{"name":"apps","labels":{"zone":"east"}}}`),
+		object(`{"kind":"Namespace","metadata":{"name":"clients","labels":{"zone":"east"}}}`),
+		object(`{"kind":"Namespace","metadata":{"name":"external","labels":{"zone":"west"}}}`),
+		object(`{"kind":"Pod","metadata":{"name":"api","namespace":"apps","labels":{"role":"server"}}}`),
+		object(`{"kind":"Pod","metadata":{"name":"client","namespace":"clients","labels":{"app":"frontend"}}}`),
+		object(`{"kind":"Pod","metadata":{"name":"wrong-zone","namespace":"external","labels":{"app":"frontend"}}}`),
+		object(`{"kind":"NetworkPolicy","metadata":{"name":"api-ingress","namespace":"apps"},"spec":{"podSelector":{"matchLabels":{"role":"server"}},"policyTypes":["Ingress"],"ingress":[{"from":[{"namespaceSelector":{"matchLabels":{"zone":"east"}},"podSelector":{"matchLabels":{"app":"frontend"}}}],"ports":[{"protocol":"TCP","port":443}]}]}}`),
+	}
+	g := Build(objects)
+	allow := "Pod/clients/client -> Pod/apps/api"
+	wrongZone := "Pod/external/wrong-zone -> Pod/apps/api"
+	foundAllow := false
+	for _, edge := range g.Edges {
+		key := edge.Source + " -> " + edge.Target
+		if key == allow {
+			foundAllow = true
+			if edge.Confidence != "inferred" || !strings.Contains(edge.Evidence, "ingress rule 1") || !strings.Contains(edge.Evidence, "TCP/443") {
+				t.Fatalf("allow edge is missing rule evidence or uncertainty: %+v", edge)
+			}
+		}
+		if key == wrongZone {
+			t.Fatalf("peer outside namespace selector was included: %+v", edge)
+		}
+	}
+	if !foundAllow {
+		t.Fatalf("expected source-to-target ingress edge; graph: %+v", g.Edges)
+	}
+	if !strings.Contains(strings.ToLower(g.Notice), "other policies and cni") {
+		t.Fatalf("graph notice must explain effective reachability limits: %s", g.Notice)
+	}
+
+	confirmed := Confirmed(objects)
+	for _, edge := range confirmed.Edges {
+		if edge.Source == "Pod/clients/client" && edge.Target == "Pod/apps/api" {
+			t.Fatal("confirmed-only graph included an inferred policy allow edge")
+		}
+	}
+}
+
+func TestNetworkPolicyEgressEdgesFollowSourceToDestination(t *testing.T) {
+	objects := []*unstructured.Unstructured{
+		object(`{"kind":"Namespace","metadata":{"name":"workers","labels":{"environment":"prod"}}}`),
+		object(`{"kind":"Namespace","metadata":{"name":"clients","labels":{"environment":"prod"}}}`),
+		object(`{"kind":"Pod","metadata":{"name":"client","namespace":"clients","labels":{"role":"client"}}}`),
+		object(`{"kind":"Pod","metadata":{"name":"server","namespace":"workers","labels":{"role":"server"}}}`),
+		object(`{"kind":"NetworkPolicy","metadata":{"name":"client-egress","namespace":"clients"},"spec":{"podSelector":{"matchLabels":{"role":"client"}},"policyTypes":["Egress"],"egress":[{"to":[{"namespaceSelector":{"matchLabels":{"environment":"prod"}},"podSelector":{"matchLabels":{"role":"server"}}}],"ports":[{"port":8080}]}]}}`),
+	}
+	g := Build(objects)
+	for _, edge := range g.Edges {
+		if edge.Source == "Pod/clients/client" && edge.Target == "Pod/workers/server" {
+			if !strings.Contains(edge.Evidence, "egress rule 1") || !strings.Contains(edge.Evidence, "TCP/8080") {
+				t.Fatalf("egress evidence missing or incorrect: %+v", edge)
+			}
+			return
+		}
+	}
+	t.Fatalf("expected egress source-to-destination edge: %+v", g.Edges)
+}
