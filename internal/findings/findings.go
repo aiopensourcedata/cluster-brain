@@ -17,13 +17,14 @@ type Evidence struct {
 	Container string `json:"container,omitempty"`
 }
 type Finding struct {
-	ID        string             `json:"id"`
-	Code      string             `json:"code"`
-	Severity  string             `json:"severity"`
-	Title     string             `json:"title"`
-	Resource  inventory.Resource `json:"resource"`
-	Evidence  Evidence           `json:"evidence"`
-	NextSteps []string           `json:"nextSteps"`
+	ID              string             `json:"id"`
+	Code            string             `json:"code"`
+	Severity        string             `json:"severity"`
+	Title           string             `json:"title"`
+	Resource        inventory.Resource `json:"resource"`
+	Evidence        Evidence           `json:"evidence"`
+	PendingBlockers []PendingBlocker   `json:"pendingBlockers,omitempty"`
+	NextSteps       []string           `json:"nextSteps"`
 }
 type Result struct {
 	Items   []Finding `json:"items"`
@@ -61,6 +62,7 @@ func Scan(objects []*unstructured.Unstructured, synced map[string]bool, now time
 			}
 		}
 	}
+	pendingEvents := eventIndex(objects)
 	for _, u := range objects {
 		if u.GetDeletionTimestamp() != nil {
 			continue
@@ -107,8 +109,15 @@ func Scan(objects []*unstructured.Unstructured, synced map[string]bool, now time
 						scheduled = true
 					}
 				}
-				if scheduled {
-					add(u, "pod_unschedulable", "warning", "Pod cannot be scheduled", "status.conditions.PodScheduled", "False: Unschedulable", "", "Inspect scheduling events, resource requests, affinity, taints, and volume constraints.")
+				blockers := blockersForPod(u, pendingEvents)
+				if scheduled || len(blockers) > 0 {
+					field, value := "events.reason", "Warning FailedScheduling events"
+					if scheduled {
+						field, value = "status.conditions.PodScheduled", "False: Unschedulable"
+					}
+					index := len(out)
+					add(u, "pod_unschedulable", "warning", "Pod cannot be scheduled", field, value, "", pendingNextSteps(blockers)...)
+					out[index].PendingBlockers = blockers
 				} else if created := u.GetCreationTimestamp(); !created.IsZero() && now.Sub(created.Time) >= 2*time.Minute {
 					add(u, "pod_pending", "warning", "Pod has remained pending for at least two minutes", "status.phase", phase, "", "Inspect init container status, image pulls, scheduling, and volume events.")
 				}

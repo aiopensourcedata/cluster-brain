@@ -59,6 +59,31 @@ export function HealthFindings({
                   {finding.evidence.container &&
                     ` (container: ${finding.evidence.container})`}
                 </p>
+                {finding.pendingBlockers?.length ? (
+                  <div className="pending-blockers">
+                    <strong>Scheduling evidence</strong>
+                    {finding.pendingBlockers.map((blocker) => (
+                      <div className="pending-blocker" key={blocker.code}>
+                        <Badge color="amber">{blocker.title}</Badge>
+                        <p>{blocker.summary}</p>
+                        {blocker.evidence.map((event) => (
+                          <div className="pending-event" key={event.eventId}>
+                            <small className="muted">
+                              {event.reason}
+                              {event.count && event.count > 1
+                                ? ` · ${event.count} occurrences`
+                                : ""}
+                              {event.lastSeen
+                                ? ` · last seen ${event.lastSeen}`
+                                : ""}
+                            </small>
+                            {event.message && <p>{event.message}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
                 <ul>
                   {finding.nextSteps.map((step) => (
                     <li key={step}>{step}</li>

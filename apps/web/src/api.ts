@@ -36,6 +36,18 @@ export type Finding = {
   title: string;
   resource: Resource;
   evidence: { field: string; value: string; container?: string };
+  pendingBlockers?: {
+    code: string;
+    title: string;
+    summary: string;
+    evidence: {
+      eventId: string;
+      reason: string;
+      lastSeen?: string;
+      count?: number;
+      message?: string;
+    }[];
+  }[];
   nextSteps: string[];
 };
 export type FindingResult = {

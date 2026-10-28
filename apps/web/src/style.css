@@ -883,6 +883,38 @@ dd {
 .finding code {
   font-size: 11px;
 }
+.pending-blockers {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+.pending-blockers > strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+.pending-blocker + .pending-blocker {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.pending-event {
+  margin: 8px 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.pending-event small {
+  display: block;
+  font-size: 11px;
+}
+.pending-event p {
+  margin: 4px 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
 .finding .rt-Button {
   margin: 0;
   padding: 4px 0;

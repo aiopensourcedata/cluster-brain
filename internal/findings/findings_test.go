@@ -8,6 +8,7 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/types"
 )
 
 func object(kind, name string, status map[string]interface{}) *unstructured.Unstructured {
@@ -41,6 +42,71 @@ func TestContainerAndWorkloadFindings(t *testing.T) {
 		})
 	}
 }
+
+func TestPendingReasonUsesCurrentPodSchedulerEvents(t *testing.T) {
+	now := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
+	pod := object("Pod", "waiting", map[string]interface{}{
+		"phase":      "Pending",
+		"conditions": []interface{}{map[string]interface{}{"type": "PodScheduled", "status": "False", "reason": "Unschedulable"}},
+	})
+	pod.SetUID("pod-uid")
+	makeEvent := func(name, uid, message string) *unstructured.Unstructured {
+		event := object("Event", name, nil)
+		event.SetUID(types.UID("event-" + name))
+		event.Object["regarding"] = map[string]interface{}{"kind": "Pod", "name": "waiting", "namespace": "team", "uid": uid}
+		event.Object["type"] = "Warning"
+		event.Object["reason"] = "FailedScheduling"
+		event.Object["note"] = message
+		event.Object["series"] = map[string]interface{}{"count": int64(3), "lastObservedTime": now.Format(time.RFC3339Nano)}
+		return event
+	}
+	current := makeEvent("current", "pod-uid", "0/2 nodes available: 1 Insufficient cpu, 1 node(s) had untolerated taint dedicated=ops:NoSchedule; token=private-value")
+	old := makeEvent("old", "old-pod-uid", "Insufficient memory")
+	unrelated := makeEvent("unrelated", "another-pod-uid", "Insufficient memory")
+	items := Scan([]*unstructured.Unstructured{pod, current, old, unrelated}, nil, now)
+	if len(items) != 1 || items[0].Code != "pod_unschedulable" {
+		t.Fatalf("expected one scheduling finding, got %+v", items)
+	}
+	finding := items[0]
+	if len(finding.PendingBlockers) != 2 || finding.PendingBlockers[0].Code != "insufficient_cpu" || finding.PendingBlockers[1].Code != "untolerated_taint" {
+		t.Fatalf("unexpected blockers: %+v", finding.PendingBlockers)
+	}
+	for _, blocker := range finding.PendingBlockers {
+		if len(blocker.Evidence) != 1 || blocker.Evidence[0].EventID != "event-current" || blocker.Evidence[0].Count != 3 || blocker.Evidence[0].Reason != "FailedScheduling" {
+			t.Fatalf("missing event citation: %+v", blocker)
+		}
+	}
+	raw, _ := json.Marshal(finding)
+	if strings.Contains(string(raw), "private-value") {
+		t.Fatal("scheduler event credential-like text was not sanitized")
+	}
+	if !strings.Contains(string(raw), "Compare Pod requests") || !strings.Contains(string(raw), "Check node taints") {
+		t.Fatalf("finding is missing specific next steps: %s", raw)
+	}
+}
+
+func TestPendingReasonAcceptsLegacyEventsAndKeepsGenericFallback(t *testing.T) {
+	now := time.Now()
+	pod := object("Pod", "waiting", map[string]interface{}{"phase": "Pending"})
+	pod.SetUID("pod-uid")
+	event := object("Event", "legacy", nil)
+	event.Object["involvedObject"] = map[string]interface{}{"kind": "Pod", "name": "waiting", "namespace": "team", "uid": "pod-uid"}
+	event.Object["type"] = "Warning"
+	event.Object["reason"] = "FailedScheduling"
+	event.Object["message"] = "0/1 nodes are available: Insufficient memory"
+	items := Scan([]*unstructured.Unstructured{pod, event}, nil, now)
+	if len(items) != 1 || len(items[0].PendingBlockers) != 1 || items[0].PendingBlockers[0].Code != "insufficient_memory" {
+		t.Fatalf("legacy event was not explained: %+v", items)
+	}
+
+	oldPending := object("Pod", "old-pending", map[string]interface{}{"phase": "Pending"})
+	oldPending.SetCreationTimestamp(metav1.NewTime(now.Add(-3 * time.Minute)))
+	items = Scan([]*unstructured.Unstructured{oldPending}, nil, now)
+	if len(items) != 1 || items[0].Code != "pod_pending" || len(items[0].PendingBlockers) != 0 {
+		t.Fatalf("generic pending fallback changed: %+v", items)
+	}
+}
+
 func TestNoPrematureOrStaleStateFindings(t *testing.T) {
 	now := time.Now()
 	pending := object("Pod", "pending", map[string]interface{}{"phase": "Pending"})
