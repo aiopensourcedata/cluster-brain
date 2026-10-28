@@ -24,6 +24,7 @@ type Finding struct {
 	Resource        inventory.Resource `json:"resource"`
 	Evidence        Evidence           `json:"evidence"`
 	PendingBlockers []PendingBlocker   `json:"pendingBlockers,omitempty"`
+	Details         []FindingDetail    `json:"details,omitempty"`
 	NextSteps       []string           `json:"nextSteps"`
 }
 type Result struct {
@@ -63,6 +64,15 @@ func Scan(objects []*unstructured.Unstructured, synced map[string]bool, now time
 		}
 	}
 	pendingEvents := eventIndex(objects)
+	limitRanges := map[string][]*unstructured.Unstructured{}
+	for _, u := range objects {
+		if u.GetKind() == "LimitRange" && u.GetDeletionTimestamp() == nil {
+			limitRanges[u.GetNamespace()] = append(limitRanges[u.GetNamespace()], u)
+		}
+	}
+	for namespace := range limitRanges {
+		sort.Slice(limitRanges[namespace], func(i, j int) bool { return limitRanges[namespace][i].GetName() < limitRanges[namespace][j].GetName() })
+	}
 	for _, u := range objects {
 		if u.GetDeletionTimestamp() != nil {
 			continue
@@ -122,6 +132,11 @@ func Scan(objects []*unstructured.Unstructured, synced map[string]bool, now time
 					add(u, "pod_pending", "warning", "Pod has remained pending for at least two minutes", "status.phase", phase, "", "Inspect init container status, image pulls, scheduling, and volume events.")
 				}
 			}
+			if details := limitRangeViolations(u, limitRanges[u.GetNamespace()]); len(details) > 0 {
+				index := len(out)
+				add(u, "limitrange_conflict", "warning", "Container resources conflict with LimitRange", "spec.containers.resources", "Observed values fall outside a configured container constraint", "", "Review the namespace LimitRange and the Pod's effective resource requests and limits. Existing Pods are not retroactively defaulted.")
+				out[index].Details = details
+			}
 		case "Node":
 			for _, c := range cluster.Summary(u).Conditions {
 				if c.Type == "Ready" && c.Status != "True" {
@@ -153,6 +168,28 @@ func Scan(objects []*unstructured.Unstructured, synced map[string]bool, now time
 			selector, _, _ := unstructured.NestedStringMap(u.Object, "spec", "selector")
 			if synced["EndpointSlice"] && synced["Service"] && len(selector) > 0 && cluster.Text(u, "spec", "type") != "ExternalName" && !readyServices[u.GetNamespace()+"/"+u.GetName()] {
 				add(u, "service_no_ready_endpoints", "warning", "Service has no ready published endpoints", "EndpointSlice.endpoints.conditions.ready", "No ready non-terminating addresses in cached slices", "", "Check Service selectors, Pod readiness, EndpointSlices, and inventory freshness. This does not prove a traffic outage.")
+			}
+		case "PodDisruptionBudget":
+			current, desired, expected, allowed, unhealthy := pdbHealth(u)
+			if unhealthy {
+				index := len(out)
+				add(u, "pdb_below_desired_health", "warning", "PodDisruptionBudget is below its desired healthy count", "status.currentHealthy", fmt.Sprintf("%d of %d desired healthy Pods; %d expected", current, desired, expected), "", "Inspect selected Pod readiness and recent events before planning a voluntary disruption.", "Check whether an ongoing rollout or unavailable replica is preventing the budget from recovering.")
+				out[index].Details = []FindingDetail{
+					{Field: "status.currentHealthy", Value: fmt.Sprintf("%d", current)},
+					{Field: "status.desiredHealthy", Value: fmt.Sprintf("%d", desired)},
+					{Field: "status.disruptionsAllowed", Value: fmt.Sprintf("%d voluntary disruptions currently allowed", allowed)},
+				}
+			}
+		case "ResourceQuota":
+			details, critical, dimensionCount := quotaFindings(u)
+			if dimensionCount > 0 {
+				severity, code, title := "warning", "resource_quota_near_limit", "ResourceQuota is near a hard limit"
+				if critical {
+					severity, code, title = "critical", "resource_quota_limit_reached", "ResourceQuota hard limit reached or exceeded"
+				}
+				index := len(out)
+				add(u, code, severity, title, "status.used", fmt.Sprintf("%d quota dimensions at or above %d%% of hard limits", dimensionCount, int(quotaWarningRatio*100)), "", "Review the cited quota dimensions and identify the workloads consuming them.", "Check pending admission events and request changes through the normal approval process.")
+				out[index].Details = details
 			}
 		}
 	}

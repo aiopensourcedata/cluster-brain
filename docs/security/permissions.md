@@ -7,8 +7,13 @@ The chart grants only `get`, `list`, `watch` on:
 | core | nodes, namespaces, pods, services, events |
 | apps | deployments, replicasets, statefulsets, daemonsets |
 | batch | jobs, cronjobs |
+| policy | poddisruptionbudgets |
 | networking.k8s.io | ingresses |
 | discovery.k8s.io | endpointslices |
+
+Core read access also includes `resourcequotas` and `limitranges` for quota and
+container-constraint findings. All these inventory resources receive only
+`get`, `list`, and `watch`; no policy or quota mutation is permitted.
 
 There are no wildcard resources or verbs. Secrets and ConfigMaps are not readable by the service account. Kubernetes naturally grants some discovery/self-review permissions to authenticated service accounts; this chart does not add them. The authentication Secret is delivered by kubelet as an environment variable, not fetched by the application client. Pod spec references can reveal Secret/ConfigMap **names**, which are topology reference nodes only.
 

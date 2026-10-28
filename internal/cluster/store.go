@@ -35,6 +35,9 @@ var Definitions = []Definition{
 	{"Ingress", schema.GroupVersionResource{Group: "networking.k8s.io", Version: "v1", Resource: "ingresses"}},
 	{"EndpointSlice", schema.GroupVersionResource{Group: "discovery.k8s.io", Version: "v1", Resource: "endpointslices"}},
 	{"Event", schema.GroupVersionResource{Version: "v1", Resource: "events"}},
+	{"LimitRange", schema.GroupVersionResource{Version: "v1", Resource: "limitranges"}},
+	{"ResourceQuota", schema.GroupVersionResource{Version: "v1", Resource: "resourcequotas"}},
+	{"PodDisruptionBudget", schema.GroupVersionResource{Group: "policy", Version: "v1", Resource: "poddisruptionbudgets"}},
 }
 
 type Store struct {
@@ -190,6 +193,16 @@ func Summary(u *unstructured.Unstructured) inventory.Resource {
 		}
 	case "Namespace":
 		r.Status = Text(u, "status", "phase")
+	case "PodDisruptionBudget":
+		if _, found, _ := unstructured.NestedInt64(u.Object, "status", "expectedPods"); found {
+			r.Status = fmt.Sprintf("%d/%d healthy · %d disruptions allowed", Number(u, "status", "currentHealthy"), Number(u, "status", "desiredHealthy"), Number(u, "status", "disruptionsAllowed"))
+		} else {
+			r.Status = "Reconciling"
+		}
+	case "LimitRange":
+		r.Status = "Configured"
+	case "ResourceQuota":
+		r.Status = "Configured"
 	case "CronJob":
 		r.Status = "Scheduled"
 		if b, _, _ := unstructured.NestedBool(u.Object, "spec", "suspend"); b {

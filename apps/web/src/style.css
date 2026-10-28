@@ -915,6 +915,39 @@ dd {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
 }
+.finding-details {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+.finding-details > strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+.finding-detail {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.8fr) minmax(150px, 1fr);
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.finding-detail small {
+  grid-column: 2;
+  font-size: 11px;
+}
+@media (max-width: 480px) {
+  .finding-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .finding-detail small {
+    grid-column: 1;
+  }
+}
 .finding .rt-Button {
   margin: 0;
   padding: 4px 0;

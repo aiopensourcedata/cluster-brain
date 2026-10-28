@@ -76,3 +76,25 @@ func TestPendingSchedulerEvidenceIsReturnedWithoutCredentialText(t *testing.T) {
 		t.Fatal("event message was not sanitized at the findings boundary", r.Body)
 	}
 }
+
+func TestPDBAndQuotaFindingsAreAvailableThroughAPI(t *testing.T) {
+	s := &Server{Store: cluster.New(), Token: strings.Repeat("x", 32)}
+	s.Store.Upsert("PodDisruptionBudget", &unstructured.Unstructured{Object: map[string]interface{}{
+		"metadata": map[string]interface{}{"name": "api-budget", "namespace": "team", "uid": "pdb"},
+		"status":   map[string]interface{}{"currentHealthy": int64(1), "desiredHealthy": int64(2), "expectedPods": int64(2), "disruptionsAllowed": int64(0)},
+	}})
+	s.Store.Upsert("ResourceQuota", &unstructured.Unstructured{Object: map[string]interface{}{
+		"metadata": map[string]interface{}{"name": "api-quota", "namespace": "team", "uid": "quota"},
+		"status":   map[string]interface{}{"hard": map[string]interface{}{"pods": "10"}, "used": map[string]interface{}{"pods": "9"}},
+	}})
+	r := call(s, "GET", "/api/v1/findings?namespace=team", nil, true)
+	var result findings.Result
+	if err := json.Unmarshal(r.Body.Bytes(), &result); err != nil || r.Code != 200 || result.Total != 2 {
+		t.Fatal(r.Body, err)
+	}
+	for _, item := range result.Items {
+		if len(item.Details) == 0 {
+			t.Fatalf("finding omitted structured details: %+v", item)
+		}
+	}
+}

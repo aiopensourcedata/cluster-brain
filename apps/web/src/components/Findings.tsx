@@ -84,6 +84,23 @@ export function HealthFindings({
                     ))}
                   </div>
                 ) : null}
+                {finding.details?.length ? (
+                  <div className="finding-details">
+                    <strong>Observed constraints</strong>
+                    {finding.details.map((detail, index) => (
+                      <div
+                        className="finding-detail"
+                        key={`${detail.field}-${index}`}
+                      >
+                        <code>{detail.field}</code>
+                        <span>{detail.value}</span>
+                        {detail.note && (
+                          <small className="muted">{detail.note}</small>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
                 <ul>
                   {finding.nextSteps.map((step) => (
                     <li key={step}>{step}</li>

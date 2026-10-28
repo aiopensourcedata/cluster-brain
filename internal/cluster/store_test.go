@@ -32,6 +32,28 @@ func TestSummaryExcludesSensitiveFields(t *testing.T) {
 	}
 }
 
+func TestDisruptionPolicySummaryUsesPublicStatusOnly(t *testing.T) {
+	pdb := &unstructured.Unstructured{Object: map[string]interface{}{
+		"kind":     "PodDisruptionBudget",
+		"metadata": map[string]interface{}{"name": "web", "namespace": "team"},
+		"status":   map[string]interface{}{"currentHealthy": int64(1), "desiredHealthy": int64(2), "disruptionsAllowed": int64(0), "expectedPods": int64(3)},
+	}}
+	if got := Summary(pdb).Status; got != "1/2 healthy · 0 disruptions allowed" {
+		t.Fatalf("unexpected PDB status summary: %q", got)
+	}
+	pdb.Object["status"] = map[string]interface{}{}
+	if got := Summary(pdb).Status; got != "Reconciling" {
+		t.Fatalf("uninitialized PDB should reconcile, got %q", got)
+	}
+
+	for _, kind := range []string{"ResourceQuota", "LimitRange"} {
+		policy := &unstructured.Unstructured{Object: map[string]interface{}{"kind": kind, "metadata": map[string]interface{}{"name": "policy", "namespace": "team"}}}
+		if got := Summary(policy).Status; got != "Configured" {
+			t.Fatalf("unexpected %s summary: %q", kind, got)
+		}
+	}
+}
+
 func TestForbiddenInformerRemainsUnsynced(t *testing.T) {
 	lists := map[schema.GroupVersionResource]string{}
 	for _, d := range Definitions {

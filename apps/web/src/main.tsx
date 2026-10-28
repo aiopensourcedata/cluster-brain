@@ -376,6 +376,9 @@ function App({
                           "Service",
                           "Ingress",
                           "EndpointSlice",
+                          "PodDisruptionBudget",
+                          "ResourceQuota",
+                          "LimitRange",
                         ]
                     ).map((k) => (
                       <Select.Item key={k} value={k}>

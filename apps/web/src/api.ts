@@ -48,6 +48,7 @@ export type Finding = {
       message?: string;
     }[];
   }[];
+  details?: { field: string; value: string; note?: string }[];
   nextSteps: string[];
 };
 export type FindingResult = {

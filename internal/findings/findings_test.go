@@ -107,6 +107,80 @@ func TestPendingReasonAcceptsLegacyEventsAndKeepsGenericFallback(t *testing.T) {
 	}
 }
 
+func TestPDBAndResourceQuotaFindingsUseObservedStatus(t *testing.T) {
+	pdb := object("PodDisruptionBudget", "web", map[string]interface{}{
+		"currentHealthy":     int64(1),
+		"desiredHealthy":     int64(2),
+		"expectedPods":       int64(3),
+		"disruptionsAllowed": int64(0),
+	})
+	quota := object("ResourceQuota", "team-budget", map[string]interface{}{
+		"hard": map[string]interface{}{"requests.cpu": "1", "pods": "10", "limits.memory": "2Gi"},
+		"used": map[string]interface{}{"requests.cpu": "800m", "pods": "10", "limits.memory": "1Gi"},
+	})
+	items := Scan([]*unstructured.Unstructured{pdb, quota}, nil, time.Now())
+	if len(items) != 2 {
+		t.Fatalf("expected PDB and quota findings, got %+v", items)
+	}
+	byCode := map[string]Finding{}
+	for _, item := range items {
+		byCode[item.Code] = item
+	}
+	pdbFinding, ok := byCode["pdb_below_desired_health"]
+	if !ok || len(pdbFinding.Details) != 3 || pdbFinding.Resource.Kind != "PodDisruptionBudget" {
+		t.Fatalf("unexpected PDB finding: %+v", pdbFinding)
+	}
+	quotaFinding, ok := byCode["resource_quota_limit_reached"]
+	if !ok || quotaFinding.Severity != "critical" || len(quotaFinding.Details) != 2 {
+		t.Fatalf("unexpected quota finding: %+v", quotaFinding)
+	}
+	if quotaFinding.Details[0].Field != "status.used[pods]" || !strings.Contains(quotaFinding.Details[0].Value, "100%") {
+		t.Fatalf("quota details are not sorted by highest usage: %+v", quotaFinding.Details)
+	}
+
+	// A PDB that has no expected Pods and quota values safely below the threshold
+	// must not create health findings.
+	pdb.Object["status"] = map[string]interface{}{"currentHealthy": int64(0), "desiredHealthy": int64(0), "expectedPods": int64(0)}
+	quota.Object["status"] = map[string]interface{}{"hard": map[string]interface{}{"pods": "10"}, "used": map[string]interface{}{"pods": "7"}}
+	if got := Scan([]*unstructured.Unstructured{pdb, quota}, nil, time.Now()); len(got) != 0 {
+		t.Fatalf("healthy or empty policy status produced findings: %+v", got)
+	}
+}
+
+func TestLimitRangeReportsExistingContainerConstraintConflicts(t *testing.T) {
+	pod := object("Pod", "web", map[string]interface{}{"phase": "Running"})
+	pod.Object["spec"] = map[string]interface{}{"containers": []interface{}{
+		map[string]interface{}{"name": "app", "resources": map[string]interface{}{
+			"requests": map[string]interface{}{"cpu": "100m", "memory": "256Mi"},
+			"limits":   map[string]interface{}{"cpu": "1", "memory": "2Gi"},
+		}},
+	}}
+	rule := object("LimitRange", "container-policy", nil)
+	rule.Object["spec"] = map[string]interface{}{"limits": []interface{}{
+		map[string]interface{}{
+			"type":                 "Container",
+			"min":                  map[string]interface{}{"cpu": "200m"},
+			"max":                  map[string]interface{}{"memory": "1Gi"},
+			"maxLimitRequestRatio": map[string]interface{}{"cpu": "5"},
+		},
+	}}
+	items := Scan([]*unstructured.Unstructured{pod, rule}, nil, time.Now())
+	if len(items) != 1 || items[0].Code != "limitrange_conflict" || items[0].Resource.Kind != "Pod" || len(items[0].Details) != 3 {
+		t.Fatalf("unexpected LimitRange finding: %+v", items)
+	}
+	joined, _ := json.Marshal(items[0].Details)
+	for _, expected := range []string{"requests[cpu]", "limits[memory]", "resources[cpu]", "container-policy"} {
+		if !strings.Contains(string(joined), expected) {
+			t.Fatalf("missing constraint evidence %q in %s", expected, joined)
+		}
+	}
+	otherNamespace := rule.DeepCopy()
+	otherNamespace.SetNamespace("other")
+	if got := Scan([]*unstructured.Unstructured{pod, otherNamespace}, nil, time.Now()); len(got) != 0 {
+		t.Fatalf("cross-namespace LimitRange affected Pod: %+v", got)
+	}
+}
+
 func TestNoPrematureOrStaleStateFindings(t *testing.T) {
 	now := time.Now()
 	pending := object("Pod", "pending", map[string]interface{}{"phase": "Pending"})
