@@ -216,3 +216,6 @@ The [fresh validation record](evaluation/fresh-validation-2026-10-28.md) covers
 planned slots completed structurally, but all 120 generated claims remain
 unreviewed and the provider's routed model identity is unknown. This is a
 same-family validation set, not an independent accuracy or superiority study.
+The [matched prompt comparison](evaluation/matched-prompt-comparison-2026-10-28.md)
+reports an exploratory v2/v3 structural-completion comparison on those same
+inputs, with its build-provenance and post hoc design limitations.
