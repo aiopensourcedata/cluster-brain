@@ -253,6 +253,56 @@ func TestImageHygieneFindingsAreBoundedToActivePods(t *testing.T) {
 	}
 }
 
+func TestNodeRequestFindingsCountEffectiveScheduledPodRequests(t *testing.T) {
+	node := object("Node", "worker-a", map[string]interface{}{"allocatable": map[string]interface{}{"cpu": "1", "memory": "1Gi"}})
+	node.SetNamespace("")
+	makePod := func(name, phase, nodeName string) *unstructured.Unstructured {
+		pod := object("Pod", name, map[string]interface{}{"phase": phase})
+		pod.Object["spec"] = map[string]interface{}{
+			"nodeName": nodeName,
+			"containers": []interface{}{
+				map[string]interface{}{"resources": map[string]interface{}{"requests": map[string]interface{}{"cpu": "300m", "memory": "200Mi"}}},
+				map[string]interface{}{"resources": map[string]interface{}{"requests": map[string]interface{}{"cpu": "300m", "memory": "200Mi"}}},
+			},
+			"initContainers": []interface{}{map[string]interface{}{"resources": map[string]interface{}{"requests": map[string]interface{}{"cpu": "900m", "memory": "100Mi"}}}},
+			"overhead":       map[string]interface{}{"cpu": "100m", "memory": "50Mi"},
+		}
+		return pod
+	}
+	active := makePod("active", "Running", "worker-a") // effective request: max(app sum, init max) + overhead.
+	finished := makePod("finished", "Succeeded", "worker-a")
+	unassigned := makePod("unassigned", "Pending", "")
+	items := Scan([]*unstructured.Unstructured{node, active, finished, unassigned}, nil, time.Now())
+	if len(items) != 1 || items[0].Code != "node_capacity_pressure" {
+		t.Fatalf("expected pressure based on active scheduled Pod only, got %+v", items)
+	}
+	finding := items[0]
+	if finding.Resource.Name != "worker-a" || finding.Resource.Kind != "Node" || !strings.Contains(finding.Evidence.Value, "1 non-terminal scheduled Pods") {
+		t.Fatalf("unexpected node request evidence: %+v", finding)
+	}
+	if len(finding.Details) != 1 || finding.Details[0].Field != "status.allocatable[cpu]" || !strings.Contains(finding.Details[0].Value, "100%") || !strings.Contains(finding.Details[0].Note, "not measured utilization") {
+		t.Fatalf("expected CPU pressure detail and explicit utilization limitation, got %+v", finding.Details)
+	}
+
+	// Pod-level requests replace the container-derived aggregate; overhead is then added.
+	active.Object["spec"].(map[string]interface{})["resources"] = map[string]interface{}{"requests": map[string]interface{}{"cpu": "200m", "memory": "100Mi"}}
+	items = Scan([]*unstructured.Unstructured{node, active}, nil, time.Now())
+	if len(items) != 0 {
+		t.Fatalf("Pod-level requests should take precedence and remain below threshold: %+v", items)
+	}
+}
+
+func TestNodeRequestFindingsMarkOvercommitCritical(t *testing.T) {
+	node := object("Node", "worker-b", map[string]interface{}{"allocatable": map[string]interface{}{"cpu": "1", "memory": "1Gi"}})
+	node.SetNamespace("")
+	pod := object("Pod", "large", map[string]interface{}{"phase": "Running"})
+	pod.Object["spec"] = map[string]interface{}{"nodeName": "worker-b", "containers": []interface{}{map[string]interface{}{"resources": map[string]interface{}{"requests": map[string]interface{}{"cpu": "1200m"}}}}}
+	items := Scan([]*unstructured.Unstructured{node, pod}, nil, time.Now())
+	if len(items) != 1 || items[0].Code != "node_request_overcommit" || items[0].Severity != "critical" || !strings.Contains(items[0].Details[0].Value, "120%") {
+		t.Fatalf("expected critical overcommit finding, got %+v", items)
+	}
+}
+
 func TestHighRestartFindingIncludesLastTerminationEvidence(t *testing.T) {
 	pod := object("Pod", "restarting", map[string]interface{}{
 		"phase": "Running",

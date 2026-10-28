@@ -211,6 +211,7 @@ func Scan(objects []*unstructured.Unstructured, synced map[string]bool, now time
 		}
 	}
 	out = append(out, imageHygieneFindings(objects)...)
+	out = append(out, nodeRequestFindings(objects)...)
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Severity != out[j].Severity {
 			return out[i].Severity == "critical"
