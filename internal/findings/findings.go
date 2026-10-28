@@ -210,6 +210,7 @@ func Scan(objects []*unstructured.Unstructured, synced map[string]bool, now time
 			}
 		}
 	}
+	out = append(out, cronJobFindings(objects, synced, now)...)
 	out = append(out, imageHygieneFindings(objects)...)
 	out = append(out, nodeRequestFindings(objects)...)
 	sort.Slice(out, func(i, j int) bool {

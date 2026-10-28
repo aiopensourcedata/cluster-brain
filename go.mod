@@ -6,6 +6,7 @@ require (
 	github.com/OpenRouterTeam/go-sdk v0.9.71
 	github.com/ollama/ollama v0.40.11
 	github.com/openai/openai-go/v3 v3.86.0
+	github.com/robfig/cron/v3 v3.0.1
 	k8s.io/api v0.35.3
 	k8s.io/apimachinery v0.35.3
 	k8s.io/client-go v0.35.3

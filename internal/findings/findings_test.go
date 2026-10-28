@@ -107,6 +107,57 @@ func TestPendingReasonAcceptsLegacyEventsAndKeepsGenericFallback(t *testing.T) {
 	}
 }
 
+func TestCronJobForbidReportsScheduleTimesElapsedDuringActiveJob(t *testing.T) {
+	now := time.Date(2026, 10, 28, 12, 2, 30, 0, time.UTC)
+	cronJob := object("CronJob", "nightly", nil)
+	cronJob.SetUID(types.UID("cron-uid"))
+	cronJob.Object["spec"] = map[string]interface{}{"schedule": "* * * * *", "timeZone": "Etc/UTC", "concurrencyPolicy": "Forbid", "startingDeadlineSeconds": int64(90)}
+	cronJob.Object["status"] = map[string]interface{}{"lastScheduleTime": "2026-10-28T12:00:00Z"}
+	job := object("Job", "nightly-1", map[string]interface{}{"active": int64(1), "startTime": "2026-10-28T12:00:01Z"})
+	job.SetOwnerReferences([]metav1.OwnerReference{{Kind: "CronJob", Name: cronJob.GetName(), UID: cronJob.GetUID()}})
+	job.SetAnnotations(map[string]string{"batch.kubernetes.io/cronjob-scheduled-timestamp": "2026-10-28T12:00:00Z"})
+	items := Scan([]*unstructured.Unstructured{cronJob, job}, map[string]bool{"CronJob": true, "Job": true}, now)
+	if len(items) != 1 || items[0].Code != "cronjob_schedule_elapsed" {
+		t.Fatalf("expected a bounded schedule elapsed finding, got %+v", items)
+	}
+	finding := items[0]
+	if finding.Severity != "warning" || finding.Resource.Kind != "CronJob" || !strings.Contains(finding.Evidence.Value, "2 scheduled time(s)") || len(finding.Details) != 6 {
+		t.Fatalf("schedule evidence is incomplete: %+v", finding)
+	}
+	joined, _ := json.Marshal(finding)
+	for _, expected := range []string{"Etc/UTC", "Forbid", "startingDeadlineSeconds", "does not prove a Job was permanently missed"} {
+		if !strings.Contains(string(joined), expected) {
+			t.Errorf("finding lacks %q: %s", expected, joined)
+		}
+	}
+}
+
+func TestCronJobOverlapRequiresCurrentOwnedActiveJobsAndKnownScheduleZone(t *testing.T) {
+	now := time.Date(2026, 10, 28, 12, 2, 30, 0, time.UTC)
+	cronJob := object("CronJob", "worker", nil)
+	cronJob.SetUID(types.UID("cron-uid"))
+	cronJob.Object["spec"] = map[string]interface{}{"schedule": "* * * * *", "concurrencyPolicy": "Forbid"}
+	makeJob := func(name string, uid types.UID, active int64) *unstructured.Unstructured {
+		job := object("Job", name, map[string]interface{}{"active": active, "startTime": "2026-10-28T12:00:00Z"})
+		job.SetOwnerReferences([]metav1.OwnerReference{{Kind: "CronJob", Name: cronJob.GetName(), UID: uid}})
+		return job
+	}
+	items := Scan([]*unstructured.Unstructured{cronJob, makeJob("first", "cron-uid", 1), makeJob("stale", "old-uid", 1)}, map[string]bool{"CronJob": true, "Job": true}, now)
+	if len(items) != 0 {
+		t.Fatalf("stale owner or unspecified controller time zone produced schedule warning: %+v", items)
+	}
+	cronJob.Object["spec"].(map[string]interface{})["timeZone"] = "Etc/UTC"
+	items = Scan([]*unstructured.Unstructured{cronJob, makeJob("first", "cron-uid", 1), makeJob("second", "cron-uid", 1)}, map[string]bool{"CronJob": true, "Job": true}, now)
+	if len(items) != 1 || items[0].Code != "cronjob_concurrent_runs" || !strings.Contains(items[0].Evidence.Value, "2 active Jobs") {
+		t.Fatalf("expected observed concurrent active Jobs, got %+v", items)
+	}
+	cronJob.Object["spec"].(map[string]interface{})["suspend"] = true
+	items = Scan([]*unstructured.Unstructured{cronJob, makeJob("first", "cron-uid", 1)}, map[string]bool{"CronJob": true, "Job": true}, now)
+	if len(items) != 0 {
+		t.Fatalf("suspended CronJob produced a missed schedule estimate: %+v", items)
+	}
+}
+
 func TestPDBAndResourceQuotaFindingsUseObservedStatus(t *testing.T) {
 	pdb := object("PodDisruptionBudget", "web", map[string]interface{}{
 		"currentHealthy":     int64(1),
