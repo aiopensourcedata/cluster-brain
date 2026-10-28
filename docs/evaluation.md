@@ -90,10 +90,11 @@ coverage checks. A [resumable runner](batch-runner.md) executes fixed slots and
 retains local intent records. Live retrieval comparisons remain subsequent work.
 Expected outcomes and human reviews stay outside model input.
 
-The [condition-blinded review protocol](evaluation/blinded-review-protocol.md)
-prepares separate reviewer packets with a private A/B mapping and retained
-evidence. It documents the remaining risk that answer differences can reveal
-the condition, and keeps structural completion separate from claim quality.
+`scripts/prepare_blinded_reviews.py` creates private A/B reviewer packets from
+the retained templates and snapshots. The mapping stays in a separate private
+file; answer differences can still reveal the condition. Structural completion,
+claim support and independently adjudicated diagnosis accuracy remain separate
+measures.
 
 ## Executed pilot inventory
 
@@ -216,11 +217,11 @@ temporal and causal statements still need semantic scrutiny. The observed
 completion improvement is a development-set result, not diagnosis accuracy or
 a randomized prompt-only comparison; all v2 artifacts remain unchanged.
 
-The [fresh validation record](evaluation/fresh-validation-2026-10-28.md) covers
-15 newly captured snapshots in three repeated workload lifecycles. All 15
-planned slots completed structurally, but all 120 generated claims remain
-unreviewed and the provider's routed model identity is unknown. This is a
-same-family validation set, not an independent accuracy or superiority study.
-The [matched prompt comparison](evaluation/matched-prompt-comparison-2026-10-28.md)
-reports an exploratory v2/v3 structural-completion comparison on those same
-inputs, with its build-provenance and post hoc design limitations.
+On 28 October 2026, v3 completed structurally on 15/15 fresh snapshots; v2
+completed on 8/15 of the same snapshots. Seven v2 results failed schema
+validation, while all v3 results passed. This is an exploratory structural
+comparison: v2 used a modified build, the comparison was post hoc, and the
+provider's routed model identity is unknown. The 181 accepted claims have not
+been independently reviewed. These same-family results do not establish
+diagnosis accuracy or superiority. Private artifacts remain under
+`artifacts/evaluations/` and are not committed.
