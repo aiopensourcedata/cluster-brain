@@ -38,6 +38,10 @@ var Definitions = []Definition{
 	{"LimitRange", schema.GroupVersionResource{Version: "v1", Resource: "limitranges"}},
 	{"ResourceQuota", schema.GroupVersionResource{Version: "v1", Resource: "resourcequotas"}},
 	{"PodDisruptionBudget", schema.GroupVersionResource{Group: "policy", Version: "v1", Resource: "poddisruptionbudgets"}},
+	{"PersistentVolumeClaim", schema.GroupVersionResource{Version: "v1", Resource: "persistentvolumeclaims"}},
+	{"PersistentVolume", schema.GroupVersionResource{Version: "v1", Resource: "persistentvolumes"}},
+	{"StorageClass", schema.GroupVersionResource{Group: "storage.k8s.io", Version: "v1", Resource: "storageclasses"}},
+	{"VolumeAttachment", schema.GroupVersionResource{Group: "storage.k8s.io", Version: "v1", Resource: "volumeattachments"}},
 }
 
 type Store struct {
@@ -215,6 +219,31 @@ func Summary(u *unstructured.Unstructured) inventory.Resource {
 		r.Status = "Scheduled"
 		if b, _, _ := unstructured.NestedBool(u.Object, "spec", "suspend"); b {
 			r.Status = "Suspended"
+		}
+	case "PersistentVolumeClaim":
+		r.Status = Text(u, "status", "phase")
+		if r.Status == "" {
+			r.Status = "Pending"
+		}
+	case "PersistentVolume":
+		r.Status = Text(u, "status", "phase")
+		if r.Status == "" {
+			r.Status = "Unknown"
+		}
+	case "StorageClass":
+		r.Status = Text(u, "provisioner")
+		if r.Status == "" {
+			r.Status = "Configured"
+		}
+	case "VolumeAttachment":
+		attached, found, _ := unstructured.NestedBool(u.Object, "status", "attached")
+		switch {
+		case !found:
+			r.Status = "Attaching"
+		case attached:
+			r.Status = "Attached"
+		default:
+			r.Status = "Detached"
 		}
 	default:
 		r.Status = "Observed"

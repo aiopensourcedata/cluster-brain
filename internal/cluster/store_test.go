@@ -54,6 +54,27 @@ func TestDisruptionPolicySummaryUsesPublicStatusOnly(t *testing.T) {
 	}
 }
 
+func TestStorageResourceSummariesExposeObservedBindingState(t *testing.T) {
+	for _, test := range []struct {
+		kind, raw, want string
+	}{
+		{"PersistentVolumeClaim", `{"kind":"PersistentVolumeClaim","metadata":{"name":"data"},"status":{"phase":"Bound"}}`, "Bound"},
+		{"PersistentVolumeClaim", `{"kind":"PersistentVolumeClaim","metadata":{"name":"data"}}`, "Pending"},
+		{"PersistentVolume", `{"kind":"PersistentVolume","metadata":{"name":"pv"},"status":{"phase":"Released"}}`, "Released"},
+		{"StorageClass", `{"kind":"StorageClass","metadata":{"name":"fast"},"provisioner":"example.csi.test"}`, "example.csi.test"},
+		{"VolumeAttachment", `{"kind":"VolumeAttachment","metadata":{"name":"attach"},"status":{"attached":true}}`, "Attached"},
+	} {
+		u := &unstructured.Unstructured{}
+		if err := u.UnmarshalJSON([]byte(test.raw)); err != nil {
+			t.Fatal(err)
+		}
+		u.SetKind(test.kind)
+		if got := Summary(u).Status; got != test.want {
+			t.Errorf("Summary(%s).Status=%q, want %q", test.kind, got, test.want)
+		}
+	}
+}
+
 func TestEventsSupportsCurrentEventsAPIShape(t *testing.T) {
 	event := &unstructured.Unstructured{Object: map[string]interface{}{
 		"kind":      "Event",

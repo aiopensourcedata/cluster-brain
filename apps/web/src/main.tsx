@@ -65,6 +65,10 @@ const kinds = [
   "Pod",
   "Job",
   "CronJob",
+  "PersistentVolumeClaim",
+  "PersistentVolume",
+  "StorageClass",
+  "VolumeAttachment",
 ];
 function App({
   appearance,
@@ -379,6 +383,10 @@ function App({
                           "PodDisruptionBudget",
                           "ResourceQuota",
                           "LimitRange",
+                          "PersistentVolumeClaim",
+                          "PersistentVolume",
+                          "StorageClass",
+                          "VolumeAttachment",
                         ]
                     ).map((k) => (
                       <Select.Item key={k} value={k}>

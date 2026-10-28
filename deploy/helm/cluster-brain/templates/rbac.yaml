@@ -14,7 +14,7 @@ rules:
     verbs: [get]
   {{- end }}
   - apiGroups: ['']
-    resources: [nodes, namespaces, pods, services, events, resourcequotas, limitranges]
+    resources: [nodes, namespaces, pods, services, events, resourcequotas, limitranges, persistentvolumeclaims, persistentvolumes]
     verbs: [get, list, watch]
   - apiGroups: [apps]
     resources: [deployments, replicasets, statefulsets, daemonsets]
@@ -27,6 +27,9 @@ rules:
     verbs: [get, list, watch]
   - apiGroups: [discovery.k8s.io]
     resources: [endpointslices]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses, volumeattachments]
     verbs: [get, list, watch]
   - apiGroups: [policy]
     resources: [poddisruptionbudgets]

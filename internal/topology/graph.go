@@ -133,6 +133,70 @@ func build(objects []*unstructured.Unstructured, nodeLimit, edgeLimit int, confi
 				}
 			})
 		}
+		if kind == "PersistentVolumeClaim" {
+			volumeName := cluster.Text(u, "spec", "volumeName")
+			if volumeName != "" {
+				pvID := cluster.ID("PersistentVolume", "", volumeName)
+				pv := objectsByID[pvID]
+				if pv != nil {
+					claimNS := cluster.Text(pv, "spec", "claimRef", "namespace")
+					claimName := cluster.Text(pv, "spec", "claimRef", "name")
+					claimUID := cluster.Text(pv, "spec", "claimRef", "uid")
+					if cluster.Text(u, "status", "phase") == "Bound" && claimNS == ns && claimName == u.GetName() && (claimUID == "" || claimUID == string(u.GetUID())) {
+						add(id, pvID, "PVC status Bound + spec.volumeName + PV claimRef", "confirmed")
+					}
+				}
+			}
+			if className := cluster.Text(u, "spec", "storageClassName"); className != "" {
+				classID := cluster.ID("StorageClass", "", className)
+				if objectsByID[classID] != nil {
+					add(id, classID, "spec.storageClassName", "confirmed")
+				}
+			}
+		}
+		if kind == "PersistentVolume" {
+			claimNS := cluster.Text(u, "spec", "claimRef", "namespace")
+			claimName := cluster.Text(u, "spec", "claimRef", "name")
+			claimUID := cluster.Text(u, "spec", "claimRef", "uid")
+			claimID := cluster.ID("PersistentVolumeClaim", claimNS, claimName)
+			claim := objectsByID[claimID]
+			if claim != nil && cluster.Text(claim, "status", "phase") == "Bound" && cluster.Text(claim, "spec", "volumeName") == u.GetName() && (claimUID == "" || claimUID == string(claim.GetUID())) {
+				add(claimID, id, "PVC status Bound + spec.volumeName + PV claimRef", "confirmed")
+			}
+			if className := cluster.Text(u, "spec", "storageClassName"); className != "" {
+				classID := cluster.ID("StorageClass", "", className)
+				if objectsByID[classID] != nil {
+					add(id, classID, "spec.storageClassName", "confirmed")
+				}
+			}
+		}
+		if kind == "VolumeAttachment" {
+			pvName := cluster.Text(u, "spec", "source", "persistentVolumeName")
+			pvID := cluster.ID("PersistentVolume", "", pvName)
+			if pvName != "" && objectsByID[pvID] != nil {
+				add(pvID, id, "spec.source.persistentVolumeName", "confirmed")
+			}
+			nodeName := cluster.Text(u, "spec", "nodeName")
+			nodeID := cluster.ID("Node", "", nodeName)
+			if nodeName != "" && objectsByID[nodeID] != nil {
+				add(id, nodeID, "spec.nodeName", "confirmed")
+			}
+		}
+		if kind == "Pod" {
+			volumes, _, _ := unstructured.NestedSlice(u.Object, "spec", "volumes")
+			for _, raw := range volumes {
+				volume, ok := raw.(map[string]interface{})
+				if !ok {
+					continue
+				}
+				claim, _ := volume["persistentVolumeClaim"].(map[string]interface{})
+				claimName, _ := claim["claimName"].(string)
+				claimID := cluster.ID("PersistentVolumeClaim", ns, claimName)
+				if claimName != "" && objectsByID[claimID] != nil {
+					add(id, claimID, "spec.volumes.persistentVolumeClaim.claimName", "confirmed")
+				}
+			}
+		}
 		if !confirmedOnly && (kind == "Pod" || kind == "Deployment" || kind == "StatefulSet" || kind == "DaemonSet" || kind == "ReplicaSet" || kind == "Job" || kind == "CronJob") {
 			walk(u.Object["spec"], func(k string, m map[string]interface{}) {
 				refKind, field := "", "name"

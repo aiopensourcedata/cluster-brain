@@ -4,12 +4,13 @@ The chart grants only `get`, `list`, `watch` on:
 
 | API group | Resources |
 |---|---|
-| core | nodes, namespaces, pods, services, events |
+| core | nodes, namespaces, pods, services, events, persistentvolumeclaims, persistentvolumes |
 | apps | deployments, replicasets, statefulsets, daemonsets |
 | batch | jobs, cronjobs |
 | policy | poddisruptionbudgets |
 | networking.k8s.io | ingresses |
 | discovery.k8s.io | endpointslices |
+| storage.k8s.io | storageclasses, volumeattachments |
 
 Core read access also includes `resourcequotas` and `limitranges` for quota and
 container-constraint findings. All these inventory resources receive only

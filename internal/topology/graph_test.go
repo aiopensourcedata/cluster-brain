@@ -54,3 +54,39 @@ func TestRejectStaleOwnerUIDAndEmptyServiceSelector(t *testing.T) {
 		t.Fatal("stale UID or empty selector produced an edge")
 	}
 }
+
+func TestStorageTopologyRequiresVerifiedClaimBinding(t *testing.T) {
+	objects := []*unstructured.Unstructured{
+		object(`{"kind":"PersistentVolumeClaim","metadata":{"name":"data","namespace":"apps","uid":"claim-uid"},"spec":{"volumeName":"pv-data","storageClassName":"fast"},"status":{"phase":"Bound"}}`),
+		object(`{"kind":"PersistentVolume","metadata":{"name":"pv-data","uid":"pv-uid"},"spec":{"claimRef":{"namespace":"apps","name":"data","uid":"claim-uid"},"storageClassName":"fast"},"status":{"phase":"Bound"}}`),
+		object(`{"kind":"StorageClass","metadata":{"name":"fast"},"provisioner":"example.csi.test"}`),
+		object(`{"kind":"Pod","metadata":{"name":"consumer","namespace":"apps","uid":"pod-uid"},"spec":{"volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"data"}}]}}`),
+		object(`{"kind":"VolumeAttachment","metadata":{"name":"attach-data","uid":"attachment-uid"},"spec":{"source":{"persistentVolumeName":"pv-data"},"nodeName":"worker-a"},"status":{"attached":true}}`),
+		object(`{"kind":"Node","metadata":{"name":"worker-a","uid":"node-uid"},"status":{"conditions":[{"type":"Ready","status":"True"}]}}`),
+		object(`{"kind":"PersistentVolumeClaim","metadata":{"name":"pending","namespace":"apps","uid":"pending-uid"},"spec":{"storageClassName":"fast"},"status":{"phase":"Pending"}}`),
+		object(`{"kind":"PersistentVolume","metadata":{"name":"stale-pv","uid":"stale-pv-uid"},"spec":{"claimRef":{"namespace":"apps","name":"data","uid":"old-claim-uid"},"storageClassName":"fast"},"status":{"phase":"Bound"}}`),
+	}
+	g := Build(objects)
+	edges := map[string]bool{}
+	for _, edge := range g.Edges {
+		if edge.Confidence != "confirmed" {
+			t.Fatalf("storage API evidence should be confirmed: %+v", edge)
+		}
+		edges[edge.Source+" -> "+edge.Target] = true
+	}
+	for _, expected := range []string{
+		"PersistentVolumeClaim/apps/data -> PersistentVolume//pv-data",
+		"PersistentVolumeClaim/apps/data -> StorageClass//fast",
+		"PersistentVolume//pv-data -> StorageClass//fast",
+		"Pod/apps/consumer -> PersistentVolumeClaim/apps/data",
+		"PersistentVolume//pv-data -> VolumeAttachment//attach-data",
+		"VolumeAttachment//attach-data -> Node//worker-a",
+	} {
+		if !edges[expected] {
+			t.Errorf("missing verified storage relationship %q: %+v", expected, g.Edges)
+		}
+	}
+	if edges["PersistentVolumeClaim/apps/pending -> PersistentVolume//pv-data"] || edges["PersistentVolumeClaim/apps/data -> PersistentVolume//stale-pv"] {
+		t.Fatalf("pending or stale claim reference became a relationship: %+v", g.Edges)
+	}
+}
