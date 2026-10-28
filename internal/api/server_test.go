@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
+	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"net/http/httptest"
 	"strings"
@@ -40,5 +41,43 @@ func TestHTTPAuthorizationAndBounds(t *testing.T) {
 				t.Fatal("namespace filtering failed")
 			}
 		}
+	}
+}
+
+func TestSelectorEndpointValidatesAndScopesCachedPodMatches(t *testing.T) {
+	s := &Server{Store: cluster.New(), Token: strings.Repeat("x", 32)}
+	for _, item := range []struct{ name, namespace, app, tier string }{
+		{"web", "team-a", "shop", "frontend"},
+		{"worker", "team-a", "shop", "batch"},
+		{"web", "team-b", "shop", "frontend"},
+	} {
+		pod := &unstructured.Unstructured{Object: map[string]interface{}{"kind": "Pod", "metadata": map[string]interface{}{"name": item.name, "namespace": item.namespace, "labels": map[string]interface{}{"app": item.app, "tier": item.tier}}, "status": map[string]interface{}{"phase": "Running"}}}
+		s.Store.Upsert("Pod", pod)
+	}
+	request := func(path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("Authorization", "Bearer "+s.Token)
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		return w
+	}
+	if got := request("/api/v1/selectors?selector=app%20in%20%28"); got.Code != 400 {
+		t.Fatalf("invalid selector returned %d", got.Code)
+	}
+	w := request("/api/v1/selectors?namespace=team-a&selector=app%3Dshop%2Ctier%20in%20%28frontend%2Cedge%29")
+	if w.Code != 200 {
+		t.Fatalf("selector request returned %d: %s", w.Code, w.Body.String())
+	}
+	var result struct {
+		Total     int                  `json:"total"`
+		Items     []inventory.Resource `json:"items"`
+		Partial   bool                 `json:"partial"`
+		Truncated bool                 `json:"truncated"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Total != 1 || len(result.Items) != 1 || result.Items[0].Name != "web" || result.Items[0].Namespace != "team-a" || !result.Partial || result.Truncated {
+		t.Fatalf("selector result is incorrect or missing sync state: %+v", result)
 	}
 }

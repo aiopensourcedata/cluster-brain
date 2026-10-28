@@ -47,6 +47,7 @@ import {
 } from "./components/Appearance";
 import { Login } from "./components/Login";
 import { Assistant } from "./components/Assistant";
+import { SelectorSimulator } from "./components/SelectorSimulator";
 
 const pages = [
   "Overview",
@@ -338,6 +339,13 @@ function App({
               namespace={namespace}
               select={setSelected}
               onWorkloads={() => navigate("Workloads")}
+            />
+          )}
+          {page === "Resource explorer" && (
+            <SelectorSimulator
+              token={token}
+              namespace={namespace}
+              select={setSelected}
             />
           )}
           {(page === "Workloads" || page === "Resource explorer") && (

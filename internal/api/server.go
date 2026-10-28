@@ -18,6 +18,7 @@ import (
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 	"github.com/aiopensourcedata/cluster-brain/internal/topology"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
@@ -130,6 +131,34 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch r.URL.Path {
+	case "/api/v1/selectors":
+		selectorText := q.Get("selector")
+		if selectorText == "" || len(selectorText) > 512 {
+			fail(w, 400, "invalid_selector", "selector must be nonempty and at most 512 characters")
+			return
+		}
+		selector, err := labels.Parse(selectorText)
+		if err != nil {
+			fail(w, 400, "invalid_selector", "selector is not a valid Kubernetes label selector")
+			return
+		}
+		items := []inventory.Resource{}
+		total := 0
+		for _, u := range scoped {
+			if u.GetKind() == "Pod" && selector.Matches(labels.Set(u.GetLabels())) {
+				total++
+				if len(items) < 100 {
+					items = append(items, cluster.Summary(u))
+				}
+			}
+		}
+		_, synced, _ := s.Store.SyncStatus()
+		partial := !synced["Pod"]
+		notice := "Matches use the synchronized cached Pod inventory."
+		if partial {
+			notice = "The Pod watch is unsynchronized; cached results may be incomplete."
+		}
+		write(w, 200, map[string]interface{}{"items": items, "total": total, "truncated": total > len(items), "partial": partial, "notice": notice})
 	case "/api/v1/metrics":
 		s.serveMetrics(w, r)
 	case "/api/v1/status":
