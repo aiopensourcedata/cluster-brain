@@ -181,6 +181,78 @@ func TestLimitRangeReportsExistingContainerConstraintConflicts(t *testing.T) {
 	}
 }
 
+func TestImageHygieneFindingsAreBoundedToActivePods(t *testing.T) {
+	for _, tc := range []struct {
+		image string
+		want  bool
+	}{
+		{"busybox", true},
+		{"registry.example:5000/team/app", true},
+		{"registry.example:5000/team/app:latest", true},
+		{"registry.example:5000/team/app:v2", false},
+		{"registry.example:5000/team/app:latest@sha256:abcd", false},
+	} {
+		if got := usesFloatingLatest(tc.image); got != tc.want {
+			t.Errorf("usesFloatingLatest(%q)=%v, want %v", tc.image, got, tc.want)
+		}
+	}
+
+	pod := func(namespace, name, phase, policy string) *unstructured.Unstructured {
+		u := object("Pod", name, map[string]interface{}{"phase": phase})
+		u.SetNamespace(namespace)
+		container := map[string]interface{}{"name": "app", "image": "registry.example:5000/team/app:latest"}
+		if policy != "" {
+			container["imagePullPolicy"] = policy
+		}
+		u.Object["spec"] = map[string]interface{}{"containers": []interface{}{container}}
+		return u
+	}
+	a := pod("alpha", "web-a", "Running", "IfNotPresent")
+	b := pod("beta", "web-b", "Running", "Always")
+	completed := pod("gamma", "finished", "Succeeded", "")
+	items := Scan([]*unstructured.Unstructured{a, b, completed}, nil, time.Now())
+	counts := map[string]int{}
+	var shared Finding
+	var latest Finding
+	for _, item := range items {
+		counts[item.Code]++
+		if item.Code == "image_shared_across_namespaces" {
+			shared = item
+		}
+		if item.Code == "image_latest_tag" && item.Resource.Namespace == "alpha" {
+			latest = item
+		}
+	}
+	if counts["image_latest_tag"] != 2 || counts["image_pull_policy_missing"] != 0 || counts["image_shared_across_namespaces"] != 1 {
+		t.Fatalf("unexpected active image findings: %+v", counts)
+	}
+	if latest.ID == "" || len(latest.NextSteps) != 2 {
+		t.Fatalf("latest tag pull policy was not explained: %+v", latest)
+	}
+	if shared.ID == "" || len(shared.Details) != 1 || shared.Details[0].Value != "alpha, beta" || shared.Resource.Conditions == nil || shared.Resource.Containers == nil {
+		t.Fatalf("shared image finding is malformed: %+v", shared)
+	}
+
+	missing := pod("delta", "missing-policy", "Pending", "")
+	items = Scan([]*unstructured.Unstructured{missing}, nil, time.Now())
+	counts = map[string]int{}
+	for _, item := range items {
+		counts[item.Code]++
+	}
+	if counts["image_pull_policy_missing"] != 1 || counts["image_latest_tag"] != 1 {
+		t.Fatalf("missing policy/latest tag findings were not returned: %+v", counts)
+	}
+	sensitive := pod("epsilon", "sensitive-image", "Running", "Always")
+	containers, _, _ := unstructured.NestedSlice(sensitive.Object, "spec", "containers")
+	containers[0].(map[string]interface{})["image"] = "registry.example/app/token=secret-value:v1"
+	sensitive.Object["spec"].(map[string]interface{})["containers"] = containers
+	items = Scan([]*unstructured.Unstructured{sensitive}, nil, time.Now())
+	raw, _ := json.Marshal(items)
+	if strings.Contains(string(raw), "secret-value") {
+		t.Fatal("image findings exposed credential-like image text")
+	}
+}
+
 func TestNoPrematureOrStaleStateFindings(t *testing.T) {
 	now := time.Now()
 	pending := object("Pod", "pending", map[string]interface{}{"phase": "Pending"})
