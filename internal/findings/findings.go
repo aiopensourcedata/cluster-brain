@@ -79,6 +79,7 @@ func Scan(objects []*unstructured.Unstructured, synced map[string]bool, now time
 		}
 		switch u.GetKind() {
 		case "Pod":
+			phase := cluster.Text(u, "status", "phase")
 			for _, field := range []string{"containerStatuses", "initContainerStatuses"} {
 				statuses, _, _ := unstructured.NestedSlice(u.Object, "status", field)
 				for _, raw := range statuses {
@@ -87,6 +88,23 @@ func Scan(objects []*unstructured.Unstructured, synced map[string]bool, now time
 						continue
 					}
 					name, _, _ := unstructured.NestedString(c, "name")
+					restarts, hasRestarts, _ := unstructured.NestedInt64(c, "restartCount")
+					if hasRestarts && restarts >= 5 && phase != "Succeeded" && phase != "Failed" {
+						index := len(out)
+						add(u, "high_container_restarts", "warning", "Container has restarted repeatedly", "status."+field+".restartCount", fmt.Sprintf("%d restarts", restarts), name, "Inspect recent events, probe results, and previous container logs if log access is enabled.", "Compare the last termination reason with resource limits and application startup behavior.")
+						lastReason, _, _ := unstructured.NestedString(c, "lastState", "terminated", "reason")
+						lastExit, hasExit, _ := unstructured.NestedInt64(c, "lastState", "terminated", "exitCode")
+						if lastReason != "" || hasExit {
+							value := lastReason
+							if hasExit {
+								if value != "" {
+									value += "; "
+								}
+								value += fmt.Sprintf("exit code %d", lastExit)
+							}
+							out[index].Details = []FindingDetail{{Field: "status." + field + ".lastState.terminated", Value: value}}
+						}
+					}
 					reason, _, _ := unstructured.NestedString(c, "state", "waiting", "reason")
 					path := "status." + field + ".state.waiting.reason"
 					switch reason {
@@ -106,7 +124,6 @@ func Scan(objects []*unstructured.Unstructured, synced map[string]bool, now time
 					}
 				}
 			}
-			phase := cluster.Text(u, "status", "phase")
 			if phase == "Failed" {
 				add(u, "pod_failed", "critical", "Pod has failed", "status.phase", phase, "", "Inspect termination status and Pod events.")
 			}

@@ -253,6 +253,50 @@ func TestImageHygieneFindingsAreBoundedToActivePods(t *testing.T) {
 	}
 }
 
+func TestHighRestartFindingIncludesLastTerminationEvidence(t *testing.T) {
+	pod := object("Pod", "restarting", map[string]interface{}{
+		"phase": "Running",
+		"containerStatuses": []interface{}{map[string]interface{}{
+			"name":         "app",
+			"restartCount": int64(7),
+			"lastState": map[string]interface{}{"terminated": map[string]interface{}{
+				"reason":   "OOMKilled",
+				"exitCode": int64(137),
+			}},
+		}},
+	})
+	items := Scan([]*unstructured.Unstructured{pod}, nil, time.Now())
+	var restart Finding
+	for _, item := range items {
+		if item.Code == "high_container_restarts" {
+			restart = item
+		}
+	}
+	if restart.ID == "" || restart.Severity != "warning" || restart.Evidence.Value != "7 restarts" || len(restart.Details) != 1 || !strings.Contains(restart.Details[0].Value, "OOMKilled") || !strings.Contains(restart.Details[0].Value, "137") {
+		t.Fatalf("restart finding lacks bounded status evidence: %+v", restart)
+	}
+
+	low := pod.DeepCopy()
+	low.Object["status"].(map[string]interface{})["containerStatuses"].([]interface{})[0].(map[string]interface{})["restartCount"] = int64(4)
+	if got := Scan([]*unstructured.Unstructured{low}, nil, time.Now()); hasFinding(got, "high_container_restarts") {
+		t.Fatalf("restart count below threshold produced finding: %+v", got)
+	}
+	completed := pod.DeepCopy()
+	completed.Object["status"].(map[string]interface{})["phase"] = "Succeeded"
+	if got := Scan([]*unstructured.Unstructured{completed}, nil, time.Now()); hasFinding(got, "high_container_restarts") {
+		t.Fatalf("completed Pod produced active restart finding: %+v", got)
+	}
+}
+
+func hasFinding(findings []Finding, code string) bool {
+	for _, item := range findings {
+		if item.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
 func TestNoPrematureOrStaleStateFindings(t *testing.T) {
 	now := time.Now()
 	pending := object("Pod", "pending", map[string]interface{}{"phase": "Pending"})
