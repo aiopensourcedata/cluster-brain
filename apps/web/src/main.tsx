@@ -48,6 +48,7 @@ import {
 import { Login } from "./components/Login";
 import { Assistant } from "./components/Assistant";
 import { SelectorSimulator } from "./components/SelectorSimulator";
+import { JobHistory } from "./components/JobHistory";
 
 const pages = [
   "Overview",
@@ -341,6 +342,14 @@ function App({
             <SelectorSimulator
               token={token}
               namespace={namespace}
+              select={setSelected}
+            />
+          )}
+          {page === "Workloads" && (
+            <JobHistory
+              token={token}
+              namespace={namespace}
+              refreshKey={lastUpdate}
               select={setSelected}
             />
           )}

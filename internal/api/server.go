@@ -14,6 +14,7 @@ import (
 	"github.com/aiopensourcedata/cluster-brain/internal/drainpreview"
 	"github.com/aiopensourcedata/cluster-brain/internal/findings"
 	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
+	"github.com/aiopensourcedata/cluster-brain/internal/jobhistory"
 	"github.com/aiopensourcedata/cluster-brain/internal/metrics"
 	"github.com/aiopensourcedata/cluster-brain/internal/policy"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
@@ -132,6 +133,9 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch r.URL.Path {
+	case "/api/v1/job-history":
+		_, synced, _ := s.Store.SyncStatus()
+		write(w, 200, jobhistory.Build(scoped, synced))
 	case "/api/v1/drain-preview":
 		nodeName := q.Get("node")
 		if len(validation.IsDNS1123Subdomain(nodeName)) > 0 {
