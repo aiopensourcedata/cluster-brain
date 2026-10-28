@@ -210,3 +210,9 @@ responses, without retries. Its template has 117 claims, all unreviewed. Selecte
 temporal and causal statements still need semantic scrutiny. The observed
 completion improvement is a development-set result, not diagnosis accuracy or
 a randomized prompt-only comparison; all v2 artifacts remain unchanged.
+
+The [fresh validation record](evaluation/fresh-validation-2026-10-28.md) covers
+15 newly captured snapshots in three repeated workload lifecycles. All 15
+planned slots completed structurally, but all 120 generated claims remain
+unreviewed and the provider's routed model identity is unknown. This is a
+same-family validation set, not an independent accuracy or superiority study.
