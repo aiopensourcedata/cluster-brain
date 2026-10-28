@@ -10,7 +10,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { Overview, Resource } from "../api";
-import { ResourceTable, Events } from "./Resources";
+import { ResourceTable, CorrelatedEvents } from "./Resources";
 import { ResourceMetrics } from "./ResourceMetrics";
 import { HealthFindings } from "./Findings";
 const kinds = ["Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"];
@@ -27,6 +27,7 @@ export function OverviewPage({
   token: string;
   namespace: string;
 }) {
+  const warningGroups = overview.warningGroups ?? [];
   return (
     <>
       <div className="stats">
@@ -90,13 +91,17 @@ export function OverviewPage({
         <article className="panel">
           <div className="panel-heading">
             <h2>
-              <TriangleAlert size={18} /> Warning events
+              <TriangleAlert size={18} /> Correlated warning events
             </h2>
-            <Badge color={overview.warnings.length ? "amber" : "gray"}>
-              {overview.warnings.length}
+            <Badge color={warningGroups.length ? "amber" : "gray"}>
+              {warningGroups.length} groups
             </Badge>
           </div>
-          <Events items={overview.warnings} />
+          <p className="muted event-correlation-note">
+            Events for the same object and reason are grouped within 10 minutes.
+            Occurrence counts include Kubernetes event series.
+          </p>
+          <CorrelatedEvents items={warningGroups} />
         </article>
       </div>
       <ResourceMetrics token={token} namespace={namespace} />

@@ -18,6 +18,21 @@ export type Event = {
   reason: string;
   message: string;
   time: string;
+  firstSeen?: string;
+  count?: number;
+};
+export type EventGroup = {
+  id: string;
+  namespace: string;
+  resourceId: string;
+  type: string;
+  reason: string;
+  message: string;
+  firstSeen: string;
+  lastSeen: string;
+  count: number;
+  eventIds: string[];
+  truncated: boolean;
 };
 export type Status = {
   version: string;
@@ -64,6 +79,7 @@ export type Overview = {
   nodeStates: Record<string, number>;
   workloads: Resource[];
   warnings: Event[];
+  warningGroups?: EventGroup[];
   workloadsTruncated: boolean;
 };
 export type Graph = {

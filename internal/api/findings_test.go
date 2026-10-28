@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
 	"github.com/aiopensourcedata/cluster-brain/internal/findings"
+	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"strings"
 	"testing"
@@ -96,5 +97,33 @@ func TestPDBAndQuotaFindingsAreAvailableThroughAPI(t *testing.T) {
 		if len(item.Details) == 0 {
 			t.Fatalf("finding omitted structured details: %+v", item)
 		}
+	}
+}
+
+func TestOverviewReturnsCorrelatedWarningEvents(t *testing.T) {
+	s := &Server{Store: cluster.New(), Token: strings.Repeat("x", 32)}
+	for _, tc := range []struct{ name, uid, at string }{
+		{"warning-a", "event-a", "2026-10-28T12:00:00Z"},
+		{"warning-b", "event-b", "2026-10-28T12:01:00Z"},
+	} {
+		s.Store.Upsert("Event", &unstructured.Unstructured{Object: map[string]interface{}{
+			"metadata":       map[string]interface{}{"name": tc.name, "namespace": "team", "uid": tc.uid},
+			"involvedObject": map[string]interface{}{"kind": "Pod", "name": "web", "namespace": "team", "uid": "pod-uid"},
+			"type":           "Warning",
+			"reason":         "FailedScheduling",
+			"message":        "Insufficient cpu",
+			"lastTimestamp":  tc.at,
+		}})
+	}
+	r := call(s, "GET", "/api/v1/overview?namespace=team", nil, true)
+	var result struct {
+		WarningGroups []inventory.EventGroup `json:"warningGroups"`
+	}
+	if err := json.Unmarshal(r.Body.Bytes(), &result); err != nil || r.Code != 200 || len(result.WarningGroups) != 1 {
+		t.Fatal(r.Body, err)
+	}
+	group := result.WarningGroups[0]
+	if group.ResourceID != "Pod/team/web" || group.Reason != "FailedScheduling" || group.Count != 2 || len(group.EventIDs) != 2 {
+		t.Fatalf("warning events were not correlated: %+v", group)
 	}
 }

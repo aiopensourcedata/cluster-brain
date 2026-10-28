@@ -30,4 +30,19 @@ type Event struct {
 	Reason     string `json:"reason"`
 	Message    string `json:"message"`
 	Time       string `json:"time"`
+	FirstSeen  string `json:"firstSeen,omitempty"`
+	Count      int64  `json:"count,omitempty"`
+}
+type EventGroup struct {
+	ID         string   `json:"id"`
+	Namespace  string   `json:"namespace"`
+	ResourceID string   `json:"resourceId"`
+	Type       string   `json:"type"`
+	Reason     string   `json:"reason"`
+	Message    string   `json:"message"`
+	FirstSeen  string   `json:"firstSeen"`
+	LastSeen   string   `json:"lastSeen"`
+	Count      int64    `json:"count"`
+	EventIDs   []string `json:"eventIds"`
+	Truncated  bool     `json:"truncated"`
 }

@@ -54,6 +54,25 @@ func TestDisruptionPolicySummaryUsesPublicStatusOnly(t *testing.T) {
 	}
 }
 
+func TestEventsSupportsCurrentEventsAPIShape(t *testing.T) {
+	event := &unstructured.Unstructured{Object: map[string]interface{}{
+		"kind":      "Event",
+		"metadata":  map[string]interface{}{"name": "scheduled", "namespace": "team", "uid": "event-uid"},
+		"regarding": map[string]interface{}{"kind": "Pod", "name": "web", "namespace": "team", "uid": "pod-uid"},
+		"type":      "Warning",
+		"reason":    "FailedScheduling",
+		"note":      "Insufficient cpu",
+		"series":    map[string]interface{}{"count": int64(4), "lastObservedTime": "2026-10-28T12:00:00Z"},
+	}}
+	items := Events([]*unstructured.Unstructured{event}, "team", "pod-uid")
+	if len(items) != 1 || items[0].ResourceID != "Pod/team/web" || items[0].Reason != "FailedScheduling" || items[0].Message != "Insufficient cpu" || items[0].Count != 4 || items[0].FirstSeen != items[0].Time {
+		t.Fatalf("current event fields were not normalized: %+v", items)
+	}
+	if got := Events([]*unstructured.Unstructured{event}, "team", "other-pod"); len(got) != 0 {
+		t.Fatalf("event UID filter was ignored: %+v", got)
+	}
+}
+
 func TestForbiddenInformerRemainsUnsynced(t *testing.T) {
 	lists := map[schema.GroupVersionResource]string{}
 	for _, d := range Definitions {

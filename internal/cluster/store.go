@@ -133,6 +133,14 @@ func Text(u *unstructured.Unstructured, fields ...string) string {
 	v, _, _ := unstructured.NestedString(u.Object, fields...)
 	return v
 }
+
+func eventObjectPath(u *unstructured.Unstructured) []string {
+	if _, found, _ := unstructured.NestedMap(u.Object, "regarding"); found {
+		return []string{"regarding"}
+	}
+	return []string{"involvedObject"}
+}
+
 func Number(u *unstructured.Unstructured, fields ...string) int64 {
 	v, _, _ := unstructured.NestedInt64(u.Object, fields...)
 	return v
@@ -230,10 +238,19 @@ func stringValue(v interface{}) string { s, _ := v.(string); return s }
 func Events(objects []*unstructured.Unstructured, ns, uid string) []inventory.Event {
 	out := []inventory.Event{}
 	for _, u := range objects {
-		if u.GetKind() != "Event" || (ns != "" && u.GetNamespace() != ns) || (uid != "" && Text(u, "involvedObject", "uid") != uid) {
+		path := eventObjectPath(u)
+		targetNS := Text(u, append(path, "namespace")...)
+		if targetNS == "" {
+			targetNS = u.GetNamespace()
+		}
+		targetUID := Text(u, append(path, "uid")...)
+		if u.GetKind() != "Event" || (ns != "" && u.GetNamespace() != ns) || (uid != "" && targetUID != uid) {
 			continue
 		}
 		msg := Text(u, "message")
+		if msg == "" {
+			msg = Text(u, "note")
+		}
 		if len(msg) > 2048 {
 			msg = msg[:2048]
 		}
@@ -242,9 +259,26 @@ func Events(objects []*unstructured.Unstructured, ns, uid string) []inventory.Ev
 			at = Text(u, "eventTime")
 		}
 		if at == "" {
+			at = Text(u, "series", "lastObservedTime")
+		}
+		if at == "" {
 			at = u.GetCreationTimestamp().Time.UTC().Format(time.RFC3339)
 		}
-		out = append(out, inventory.Event{ID: string(u.GetUID()), Namespace: u.GetNamespace(), ResourceID: ID(Text(u, "involvedObject", "kind"), u.GetNamespace(), Text(u, "involvedObject", "name")), Type: Text(u, "type"), Reason: Text(u, "reason"), Message: msg, Time: at})
+		first := Text(u, "firstTimestamp")
+		if first == "" {
+			first = Text(u, "deprecatedFirstTimestamp")
+		}
+		if first == "" {
+			first = at
+		}
+		count, found, _ := unstructured.NestedInt64(u.Object, "series", "count")
+		if !found || count < 1 {
+			count, found, _ = unstructured.NestedInt64(u.Object, "deprecatedCount")
+		}
+		if !found || count < 1 {
+			count = 1
+		}
+		out = append(out, inventory.Event{ID: string(u.GetUID()), Namespace: targetNS, ResourceID: ID(Text(u, append(path, "kind")...), targetNS, Text(u, append(path, "name")...)), Type: Text(u, "type"), Reason: Text(u, "reason"), Message: msg, Time: at, FirstSeen: first, Count: count})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Time > out[j].Time })
 	if len(out) > 100 {

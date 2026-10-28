@@ -470,6 +470,10 @@ tbody tr:hover {
   max-height: 540px;
   overflow: auto;
 }
+.event-correlation-note {
+  padding: 0 22px;
+  font-size: 11px;
+}
 .event {
   display: flex;
   gap: 12px;

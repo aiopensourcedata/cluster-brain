@@ -226,7 +226,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		}
 		warnings := cluster.Events(warningObjects, ns, "")
 		health, partial := s.healthFindings(scoped)
-		write(w, 200, map[string]interface{}{"findings": findings.Page(health, partial, 20, 0), "counts": counts, "podStates": pods, "nodeStates": nodes, "workloads": workloads, "warnings": warnings, "workloadsTruncated": counts["Deployment"]+counts["StatefulSet"]+counts["DaemonSet"]+counts["Job"]+counts["CronJob"] > 100})
+		write(w, 200, map[string]interface{}{"findings": findings.Page(health, partial, 20, 0), "counts": counts, "podStates": pods, "nodeStates": nodes, "workloads": workloads, "warnings": warnings, "warningGroups": cluster.CorrelateEvents(warnings, 10*time.Minute), "workloadsTruncated": counts["Deployment"]+counts["StatefulSet"]+counts["DaemonSet"]+counts["Job"]+counts["CronJob"] > 100})
 	default:
 		fail(w, 404, "not_found", "API endpoint not found")
 	}

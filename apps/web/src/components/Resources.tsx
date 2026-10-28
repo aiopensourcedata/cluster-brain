@@ -1,6 +1,6 @@
 import { Badge, Button } from "@radix-ui/themes";
 import { Box, ChevronRight } from "lucide-react";
-import type { Resource, Event } from "../api";
+import type { Resource, Event, EventGroup } from "../api";
 export function State({ value }: { value: string }) {
   const unhealthy = /Failed|Error|BackOff|NotReady|ImagePull/.test(value);
   const healthy =
@@ -96,6 +96,36 @@ export function Events({ items }: { items: Event[] }) {
         <div className="empty">
           No recent events in the available inventory.
         </div>
+      )}
+    </div>
+  );
+}
+
+export function CorrelatedEvents({ items }: { items: EventGroup[] }) {
+  return (
+    <div className="events">
+      {items.length ? (
+        items.map((group) => (
+          <div className="event" key={group.id}>
+            <span className="event-marker warning" />
+            <div>
+              <b>{group.reason || "Warning"}</b>
+              <small>
+                {group.resourceId} · {group.count} occurrence
+                {group.count === 1 ? "" : "s"}
+              </small>
+              <small>
+                {group.firstSeen === group.lastSeen
+                  ? `Seen ${group.lastSeen}`
+                  : `${group.firstSeen} – ${group.lastSeen}`}
+                {group.truncated ? " · some event IDs omitted" : ""}
+              </small>
+              <p>{group.message}</p>
+            </div>
+          </div>
+        ))
+      ) : (
+        <div className="empty">No recent Warning event groups.</div>
       )}
     </div>
   );
