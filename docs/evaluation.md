@@ -90,6 +90,11 @@ coverage checks. A [resumable runner](batch-runner.md) executes fixed slots and
 retains local intent records. Live retrieval comparisons remain subsequent work.
 Expected outcomes and human reviews stay outside model input.
 
+The [condition-blinded review protocol](evaluation/blinded-review-protocol.md)
+prepares separate reviewer packets with a private A/B mapping and retained
+evidence. It documents the remaining risk that answer differences can reveal
+the condition, and keeps structural completion separate from claim quality.
+
 ## Executed pilot inventory
 
 The first local report processed 18 retained attempts over five snapshot hashes:

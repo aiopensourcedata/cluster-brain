@@ -67,4 +67,6 @@ the ignored directory `artifacts/evaluations/fresh-v2-comparison-2026-10-28/`.
 The paired v3 artifacts are in
 `artifacts/evaluations/fresh-validation-hc48dwhd/`. These files contain
 operational evidence and model text; neither set is committed. The published
-record contains aggregate counts only.
+record contains aggregate counts only. The [condition-blinded review
+protocol](blinded-review-protocol.md) describes how to prepare private reviewer
+packets and import the annotations after they are locked.
