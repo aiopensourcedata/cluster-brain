@@ -4,11 +4,13 @@ import { request, type Resource, type Event } from "../api";
 import { State, Events } from "./Resources";
 import { ResourceMetrics } from "./ResourceMetrics";
 import { LogViewer } from "./LogViewer";
+import { DrainPreview } from "./DrainPreview";
 export function ResourceDetails({
   selected,
   token,
   onClose,
   onTopology,
+  onInspect,
   onInvestigate,
   logsEnabled,
 }: {
@@ -16,6 +18,7 @@ export function ResourceDetails({
   token: string;
   onClose: () => void;
   onTopology: () => void;
+  onInspect: (r: Resource) => void;
   onInvestigate: (r: Resource) => void;
   logsEnabled: boolean;
 }) {
@@ -104,6 +107,13 @@ export function ResourceDetails({
                 token={token}
                 namespace={resource.namespace}
                 resource={resource}
+              />
+            )}
+            {resource.kind === "Node" && (
+              <DrainPreview
+                nodeName={resource.name}
+                token={token}
+                inspect={onInspect}
               />
             )}
             <h3>Recent events</h3>

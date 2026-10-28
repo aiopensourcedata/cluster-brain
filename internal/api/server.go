@@ -11,6 +11,7 @@ import (
 
 	"github.com/aiopensourcedata/cluster-brain/internal/ai"
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
+	"github.com/aiopensourcedata/cluster-brain/internal/drainpreview"
 	"github.com/aiopensourcedata/cluster-brain/internal/findings"
 	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
 	"github.com/aiopensourcedata/cluster-brain/internal/metrics"
@@ -131,6 +132,19 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch r.URL.Path {
+	case "/api/v1/drain-preview":
+		nodeName := q.Get("node")
+		if len(validation.IsDNS1123Subdomain(nodeName)) > 0 {
+			fail(w, 400, "invalid_parameter", "node must be a valid Kubernetes Node name")
+			return
+		}
+		_, synced, _ := s.Store.SyncStatus()
+		result, found := drainpreview.Build(objects, nodeName, synced)
+		if !found {
+			fail(w, 404, "not_found", "Node is absent from the synchronized inventory")
+			return
+		}
+		write(w, 200, result)
 	case "/api/v1/selectors":
 		selectorText := q.Get("selector")
 		if selectorText == "" || len(selectorText) > 512 {

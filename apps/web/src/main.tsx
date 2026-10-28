@@ -465,6 +465,7 @@ function App({
         token={token}
         onClose={() => setSelected(undefined)}
         onTopology={() => navigate("Services & topology")}
+        onInspect={setSelected}
         logsEnabled={!!status?.logsEnabled}
         onInvestigate={(r) => {
           setInvestigationTarget(r);

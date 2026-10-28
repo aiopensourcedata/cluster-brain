@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
+	"github.com/aiopensourcedata/cluster-brain/internal/drainpreview"
 	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"net/http/httptest"
@@ -79,5 +80,37 @@ func TestSelectorEndpointValidatesAndScopesCachedPodMatches(t *testing.T) {
 	}
 	if result.Total != 1 || len(result.Items) != 1 || result.Items[0].Name != "web" || result.Items[0].Namespace != "team-a" || !result.Partial || result.Truncated {
 		t.Fatalf("selector result is incorrect or missing sync state: %+v", result)
+	}
+}
+
+func TestDrainPreviewIsAuthorizedBoundedAndClusterScoped(t *testing.T) {
+	s := &Server{Store: cluster.New(), Token: strings.Repeat("x", 32)}
+	s.Store.Upsert("Node", &unstructured.Unstructured{Object: map[string]interface{}{"kind": "Node", "metadata": map[string]interface{}{"name": "worker-a"}}})
+	s.Store.Upsert("Pod", &unstructured.Unstructured{Object: map[string]interface{}{"kind": "Pod", "metadata": map[string]interface{}{"name": "web", "namespace": "team-a"}, "spec": map[string]interface{}{"nodeName": "worker-a"}, "status": map[string]interface{}{"phase": "Running"}}})
+	request := func(path, token string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", path, nil)
+		if token != "" {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		return w
+	}
+	if got := request("/api/v1/drain-preview?node=worker-a", ""); got.Code != 401 {
+		t.Fatalf("unauthorized drain preview returned %d", got.Code)
+	}
+	if got := request("/api/v1/drain-preview?node=bad_name", s.Token); got.Code != 400 {
+		t.Fatalf("invalid Node name returned %d", got.Code)
+	}
+	w := request("/api/v1/drain-preview?node=worker-a&namespace=team-b", s.Token)
+	if w.Code != 200 {
+		t.Fatalf("drain preview returned %d: %s", w.Code, w.Body.String())
+	}
+	var result drainpreview.Result
+	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.TotalPods != 1 || result.Pods[0].Resource.Namespace != "team-a" || !result.Partial || !strings.Contains(result.Notice, "does not call the eviction API") {
+		t.Fatalf("preview was not cluster-wide or read-only: %+v", result)
 	}
 }
