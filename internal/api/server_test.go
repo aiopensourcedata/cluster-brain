@@ -19,7 +19,7 @@ func TestHTTPAuthorizationAndBounds(t *testing.T) {
 	for _, tc := range []struct {
 		method, path, token string
 		code                int
-	}{{"GET", "/api/v1/resources", "", 401}, {"GET", "/api/v1/resources", "wrong", 401}, {"GET", "/api/v1/job-history", "", 401}, {"GET", "/api/v1/job-history", s.Token, 200}, {"GET", "/api/v1/resources?limit=201", s.Token, 400}, {"GET", "/api/v1/resources?offset=-1", s.Token, 400}, {"GET", "/api/v1/resources?kind=Secret", s.Token, 400}, {"GET", "/api/v1/resources?namespace=a&limit=1", s.Token, 200}, {"GET", "/api/v1/resource?kind=Pod&namespace=a&name=pod", s.Token, 200}, {"GET", "/api/v1/resource?kind=Pod&namespace=a&name=missing", s.Token, 404}, {"POST", "/api/v1/resources", s.Token, 405}, {"GET", "/healthz", "", 200}, {"GET", "/readyz", "", 503}, {"GET", "/api/v1/unknown", s.Token, 404}} {
+	}{{"GET", "/api/v1/resources", "", 401}, {"GET", "/api/v1/resources", "wrong", 401}, {"GET", "/api/v1/job-history", "", 401}, {"GET", "/api/v1/job-history", s.Token, 200}, {"GET", "/api/v1/crds", "", 401}, {"GET", "/api/v1/crds", s.Token, 200}, {"GET", "/api/v1/resources?limit=201", s.Token, 400}, {"GET", "/api/v1/resources?offset=-1", s.Token, 400}, {"GET", "/api/v1/resources?kind=Secret", s.Token, 400}, {"GET", "/api/v1/resources?namespace=a&limit=1", s.Token, 200}, {"GET", "/api/v1/resource?kind=Pod&namespace=a&name=pod", s.Token, 200}, {"GET", "/api/v1/resource?kind=Pod&namespace=a&name=missing", s.Token, 404}, {"POST", "/api/v1/resources", s.Token, 405}, {"GET", "/healthz", "", 200}, {"GET", "/readyz", "", 503}, {"GET", "/api/v1/unknown", s.Token, 404}} {
 		r := httptest.NewRequest(tc.method, tc.path, nil)
 		if tc.token != "" {
 			r.Header.Set("Authorization", "Bearer "+tc.token)

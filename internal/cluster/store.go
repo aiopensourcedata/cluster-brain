@@ -43,6 +43,7 @@ var Definitions = []Definition{
 	{"StorageClass", schema.GroupVersionResource{Group: "storage.k8s.io", Version: "v1", Resource: "storageclasses"}},
 	{"VolumeAttachment", schema.GroupVersionResource{Group: "storage.k8s.io", Version: "v1", Resource: "volumeattachments"}},
 	{"NetworkPolicy", schema.GroupVersionResource{Group: "networking.k8s.io", Version: "v1", Resource: "networkpolicies"}},
+	{"CustomResourceDefinition", schema.GroupVersionResource{Group: "apiextensions.k8s.io", Version: "v1", Resource: "customresourcedefinitions"}},
 }
 
 type Store struct {
@@ -245,6 +246,18 @@ func Summary(u *unstructured.Unstructured) inventory.Resource {
 			r.Status = "Attached"
 		default:
 			r.Status = "Detached"
+		}
+	case "CustomResourceDefinition":
+		r.Status = "NotEstablished"
+		conditions, _, _ := unstructured.NestedSlice(u.Object, "status", "conditions")
+		for _, raw := range conditions {
+			condition, ok := raw.(map[string]interface{})
+			if ok && condition["type"] == "Established" && condition["status"] == "True" {
+				r.Status = "Established"
+			}
+			if ok && condition["type"] == "Terminating" && condition["status"] == "True" {
+				r.Status = "Terminating"
+			}
 		}
 	default:
 		r.Status = "Observed"

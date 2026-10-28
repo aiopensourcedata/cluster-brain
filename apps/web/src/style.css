@@ -407,6 +407,67 @@ header b {
   overflow: auto;
   max-height: 650px;
 }
+.crd-browser {
+  display: grid;
+  grid-template-columns: minmax(220px, 290px) minmax(0, 1fr);
+  border-top: 1px solid var(--border);
+}
+.crd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 560px;
+  overflow: auto;
+  padding: 12px;
+  border-right: 1px solid var(--border);
+}
+.crd-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 11px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.crd-list button:hover,
+.crd-list button.crd-selected {
+  border-color: var(--border);
+  background: var(--surface-muted);
+}
+.crd-list button small {
+  color: var(--text-muted);
+}
+.crd-detail {
+  min-width: 0;
+  padding: 20px;
+}
+.crd-detail section + section {
+  margin-top: 24px;
+}
+.crd-detail section .panel-heading {
+  min-height: 0;
+  justify-content: flex-start;
+  padding: 8px 0;
+  border: 0;
+}
+.crd-detail section .panel-heading h3 {
+  margin: 0 6px 0 0;
+}
+@media (max-width: 900px) {
+  .crd-browser {
+    grid-template-columns: 1fr;
+  }
+  .crd-list {
+    max-height: 220px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
 table {
   border-collapse: collapse;
   width: 100%;

@@ -11,6 +11,7 @@ import (
 
 	"github.com/aiopensourcedata/cluster-brain/internal/ai"
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
+	"github.com/aiopensourcedata/cluster-brain/internal/crdbrowser"
 	"github.com/aiopensourcedata/cluster-brain/internal/drainpreview"
 	"github.com/aiopensourcedata/cluster-brain/internal/findings"
 	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
@@ -133,6 +134,9 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch r.URL.Path {
+	case "/api/v1/crds":
+		_, synced, _ := s.Store.SyncStatus()
+		write(w, 200, crdbrowser.Build(objects, synced["CustomResourceDefinition"]))
 	case "/api/v1/job-history":
 		_, synced, _ := s.Store.SyncStatus()
 		write(w, 200, jobhistory.Build(scoped, synced))

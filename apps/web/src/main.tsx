@@ -49,6 +49,7 @@ import { Login } from "./components/Login";
 import { Assistant } from "./components/Assistant";
 import { SelectorSimulator } from "./components/SelectorSimulator";
 import { JobHistory } from "./components/JobHistory";
+import { CRDBrowser } from "./components/CRDBrowser";
 
 const pages = [
   "Overview",
@@ -339,11 +340,14 @@ function App({
             />
           )}
           {page === "Resource explorer" && (
-            <SelectorSimulator
-              token={token}
-              namespace={namespace}
-              select={setSelected}
-            />
+            <>
+              <CRDBrowser token={token} />
+              <SelectorSimulator
+                token={token}
+                namespace={namespace}
+                select={setSelected}
+              />
+            </>
           )}
           {page === "Workloads" && (
             <JobHistory
@@ -401,6 +405,7 @@ function App({
                           "StorageClass",
                           "VolumeAttachment",
                           "NetworkPolicy",
+                          "CustomResourceDefinition",
                         ]
                     ).map((k) => (
                       <Select.Item key={k} value={k}>

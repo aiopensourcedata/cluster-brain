@@ -11,6 +11,7 @@ The chart grants only `get`, `list`, `watch` on:
 | networking.k8s.io | ingresses, networkpolicies |
 | discovery.k8s.io | endpointslices |
 | storage.k8s.io | storageclasses, volumeattachments |
+| apiextensions.k8s.io | customresourcedefinitions |
 
 Core read access also includes `resourcequotas` and `limitranges` for quota and
 container-constraint findings. All these inventory resources receive only
