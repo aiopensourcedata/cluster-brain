@@ -12,6 +12,8 @@ The chart installs only a ClusterIP service and no ingress. ClusterIP is reachab
 
 Use loopback `kubectl port-forward` for the first release. To share a deployment, place it behind an authenticated TLS gateway, restrict allowed origins and networks, and retain the application token. TLS termination and OIDC are external responsibilities in this release. Never send the bearer token over an untrusted plaintext link. Do not publish the service with an unauthenticated ingress or LoadBalancer.
 
+TLS Secret expiry findings are disabled by default because enabling them grants cluster-wide read access to Secret objects. Opt in with `--set features.tlsCertificateTracking=true` only after reviewing the [permission and data handling details](security/permissions.md).
+
 ## Upgrades and token rotation
 
 ```sh

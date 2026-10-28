@@ -462,3 +462,30 @@ func TestStableOrderingAndPagination(t *testing.T) {
 		t.Fatal(page)
 	}
 }
+
+func TestTLSCertificateExpiryFindings(t *testing.T) {
+	now := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name   string
+		expiry time.Time
+		code   string
+	}{
+		{"expired", now.Add(-time.Hour), "tls_certificate_expired"},
+		{"expires soon", now.Add(10 * 24 * time.Hour), "tls_certificate_expiring"},
+		{"outside window", now.Add(31 * 24 * time.Hour), ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			secret := object("Secret", "edge-cert", map[string]interface{}{"clusterBrainTLS": map[string]interface{}{"parsed": true, "notAfter": tc.expiry.Format(time.RFC3339)}})
+			items := Scan([]*unstructured.Unstructured{secret}, nil, now)
+			if tc.code == "" {
+				if len(items) != 0 {
+					t.Fatal(items)
+				}
+				return
+			}
+			if len(items) != 1 || items[0].Code != tc.code {
+				t.Fatalf("unexpected findings: %+v", items)
+			}
+		})
+	}
+}

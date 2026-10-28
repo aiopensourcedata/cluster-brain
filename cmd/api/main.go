@@ -54,6 +54,9 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	store := cluster.New()
+	if os.Getenv("CB_TLS_CERTIFICATE_TRACKING_ENABLED") == "true" {
+		store.EnableTLSCertificateTracking()
+	}
 	registry := &tools.Registry{Store: store, LogsEnabled: os.Getenv("CB_LOGS_ENABLED") == "true"}
 	if registry.LogsEnabled {
 		reader, err := cluster.NewLogs(cfg, token, os.Getenv("CB_AI_API_KEY"))

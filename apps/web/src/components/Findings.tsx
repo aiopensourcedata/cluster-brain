@@ -44,15 +44,24 @@ export function HealthFindings({
                   </Badge>
                   <strong>{finding.title}</strong>
                 </div>
-                <Button
-                  variant="ghost"
-                  onClick={() => select(finding.resource)}
-                >
-                  {finding.resource.namespace
-                    ? `${finding.resource.namespace}/`
-                    : ""}
-                  {finding.resource.name} · {finding.resource.kind}
-                </Button>
+                {finding.resource.kind === "Secret" ? (
+                  <p className="muted">
+                    {finding.resource.namespace
+                      ? `${finding.resource.namespace}/`
+                      : ""}
+                    {finding.resource.name} · TLS certificate metadata only
+                  </p>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    onClick={() => select(finding.resource)}
+                  >
+                    {finding.resource.namespace
+                      ? `${finding.resource.namespace}/`
+                      : ""}
+                    {finding.resource.name} · {finding.resource.kind}
+                  </Button>
+                )}
                 <p>
                   <code>{finding.evidence.field}</code>:{" "}
                   {finding.evidence.value}

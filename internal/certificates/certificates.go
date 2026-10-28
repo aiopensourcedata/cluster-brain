@@ -1,0 +1,77 @@
+// Package certificates extracts public validity metadata from TLS Secrets.
+package certificates
+
+import (
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/pem"
+	"time"
+
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+)
+
+const trackingField = "clusterBrainTLS"
+
+// SanitizeSecret returns only metadata and parsed certificate validity fields.
+// Secret data, annotations, labels, and all unrecognized fields are discarded.
+func SanitizeSecret(secret *unstructured.Unstructured) (*unstructured.Unstructured, bool) {
+	if secret == nil {
+		return nil, false
+	}
+	redacted := metadataOnly(secret)
+	secretType := stringField(secret.Object["type"])
+	if secretType != "kubernetes.io/tls" {
+		return redacted, false
+	}
+	if tracked, found, _ := unstructured.NestedMap(secret.Object, "status", trackingField); found {
+		redacted.Object["type"] = secretType
+		redacted.Object["status"] = map[string]interface{}{trackingField: tracked}
+		return redacted, true
+	}
+	encoded, _, _ := unstructured.NestedString(secret.Object, "data", "tls.crt")
+	redacted.Object["type"] = secretType
+
+	metadata := map[string]interface{}{}
+	if expiry, ok := certificateExpiry(encoded); encoded != "" && ok {
+		metadata["notAfter"] = expiry.UTC().Format(time.RFC3339)
+		metadata["parsed"] = true
+	} else {
+		metadata["parsed"] = false
+	}
+	redacted.Object["status"] = map[string]interface{}{trackingField: metadata}
+	return redacted, true
+}
+
+// metadataOnly strips a Secret down to fields needed for stable cache identity.
+func metadataOnly(secret *unstructured.Unstructured) *unstructured.Unstructured {
+	redacted := &unstructured.Unstructured{Object: map[string]interface{}{}}
+	redacted.SetAPIVersion(secret.GetAPIVersion())
+	redacted.SetKind("Secret")
+	redacted.SetName(secret.GetName())
+	redacted.SetNamespace(secret.GetNamespace())
+	redacted.SetUID(secret.GetUID())
+	redacted.SetResourceVersion(secret.GetResourceVersion())
+	redacted.SetCreationTimestamp(secret.GetCreationTimestamp())
+	return redacted
+}
+
+func certificateExpiry(encoded string) (time.Time, bool) {
+	der, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return time.Time{}, false
+	}
+	block, _ := pem.Decode(der)
+	if block == nil || block.Type != "CERTIFICATE" {
+		return time.Time{}, false
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil || cert.NotAfter.IsZero() {
+		return time.Time{}, false
+	}
+	return cert.NotAfter, true
+}
+
+func stringField(value interface{}) string {
+	text, _ := value.(string)
+	return text
+}

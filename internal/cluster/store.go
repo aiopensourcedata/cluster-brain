@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aiopensourcedata/cluster-brain/internal/certificates"
 	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -47,18 +48,38 @@ var Definitions = []Definition{
 }
 
 type Store struct {
-	mu          sync.RWMutex
-	objects     map[string]*unstructured.Unstructured
-	informers   map[string]cache.SharedIndexInformer
-	watchErrors map[string]string
+	mu                     sync.RWMutex
+	objects                map[string]*unstructured.Unstructured
+	informers              map[string]cache.SharedIndexInformer
+	watchErrors            map[string]string
+	tlsCertificateTracking bool
+	expectedInformers      int
 }
 
 func New() *Store {
-	return &Store{objects: map[string]*unstructured.Unstructured{}, informers: map[string]cache.SharedIndexInformer{}, watchErrors: map[string]string{}}
+	return &Store{objects: map[string]*unstructured.Unstructured{}, informers: map[string]cache.SharedIndexInformer{}, watchErrors: map[string]string{}, expectedInformers: len(Definitions)}
+}
+func (s *Store) EnableTLSCertificateTracking() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.tlsCertificateTracking {
+		s.tlsCertificateTracking = true
+		s.expectedInformers++
+	}
 }
 func ID(kind, ns, name string) string { return kind + "/" + ns + "/" + name }
 func (s *Store) Upsert(kind string, u *unstructured.Unstructured) {
 	c := u.DeepCopy()
+	if kind == "Secret" {
+		var ok bool
+		c, ok = certificates.SanitizeSecret(c)
+		if !ok {
+			s.mu.Lock()
+			delete(s.objects, ID(kind, c.GetNamespace(), c.GetName()))
+			s.mu.Unlock()
+			return
+		}
+	}
 	c.SetKind(kind)
 	s.mu.Lock()
 	s.objects[ID(kind, c.GetNamespace(), c.GetName())] = c
@@ -76,9 +97,32 @@ func (s *Store) remove(kind string, obj interface{}) {
 }
 func (s *Store) Run(ctx context.Context, client dynamic.Interface) {
 	factory := dynamicinformer.NewDynamicSharedInformerFactory(client, 0)
-	for _, d := range Definitions {
+	s.mu.RLock()
+	enabled := s.tlsCertificateTracking
+	s.mu.RUnlock()
+	definitions := Definitions
+	if enabled {
+		definitions = append(append([]Definition{}, Definitions...), Definition{"Secret", schema.GroupVersionResource{Version: "v1", Resource: "secrets"}})
+	}
+	for _, d := range definitions {
 		kind := d.Kind
 		inf := factory.ForResource(d.GVR).Informer()
+		if kind == "Secret" {
+			if err := inf.SetTransform(func(obj interface{}) (interface{}, error) {
+				secret, ok := obj.(*unstructured.Unstructured)
+				if !ok {
+					return obj, nil
+				}
+				redacted, _ := certificates.SanitizeSecret(secret)
+				return redacted, nil
+			}); err != nil {
+				s.mu.Lock()
+				s.watchErrors[kind] = time.Now().UTC().Format(time.RFC3339)
+				s.mu.Unlock()
+				factory.Shutdown()
+				return
+			}
+		}
 		_, _ = inf.AddEventHandler(cache.ResourceEventHandlerFuncs{
 			AddFunc:    func(o interface{}) { s.Upsert(kind, o.(*unstructured.Unstructured)) },
 			UpdateFunc: func(_, o interface{}) { s.Upsert(kind, o.(*unstructured.Unstructured)) },
@@ -102,7 +146,7 @@ func (s *Store) SyncStatus() (bool, map[string]bool, map[string]string) {
 	defer s.mu.RUnlock()
 	states := map[string]bool{}
 	warnings := map[string]string{}
-	ready := len(s.informers) == len(Definitions)
+	ready := len(s.informers) == s.expectedInformers && s.expectedInformers > 0
 	for k, inf := range s.informers {
 		states[k] = inf.HasSynced()
 		ready = ready && states[k]

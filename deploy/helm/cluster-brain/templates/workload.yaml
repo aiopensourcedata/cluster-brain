@@ -48,6 +48,8 @@ spec:
               value: {{ .Values.features.metrics | quote }}
             - name: CB_LOGS_ENABLED
               value: {{ .Values.features.logs | quote }}
+            - name: CB_TLS_CERTIFICATE_TRACKING_ENABLED
+              value: {{ (.Values.features.tlsCertificateTracking | default false) | quote }}
             - name: CB_AI_DISABLED
               value: {{ .Values.ai.disabled | quote }}
             - name: CB_AI_ENABLED

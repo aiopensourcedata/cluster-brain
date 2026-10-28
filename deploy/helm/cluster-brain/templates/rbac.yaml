@@ -13,6 +13,11 @@ rules:
     resources: [pods/log]
     verbs: [get]
   {{- end }}
+  {{- if (.Values.features.tlsCertificateTracking | default false) }}
+  - apiGroups: ['']
+    resources: [secrets]
+    verbs: [get, list, watch]
+  {{- end }}
   - apiGroups: ['']
     resources: [nodes, namespaces, pods, services, events, resourcequotas, limitranges, persistentvolumeclaims, persistentvolumes]
     verbs: [get, list, watch]

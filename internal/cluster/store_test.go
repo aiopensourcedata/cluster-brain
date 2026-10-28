@@ -148,6 +148,45 @@ func TestInformerIntegrationWatchAndShutdown(t *testing.T) {
 		t.Fatal("informers failed to shut down")
 	}
 }
+
+func TestTLSSecretInformerCachesOnlySanitizedCertificateMetadata(t *testing.T) {
+	lists := map[schema.GroupVersionResource]string{}
+	for _, d := range Definitions {
+		lists[d.GVR] = d.Kind + "List"
+	}
+	secretGVR := schema.GroupVersionResource{Version: "v1", Resource: "secrets"}
+	lists[secretGVR] = "SecretList"
+	client := fake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), lists)
+	store := New()
+	store.EnableTLSCertificateTracking()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { store.Run(ctx, client); close(done) }()
+	defer func() { cancel(); <-done }()
+	waitFor(t, func() bool { ready, _, _ := store.SyncStatus(); return ready })
+	secret := &unstructured.Unstructured{Object: map[string]interface{}{"apiVersion": "v1", "kind": "Secret", "type": "kubernetes.io/tls", "metadata": map[string]interface{}{"name": "edge-cert", "namespace": "team", "annotations": map[string]interface{}{"credential": "ANNOTATION-SENTINEL"}}, "data": map[string]interface{}{"tls.crt": "bm90LWEtY2VydGlmaWNhdGU=", "tls.key": "UFJJVkFURS1LRVktU0VOVElORUw="}}}
+	if _, err := client.Resource(secretGVR).Namespace("team").Create(ctx, secret, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { _, ok := store.Get("Secret", "team", "edge-cert"); return ok })
+	current, _ := store.Get("Secret", "team", "edge-cert")
+	raw, _ := json.Marshal(current.Object)
+	for _, sentinel := range []string{"PRIVATE-KEY-SENTINEL", "ANNOTATION-SENTINEL", "tls.key"} {
+		if strings.Contains(string(raw), sentinel) {
+			t.Fatalf("sensitive Secret data retained: %s", sentinel)
+		}
+	}
+	store.mu.RLock()
+	secretInformer := store.informers["Secret"]
+	store.mu.RUnlock()
+	for _, cached := range secretInformer.GetStore().List() {
+		cachedJSON, _ := json.Marshal(cached)
+		if strings.Contains(string(cachedJSON), "UFJJVkFURS1LRVktU0VOVElORUw=") || strings.Contains(string(cachedJSON), "ANNOTATION-SENTINEL") || strings.Contains(string(cachedJSON), "tls.key") {
+			t.Fatal("raw Secret reached the informer cache")
+		}
+	}
+}
+
 func waitFor(t *testing.T, f func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
