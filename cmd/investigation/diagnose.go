@@ -31,9 +31,9 @@ func diagnoseWithPin(ctx context.Context, args []string, out io.Writer, pinExecu
 	slotID := f.String("slot", "", "planned invocation slot ID")
 	cfg := ai.Settings{}
 	maxOutputTokens := f.Int("max-output-tokens", ai.DefaultSnapshotOutputTokens, "requested output tokens, 256–4096; larger budgets can increase provider cost")
-	f.StringVar(&cfg.Provider, "provider", "ollama", "ollama, openrouter, openai, deepseek or gemini")
+	f.StringVar(&cfg.Provider, "provider", "ollama", "ollama, openrouter, openai, deepseek, gemini or anthropic")
 	f.StringVar(&cfg.Endpoint, "endpoint", "", "provider origin; omitted uses the selected provider default")
-	f.BoolVar(&cfg.AllowPaidModels, "allow-paid-models", false, "explicitly allow paid inference (required for OpenAI/DeepSeek)")
+	f.BoolVar(&cfg.AllowPaidModels, "allow-paid-models", false, "explicitly allow paid inference (required for direct cloud providers)")
 	f.StringVar(&cfg.Model, "model", "", "explicit model ID available to the selected provider")
 	f.IntVar(&cfg.ContextTokens, "context-tokens", 16384, "context size 2048–16384 (byte budget is a heuristic)")
 	if err := f.Parse(args); err != nil {

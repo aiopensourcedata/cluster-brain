@@ -1,6 +1,6 @@
 # AI providers and bounded logs
 
-Cluster Brain supports Ollama, OpenRouter, direct OpenAI GPT models and direct DeepSeek models. Ollama uses its official MIT-licensed SDK; OpenRouter uses its official Apache-2.0 SDK. OpenAI and DeepSeek share the official Apache-2.0 OpenAI Go SDK, pinned at v3.86.0. Dependencies are pinned in go.mod and license copies are in `licenses/`. **Go 1.26.10+** is required; the Dockerfile supplies it. Ollama models must already be installed. Cluster Brain never pulls a model, runs a shell, or sends a write request to Kubernetes.
+Cluster Brain supports Ollama, OpenRouter, direct OpenAI GPT, DeepSeek, Google Gemini and Anthropic Claude models. Ollama uses its official MIT-licensed SDK; OpenRouter uses its official Apache-2.0 SDK. OpenAI, DeepSeek and Gemini share the official Apache-2.0 OpenAI Go SDK, pinned at v3.86.0. Anthropic uses its native official Apache-2.0 Go SDK, pinned at v2.4.0. Dependencies are pinned in go.mod and license copies are in `licenses/`. **Go 1.26.10+** is required; the Dockerfile supplies it. Ollama models must already be installed. Cluster Brain never pulls a model, runs a shell, or sends a write request to Kubernetes.
 
 ## Local backend
 
@@ -30,7 +30,7 @@ Endpoint configuration is restricted to exact origins in the administrator allow
 
 The model list is public and can be loaded before saving a key; that request sends no key or cluster data. Inference always requires a key. Requests use `provider.data_collection=deny`, which can reduce available routes; this is not a zero-retention guarantee. Review your OpenRouter account privacy settings and upstream terms. See [free models](https://openrouter.ai/docs/guides/routing/model-variants/free), [provider routing](https://openrouter.ai/docs/guides/routing/provider-selection), and [data collection](https://openrouter.ai/docs/guides/privacy/data-collection).
 
-The default endpoint allowlist includes Ollama loopback origins and the fixed HTTPS origins for OpenRouter, OpenAI and DeepSeek. If `CB_AI_ALLOWED_ENDPOINTS` / `ai.allowedEndpoints` is set, it **replaces** those defaults: add the OpenRouter origin to allow this provider. OpenRouter is restricted to that HTTPS origin; custom OpenAI-compatible endpoints are not supported. Switching providers or endpoints clears the previous credential; disabling AI erases it. Runtime settings are lost on backend restart. For persistent configuration, set `CB_AI_PROVIDER=openrouter`, `CB_AI_ENABLED=true`, `CB_AI_MODEL=openrouter/free`, and supply `CB_AI_API_KEY` through a secret manager.
+The default endpoint allowlist includes Ollama loopback origins and the fixed HTTPS origins for OpenRouter, OpenAI, DeepSeek, Gemini and Anthropic. If `CB_AI_ALLOWED_ENDPOINTS` / `ai.allowedEndpoints` is set, it **replaces** those defaults: add the OpenRouter origin to allow this provider. OpenRouter is restricted to that HTTPS origin; custom OpenAI-compatible endpoints are not supported. Switching providers or endpoints clears the previous credential; disabling AI erases it. Runtime settings are lost on backend restart. For persistent configuration, set `CB_AI_PROVIDER=openrouter`, `CB_AI_ENABLED=true`, `CB_AI_MODEL=openrouter/free`, and supply `CB_AI_API_KEY` through a secret manager.
 
 ## Direct GPT and DeepSeek
 
@@ -159,3 +159,16 @@ The server redacts common secret-like assignments, bearer tokens, API key patter
 - **Logs disabled / Forbidden**: enable `features.logs`, verify `get pods/log` RBAC, and select a real Pod/container. Container restarts or missing logs can produce an unavailable result.
 
 Select **Structured answer** to organize model observations, possible causes, uncertainty and next checks. Output appears after validation; malformed output returns an error while keeping collected evidence. Plain streaming remains the default. See [structured answers](structured-answers.md). Reference checks do not establish diagnostic truth, and suggested checks are not executed.
+
+## Gemini and Anthropic
+
+Both providers are available in Settings with server-side API keys, account model
+discovery, explicit paid-inference consent and per-investigation data-sharing
+consent. Gemini uses its fixed `https://generativelanguage.googleapis.com` origin
+(default model `gemini-3.8-flash`); Anthropic uses
+`https://api.anthropic.com` (default `claude-haiku-5-5`). Model availability and
+charges depend on the provider account. For persistent Helm configuration choose
+`ai.provider=gemini` or `anthropic`, set `ai.model`, enable AI and paid inference,
+and supply `ai.credentialsSecret`; do not put a key in values files. Explicit origin
+allowlists replace defaults and must include the selected provider. See
+[provider configuration details](investigations.md#google-gemini).

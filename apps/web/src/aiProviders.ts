@@ -29,6 +29,13 @@ export const aiProviders: Record<
     model: "gpt-5.4-mini",
     keysURL: "https://platform.openai.com/api-keys",
   },
+  anthropic: {
+    label: "Anthropic (Claude)",
+    keyLabel: "Anthropic",
+    endpoint: "https://api.anthropic.com",
+    model: "claude-haiku-5-5",
+    keysURL: "https://platform.claude.com/settings/keys",
+  },
   gemini: {
     label: "Google Gemini",
     keyLabel: "Google Gemini",

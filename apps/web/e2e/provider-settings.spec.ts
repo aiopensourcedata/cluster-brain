@@ -142,6 +142,13 @@ test("OpenRouter free models, key entry and provider switching", async ({
 
 for (const provider of [
   {
+    id: "anthropic",
+    label: "Anthropic (Claude)",
+    key: "Anthropic",
+    endpoint: "https://api.anthropic.com",
+    model: "claude-haiku-5-5",
+  },
+  {
     id: "gemini",
     label: "Google Gemini",
     key: "Google Gemini",
@@ -181,6 +188,7 @@ for (const provider of [
         "https://api.openai.com",
         "https://api.deepseek.com",
         "https://generativelanguage.googleapis.com",
+        "https://api.anthropic.com",
       ],
       logsEnabled: false,
       notice: "",
@@ -252,7 +260,9 @@ for (const provider of [
       page.getByRole("checkbox", { name: "Allow paid inference", exact: true }),
     ).not.toBeChecked();
     await expect(
-      page.getByText("Direct inference may incur provider charges", { exact: false }),
+      page.getByText("Direct inference may incur provider charges", {
+        exact: false,
+      }),
     ).toBeVisible();
     await page
       .getByLabel(`${provider.key} API key`, { exact: true })

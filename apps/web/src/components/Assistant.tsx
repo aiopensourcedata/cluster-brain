@@ -265,7 +265,7 @@ export function Assistant({
       )}
       {!config?.enabled && (
         <div className="notice">
-          Configure Ollama or OpenRouter and a model in Settings. The dashboard
+          Configure an AI provider and a model in Settings. The dashboard
           remains available without AI.
         </div>
       )}

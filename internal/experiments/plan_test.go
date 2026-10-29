@@ -182,3 +182,21 @@ func TestMultipleControllerRunsRemainSeparateAndCancellationStopsImport(t *testi
 		t.Fatal("cancellation ignored")
 	}
 }
+
+func TestNewCloudProvidersRequirePlannedChargeConsent(t *testing.T) {
+	c, _ := manifest(t)
+	for _, provider := range []string{"gemini", "anthropic"} {
+		cfg := settings()
+		cfg.Provider = provider
+		cfg.Endpoint = ai.DefaultEndpoint(provider)
+		cfg.Model = ai.DefaultModel(provider)
+		cfg.AllowPaidModels = false
+		if _, err := NewPlan(c, cfg, 4096, 1, pin(), false); err == nil {
+			t.Fatalf("%s plan accepted without paid policy", provider)
+		}
+		cfg.AllowPaidModels = true
+		if _, err := NewPlan(c, cfg, 4096, 1, pin(), false); err != nil {
+			t.Fatal(provider, err)
+		}
+	}
+}

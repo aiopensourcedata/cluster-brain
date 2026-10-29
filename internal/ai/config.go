@@ -51,7 +51,7 @@ type Service struct {
 
 func New(registry *tools.Registry, allowed []string, known ...string) *Service {
 	if len(allowed) == 0 {
-		allowed = []string{"http://127.0.0.1:11434", "http://localhost:11434", OpenRouterOrigin, OpenAIOrigin, DeepSeekOrigin, GeminiOrigin}
+		allowed = []string{"http://127.0.0.1:11434", "http://localhost:11434", OpenRouterOrigin, OpenAIOrigin, DeepSeekOrigin, GeminiOrigin, AnthropicOrigin}
 	}
 	s := &Service{registry: registry, allowed: []string{}, known: known, factory: NewProvider, slots: make(chan struct{}, 2), available: true}
 	s.configCtx, s.configCancel = context.WithCancel(context.Background())
@@ -63,7 +63,7 @@ func New(registry *tools.Registry, allowed []string, known ...string) *Service {
 	s.settings = Settings{Provider: "ollama", Endpoint: "http://127.0.0.1:11434", ContextTokens: 4096}
 	if len(s.allowed) > 0 {
 		s.settings.Endpoint = s.allowed[0]
-		for _, provider := range []string{"openrouter", "openai", "deepseek", "gemini"} {
+		for _, provider := range []string{"openrouter", "openai", "deepseek", "gemini", "anthropic"} {
 			if s.settings.Endpoint == DefaultEndpoint(provider) {
 				s.settings.Provider, s.settings.Model = provider, DefaultModel(provider)
 			}
@@ -96,7 +96,7 @@ func (s *Service) Configure(p policy.Principal, cfg Settings, key string) error 
 		return tools.ErrForbidden
 	}
 	if !SupportedProvider(cfg.Provider) {
-		return errors.New("supported providers: ollama, openrouter, openai, deepseek, gemini")
+		return errors.New("supported providers: ollama, openrouter, openai, deepseek, gemini, anthropic")
 	}
 	origin, err := Origin(cfg.Endpoint)
 	if err != nil {
@@ -130,12 +130,12 @@ func (s *Service) Configure(p policy.Principal, cfg Settings, key string) error 
 			return errors.New("choose openrouter/free or a :free model, or explicitly allow paid models")
 		}
 	}
-	for _, provider := range []string{"openrouter", "openai", "deepseek", "gemini"} {
+	for _, provider := range []string{"openrouter", "openai", "deepseek", "gemini", "anthropic"} {
 		if origin == DefaultEndpoint(provider) && cfg.Provider != provider || cfg.Provider == provider && origin != DefaultEndpoint(provider) {
 			return errors.New("select the matching provider and its fixed HTTPS origin")
 		}
 	}
-	if cfg.Enabled && (cfg.Provider == "openai" || cfg.Provider == "deepseek" || cfg.Provider == "gemini") && !cfg.AllowPaidModels {
+	if cfg.Enabled && RequiresPaidConsent(cfg.Provider) && !cfg.AllowPaidModels {
 		return errors.New("direct cloud inference requires explicit paid-model consent")
 	}
 	if len(key) > 4096 || strings.ContainsAny(key, "\r\n") {

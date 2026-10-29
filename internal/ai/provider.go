@@ -29,6 +29,9 @@ func NewProvider(s Settings, key string) (Provider, error) {
 	if s.Provider == "openai" || s.Provider == "deepseek" || s.Provider == "gemini" {
 		return NewDirect(s, key)
 	}
+	if s.Provider == "anthropic" {
+		return NewAnthropic(s, key)
+	}
 	if s.Provider == "openrouter" {
 		return NewOpenRouter(s, key)
 	}
@@ -43,4 +46,9 @@ type Model struct {
 	Name          string `json:"name"`
 	Free          bool   `json:"free"`
 	ContextLength int    `json:"contextLength,omitempty"`
+}
+
+// RequiresPaidConsent applies even when an account may offer a limited free tier.
+func RequiresPaidConsent(provider string) bool {
+	return provider == "openai" || provider == "deepseek" || provider == "gemini" || provider == "anthropic"
 }

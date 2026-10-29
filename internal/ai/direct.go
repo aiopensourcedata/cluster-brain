@@ -19,7 +19,7 @@ const DeepSeekOrigin = "https://api.deepseek.com"
 const GeminiOrigin = "https://generativelanguage.googleapis.com"
 
 func SupportedProvider(provider string) bool {
-	return provider == "ollama" || provider == "openrouter" || provider == "openai" || provider == "deepseek" || provider == "gemini"
+	return provider == "ollama" || provider == "openrouter" || provider == "openai" || provider == "deepseek" || provider == "gemini" || provider == "anthropic"
 }
 
 func DefaultEndpoint(provider string) string {
@@ -30,6 +30,8 @@ func DefaultEndpoint(provider string) string {
 		return OpenRouterOrigin
 	case "openai":
 		return OpenAIOrigin
+	case "anthropic":
+		return AnthropicOrigin
 	case "gemini":
 		return GeminiOrigin
 	case "deepseek":
@@ -44,6 +46,8 @@ func DefaultModel(provider string) string {
 		return "openrouter/free"
 	case "openai":
 		return "gpt-5.4-mini"
+	case "anthropic":
+		return "claude-haiku-5-5"
 	case "gemini":
 		return "gemini-3.8-flash"
 	case "deepseek":

@@ -67,7 +67,7 @@ func newPlan(c Cases, cfg ai.Settings, output, repetitions int, build BuildPin, 
 	if u.Scheme != "https" && u.Hostname() != "localhost" && (ip == nil || !ip.IsLoopback()) {
 		return p, errors.New("plans require HTTPS or loopback HTTP provider origins")
 	}
-	if (cfg.Provider == "openai" || cfg.Provider == "deepseek") && !cfg.AllowPaidModels {
+	if ai.RequiresPaidConsent(cfg.Provider) && !cfg.AllowPaidModels {
 		return p, errors.New("direct providers require a planned paid-inference policy; execution still requires consent")
 	}
 	cfg.Enabled = false

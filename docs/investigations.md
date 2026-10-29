@@ -191,3 +191,21 @@ allowlists must include `https://generativelanguage.googleapis.com`.
 The adapter uses the existing Go SDK through Google's documented
 [OpenAI compatibility API](https://ai.google.dev/gemini-api/docs/openai), with a
 fixed origin and `/v1beta/openai` prefix. It does not enable provider tools.
+
+### Anthropic Claude
+
+Select **Anthropic (Claude)** in Settings, enter an Anthropic API key, allow paid
+inference, enable AI, and save. The default is `claude-haiku-5-5`; load the saved
+connection's models to choose another text model available to your account.
+Explicit installation allowlists must include `https://api.anthropic.com`.
+
+The adapter uses the official Apache-2.0-licensed
+[Anthropic Go SDK](https://github.com/anthropics/anthropic-sdk-go), pinned in
+`go.mod`, with its native Messages streaming API. It sends no provider tool
+configuration and rejects tool-use responses. Keys stay server-side; errors do
+not return upstream response bodies. Structured answers use the same schema and
+citation validation as other providers. Input token accounting includes reported
+cache-read/cache-creation tokens; cost is unavailable unless separately estimated
+from recorded usage and dated rates. Settings remain process-local unless supplied
+through the Helm/environment configuration. These integrations are covered by
+mocked SDK/browser tests; live provider availability requires your own key.
