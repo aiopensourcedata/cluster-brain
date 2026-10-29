@@ -101,7 +101,7 @@ export function ProviderSettings({ token }: { token: string }) {
         {router
           ? "OpenRouter sends cluster evidence to an external model provider only after approval. Free models have usage limits; account privacy settings apply."
           : cloud
-            ? `${info.keyLabel} receives cluster evidence only after approval. Direct inference is billed by the provider; account privacy and retention settings apply.`
+            ? `${info.keyLabel} receives cluster evidence only after approval. Direct inference may incur provider charges; account privacy and retention settings apply.`
             : "Connect to an Ollama server you trust. The server may route requests elsewhere."}{" "}
         Cluster data is shared only with consent for each investigation.
       </p>

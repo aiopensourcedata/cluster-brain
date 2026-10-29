@@ -16,9 +16,10 @@ import (
 
 const OpenAIOrigin = "https://api.openai.com"
 const DeepSeekOrigin = "https://api.deepseek.com"
+const GeminiOrigin = "https://generativelanguage.googleapis.com"
 
 func SupportedProvider(provider string) bool {
-	return provider == "ollama" || provider == "openrouter" || provider == "openai" || provider == "deepseek"
+	return provider == "ollama" || provider == "openrouter" || provider == "openai" || provider == "deepseek" || provider == "gemini"
 }
 
 func DefaultEndpoint(provider string) string {
@@ -29,6 +30,8 @@ func DefaultEndpoint(provider string) string {
 		return OpenRouterOrigin
 	case "openai":
 		return OpenAIOrigin
+	case "gemini":
+		return GeminiOrigin
 	case "deepseek":
 		return DeepSeekOrigin
 	}
@@ -41,6 +44,8 @@ func DefaultModel(provider string) string {
 		return "openrouter/free"
 	case "openai":
 		return "gpt-5.4-mini"
+	case "gemini":
+		return "gemini-3.8-flash"
 	case "deepseek":
 		return "deepseek-flash"
 	}
@@ -110,7 +115,7 @@ func (t directTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func NewDirect(s Settings, key string) (Provider, error) {
-	if s.Provider != "openai" && s.Provider != "deepseek" || s.Endpoint != DefaultEndpoint(s.Provider) {
+	if s.Provider != "openai" && s.Provider != "deepseek" && s.Provider != "gemini" || s.Endpoint != DefaultEndpoint(s.Provider) {
 		return nil, errors.New("direct providers require their fixed HTTPS origin")
 	}
 	if strings.TrimSpace(key) == "" || len(key) > 4096 || strings.ContainsAny(key, "\r\n") {
@@ -119,10 +124,7 @@ func NewDirect(s Settings, key string) (Provider, error) {
 	if !s.AllowPaidModels {
 		return nil, errors.New("direct inference requires explicit paid-model consent")
 	}
-	prefix := ""
-	if s.Provider == "openai" {
-		prefix = "/v1"
-	}
+	prefix := directPrefix(s.Provider)
 	t := &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 120 * time.Second, MaxIdleConnsPerHost: 2, IdleConnTimeout: 60 * time.Second}
 	h := &http.Client{Transport: directTransport{base: t, origin: s.Endpoint, prefix: prefix, key: key, provider: s.Provider}, Timeout: 120 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	sdk := openai.NewClient(option.WithAPIKey(key), option.WithBaseURL(s.Endpoint+prefix+"/"), option.WithHTTPClient(h), option.WithMaxRetries(0), option.WithOrganization(""), option.WithProject(""))
@@ -173,7 +175,9 @@ func (p *directProvider) Stream(ctx context.Context, g Generation, emit func(str
 		}
 	} else {
 		request.MaxTokens = openai.Int(int64(g.MaxTokens))
-		options = append(options, option.WithJSONSet("thinking", map[string]string{"type": "disabled"}))
+		if p.settings.Provider == "deepseek" {
+			options = append(options, option.WithJSONSet("thinking", map[string]string{"type": "disabled"}))
+		}
 	}
 	if g.JSON {
 		request.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{OfJSONObject: &shared.ResponseFormatJSONObjectParam{}}
@@ -236,7 +240,7 @@ func (p *directProvider) Models(ctx context.Context) ([]string, error) {
 		if len(m.ID) > 200 || strings.ContainsAny(m.ID, "\r\n") {
 			continue
 		}
-		if p.settings.Provider == "deepseek" && strings.HasPrefix(m.ID, "deepseek-") || p.settings.Provider == "openai" && chatGPTModel(m.ID) {
+		if p.settings.Provider == "deepseek" && strings.HasPrefix(m.ID, "deepseek-") || p.settings.Provider == "openai" && chatGPTModel(m.ID) || p.settings.Provider == "gemini" && strings.HasPrefix(m.ID, "gemini-") {
 			ids = append(ids, m.ID)
 		}
 	}
@@ -257,4 +261,15 @@ func chatGPTModel(id string) bool {
 		}
 	}
 	return true
+}
+
+func directPrefix(provider string) string {
+	switch provider {
+	case "openai":
+		return "/v1"
+	case "gemini":
+		return "/v1beta/openai"
+	default:
+		return ""
+	}
 }

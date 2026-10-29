@@ -29,6 +29,13 @@ export const aiProviders: Record<
     model: "gpt-5.4-mini",
     keysURL: "https://platform.openai.com/api-keys",
   },
+  gemini: {
+    label: "Google Gemini",
+    keyLabel: "Google Gemini",
+    endpoint: "https://generativelanguage.googleapis.com",
+    model: "gemini-3.8-flash",
+    keysURL: "https://aistudio.google.com/apikey",
+  },
   deepseek: {
     label: "DeepSeek",
     keyLabel: "DeepSeek",

@@ -178,3 +178,16 @@ collection, not an AI diagnosis or successful incident investigation.
 Use [snapshot diagnosis](snapshot-diagnosis.md) to interpret these saved observations
 with a local or cloud model. It saves a separate result; it does not modify the
 evidence-only source or retrieve fresh cluster data.
+
+### Google Gemini
+
+Select **Google Gemini** in Settings, enter a Google AI Studio API key, select a
+text model (default `gemini-3.8-flash`), enable potential provider charges, and save.
+Model discovery uses the saved credential. Keys remain on the server; each
+investigation still requires evidence-sharing consent. Google account quotas and
+billing apply, including any account-specific free tier. Explicit installation
+allowlists must include `https://generativelanguage.googleapis.com`.
+
+The adapter uses the existing Go SDK through Google's documented
+[OpenAI compatibility API](https://ai.google.dev/gemini-api/docs/openai), with a
+fixed origin and `/v1beta/openai` prefix. It does not enable provider tools.

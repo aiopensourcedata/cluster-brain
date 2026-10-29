@@ -15,14 +15,14 @@ ai:
   # Hard disable: the UI cannot enable AI or contact the model endpoint.
   disabled: false
   enabled: false
-  provider: ollama # ollama, openrouter, openai or deepseek
+  provider: ollama # ollama, openrouter, openai, deepseek or gemini
   # Empty selects the provider default (Ollama loopback or fixed cloud HTTPS).
   endpoint: ''
   model: ''
   contextTokens: 4096
   # Required for direct OpenAI/DeepSeek; OpenRouter stays free-only when false.
   allowPaidModels: false
-  # Explicit trusted origins reachable FROM THE POD. Replaces defaults: Ollama loopback, OpenRouter, OpenAI, DeepSeek.
+  # Explicit trusted origins reachable FROM THE POD. Replaces defaults: Ollama loopback, OpenRouter, OpenAI, DeepSeek, Gemini.
   allowedEndpoints: []
   # Optional existing Secret containing key "api-key". Never inline credentials.
   credentialsSecret: ''

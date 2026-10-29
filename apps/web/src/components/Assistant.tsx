@@ -407,7 +407,7 @@ export function Assistant({
         <p className="muted">
           {config?.provider === "openrouter"
             ? "Evidence is sent to OpenRouter and its upstream model provider. "
-            : config?.provider === "openai" || config?.provider === "deepseek"
+            : config?.provider && config.provider !== "ollama"
               ? "Evidence is sent to the selected external AI provider. "
               : "The endpoint may forward requests externally. "}
           Redaction cannot guarantee that all sensitive prose is removed.

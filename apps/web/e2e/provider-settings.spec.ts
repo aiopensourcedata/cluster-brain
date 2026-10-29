@@ -142,6 +142,13 @@ test("OpenRouter free models, key entry and provider switching", async ({
 
 for (const provider of [
   {
+    id: "gemini",
+    label: "Google Gemini",
+    key: "Google Gemini",
+    endpoint: "https://generativelanguage.googleapis.com",
+    model: "gemini-3.8-flash",
+  },
+  {
     id: "openai",
     label: "OpenAI (GPT)",
     key: "OpenAI",
@@ -173,6 +180,7 @@ for (const provider of [
         "https://openrouter.ai",
         "https://api.openai.com",
         "https://api.deepseek.com",
+        "https://generativelanguage.googleapis.com",
       ],
       logsEnabled: false,
       notice: "",
@@ -244,7 +252,7 @@ for (const provider of [
       page.getByRole("checkbox", { name: "Allow paid inference", exact: true }),
     ).not.toBeChecked();
     await expect(
-      page.getByText("Direct inference is billed", { exact: false }),
+      page.getByText("Direct inference may incur provider charges", { exact: false }),
     ).toBeVisible();
     await page
       .getByLabel(`${provider.key} API key`, { exact: true })

@@ -20,10 +20,7 @@ func directFixture(t *testing.T, provider string, handler roundTripFunc) *direct
 		t.Fatal(err)
 	}
 	d := p.(*directProvider)
-	prefix := ""
-	if provider == "openai" {
-		prefix = "/v1"
-	}
+	prefix := directPrefix(provider)
 	d.http.Transport = directTransport{base: handler, origin: DefaultEndpoint(provider), prefix: prefix, key: "explicit-provider-key", provider: provider}
 	t.Cleanup(d.Close)
 	return d
