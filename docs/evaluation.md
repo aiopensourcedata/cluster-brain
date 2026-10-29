@@ -264,3 +264,87 @@ the experiment date. Unknown model IDs and missing usage are excluded; cache
 rates, discounts, hosting, taxes and invoice adjustments are not modeled.
 Independent incident labels and adjudicated semantic judgments are still required
 before reporting diagnostic accuracy. No script assigns those labels automatically.
+
+### Local matched live-pipeline controls
+
+`cmd/live-study` runs the production investigator locally against synchronized
+client-go inventory. It is separate from snapshot interpretation and introduces
+no public API mode or write operation. Three conditions share the same approved
+related-resource scope, question, retrieval strategy and explicit call/byte caps:
+
+- `deterministic-findings`: fixed status, health findings, events and relationship
+  tools; no provider is constructed. Its output is observations, not a diagnosis.
+- `fixed-tools-model`: the same fixed collection plus one structured interpretation.
+- `bounded-live`: the existing model tool-selection, bounded collection and
+  structured interpretation path, normally two provider calls.
+
+The fixed control is a prespecified retrieval baseline, not an oracle supplied
+with the live condition's resulting evidence. Different evidence sets are an
+intended treatment effect; all tool targets still come from platform approval.
+The interpretation prompt/schema are shared. Planning adds a provider request and
+its cost; the runner records it rather than concealing it in a latency average.
+
+Create a private case file with evaluator identifiers, a verified resource UID
+and explicit budgets (example values below are configuration, not study results):
+
+```json
+{
+  "id": "incident-001",
+  "incidentGroup": "realization-001",
+  "application": "application-a",
+  "faultFamily": "controller-verified-family",
+  "split": "development",
+  "target": {"kind": "Deployment", "namespace": "study-001", "name": "application"},
+  "expectedUid": "REPLACE_WITH_ACTUAL_RESOURCE_UID",
+  "question": "Assess the workload state, supported causes, uncertainty and next checks.",
+  "maxToolCalls": 12,
+  "evidenceBudgetBytes": 16384
+}
+```
+
+Case/application/fault/split labels are withheld from model prompts. They are
+operator assertions, not independently verified ground truth. Independently verify
+incidents and labels, use opaque resource names, freeze tuning choices, and group
+held-out splits by application and fault mechanism before running the study.
+Lifecycle phases and repeated responses remain nested within `incidentGroup`.
+
+Build from a clean committed revision and run with an existing **read-only**
+Kubernetes credential, installed local model, and explicit sharing consent:
+
+```sh
+go build -o bin/live-study ./cmd/live-study
+bin/live-study -kubeconfig /path/to/read-only.kubeconfig \
+  -case /path/to/private-case.json -provider ollama -model INSTALLED_MODEL \
+  -endpoint http://127.0.0.1:11434 -seed 20261029 \
+  -share-context -out artifacts/evaluations/live-incident-001
+```
+
+Cloud runs additionally need `-api-key-file` and `-allow-paid-models`. No key is
+accepted directly as an argument. Unknown/modified builds are rejected unless
+`-allow-development-build` is explicitly supplied; those runs are development
+checks, not frozen confirmatory evidence. The manifest pins the binary digest,
+revision, configuration, case digest, seed and randomized condition order. One
+global seed produces case-specific orders; preserve all planned slots and failed
+outcomes. Results are private files with mode 0600 in a new 0700 directory.
+
+Each completed condition is saved immediately, with evidence, retrieval accounting,
+structured outputs, prompts and prompt hashes, provider accounting where reported,
+and safe failure diagnostics. Bounded generation outputs are retained privately,
+including malformed responses; oversized outputs are marked truncated and omitted.
+Do not publish these files without checking them for sensitive cluster data.
+
+Namespace inventory UID/resourceVersion fingerprints before and after each
+condition flag drift relative to the case's initial state. Changed scope identities
+fail approval checks. Fingerprints do not establish atomic state, freshness, or
+current watch connectivity; sync and historical watch warnings are retained.
+Missing result files are unexecuted/missing planned conditions, not successes.
+An interrupted run must be accounted for from its manifest and saved conditions.
+
+These are local service comparisons, excluding HTTP authentication, browser
+transport and distributed deployment overhead. The runner uses warm informer
+inventory and fresh service/provider instances per condition. It does not test
+Kubernetes RBAC attacks, inject faults, establish case truth, enforce disjoint
+splits across case files, perform human review, or calculate semantic accuracy.
+Software regression fixtures are synthetic and must never enter study denominators.
+Principal effectiveness, adversarial, overhead and graceful-degradation experiments
+remain to be executed; the earlier snapshot cohorts remain unchanged.
