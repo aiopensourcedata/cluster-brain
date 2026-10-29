@@ -142,6 +142,13 @@ test("OpenRouter free models, key entry and provider switching", async ({
 
 for (const provider of [
   {
+    id: "glm",
+    label: "Z.ai (GLM)",
+    key: "Z.ai",
+    endpoint: "https://api.z.ai",
+    model: "glm-5.3",
+  },
+  {
     id: "anthropic",
     label: "Anthropic (Claude)",
     key: "Anthropic",
@@ -170,7 +177,7 @@ for (const provider of [
     model: "deepseek-flash",
   },
 ]) {
-  test(`${provider.key} settings, paid consent, model discovery and credential clearing`, async ({
+  test(`${provider.key} settings, paid consent, model selection and credential clearing`, async ({
     page,
   }) => {
     let config: AIConfig = {
@@ -189,6 +196,7 @@ for (const provider of [
         "https://api.deepseek.com",
         "https://generativelanguage.googleapis.com",
         "https://api.anthropic.com",
+        "https://api.z.ai",
       ],
       logsEnabled: false,
       notice: "",
@@ -285,17 +293,26 @@ for (const provider of [
     await expect(
       page.getByLabel(`${provider.key} API key`, { exact: true }),
     ).toHaveValue("");
-    await page
-      .getByRole("button", { name: "Check saved connection / models" })
-      .click();
-    await expect(page.getByRole("status")).toContainText(
-      "Available models loaded",
-    );
-    await page.getByRole("combobox", { name: "Available models" }).click();
-    await expect(
-      page.getByRole("option", { name: provider.model, exact: true }),
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
+    if (provider.id === "glm") {
+      await expect(
+        page.getByRole("button", { name: "Check saved connection / models" }),
+      ).toBeDisabled();
+      await expect(
+        page.getByText("Enter a GLM text model ID manually.", { exact: false }),
+      ).toBeVisible();
+    } else {
+      await page
+        .getByRole("button", { name: "Check saved connection / models" })
+        .click();
+      await expect(page.getByRole("status")).toContainText(
+        "Available models loaded",
+      );
+      await page.getByRole("combobox", { name: "Available models" }).click();
+      await expect(
+        page.getByRole("option", { name: provider.model, exact: true }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
     expect(
       await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
     ).not.toContain("private-browser-key");

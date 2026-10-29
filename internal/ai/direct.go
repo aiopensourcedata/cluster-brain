@@ -17,9 +17,10 @@ import (
 const OpenAIOrigin = "https://api.openai.com"
 const DeepSeekOrigin = "https://api.deepseek.com"
 const GeminiOrigin = "https://generativelanguage.googleapis.com"
+const GLMOrigin = "https://api.z.ai"
 
 func SupportedProvider(provider string) bool {
-	return provider == "ollama" || provider == "openrouter" || provider == "openai" || provider == "deepseek" || provider == "gemini" || provider == "anthropic"
+	return provider == "ollama" || provider == "openrouter" || provider == "openai" || provider == "deepseek" || provider == "gemini" || provider == "anthropic" || provider == "glm"
 }
 
 func DefaultEndpoint(provider string) string {
@@ -30,6 +31,8 @@ func DefaultEndpoint(provider string) string {
 		return OpenRouterOrigin
 	case "openai":
 		return OpenAIOrigin
+	case "glm":
+		return GLMOrigin
 	case "anthropic":
 		return AnthropicOrigin
 	case "gemini":
@@ -46,6 +49,8 @@ func DefaultModel(provider string) string {
 		return "openrouter/free"
 	case "openai":
 		return "gpt-5.4-mini"
+	case "glm":
+		return "glm-5.3"
 	case "anthropic":
 		return "claude-haiku-5-5"
 	case "gemini":
@@ -119,7 +124,7 @@ func (t directTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func NewDirect(s Settings, key string) (Provider, error) {
-	if s.Provider != "openai" && s.Provider != "deepseek" && s.Provider != "gemini" || s.Endpoint != DefaultEndpoint(s.Provider) {
+	if s.Provider != "openai" && s.Provider != "deepseek" && s.Provider != "gemini" && s.Provider != "glm" || s.Endpoint != DefaultEndpoint(s.Provider) {
 		return nil, errors.New("direct providers require their fixed HTTPS origin")
 	}
 	if strings.TrimSpace(key) == "" || len(key) > 4096 || strings.ContainsAny(key, "\r\n") {
@@ -166,7 +171,7 @@ func (p *directProvider) Stream(ctx context.Context, g Generation, emit func(str
 	}
 	request := openai.ChatCompletionNewParams{Model: p.settings.Model, Messages: messages}
 	options := []option.RequestOption{}
-	if g.ReportMetadata != nil {
+	if g.ReportMetadata != nil && p.settings.Provider != "glm" {
 		request.StreamOptions = openai.ChatCompletionStreamOptionsParam{IncludeUsage: openai.Bool(true)}
 	}
 	if p.settings.Provider == "openai" {
@@ -180,6 +185,15 @@ func (p *directProvider) Stream(ctx context.Context, g Generation, emit func(str
 	} else {
 		request.MaxTokens = openai.Int(int64(g.MaxTokens))
 		if p.settings.Provider == "deepseek" {
+			options = append(options, option.WithJSONSet("thinking", map[string]string{"type": "disabled"}))
+		}
+	}
+	if p.settings.Provider == "glm" {
+		// Current 5.3 models require thinking; keep it bounded without forwarding
+		// hidden reasoning. Older documented hybrid models permit disabling it.
+		if strings.HasPrefix(p.settings.Model, "glm-5.3") {
+			request.ReasoningEffort = shared.ReasoningEffortLow
+		} else if p.settings.Model == "glm-5.2" || p.settings.Model == "glm-5.1" || p.settings.Model == "glm-5" || strings.HasPrefix(p.settings.Model, "glm-4.7") || strings.HasPrefix(p.settings.Model, "glm-4.6") {
 			options = append(options, option.WithJSONSet("thinking", map[string]string{"type": "disabled"}))
 		}
 	}
@@ -216,7 +230,16 @@ func (p *directProvider) Stream(ctx context.Context, g Generation, emit func(str
 			}
 			if choice.FinishReason != "" {
 				if choice.FinishReason != "stop" {
-					return finishProblem(choice.FinishReason)
+					reason := choice.FinishReason
+					if p.settings.Provider == "glm" {
+						if reason == "sensitive" {
+							reason = "content_filter"
+						}
+						if reason == "network_error" {
+							reason = "aborted"
+						}
+					}
+					return finishProblem(reason)
 				}
 				complete = true
 			}
@@ -235,6 +258,9 @@ func (p *directProvider) Stream(ctx context.Context, g Generation, emit func(str
 }
 
 func (p *directProvider) Models(ctx context.Context) ([]string, error) {
+	if p.settings.Provider == "glm" {
+		return nil, errors.New("Z.ai model discovery is unavailable; enter a GLM text model ID manually")
+	}
 	page, err := p.sdk.Models.List(ctx)
 	if err != nil {
 		return nil, p.safeError(ctx, err)
@@ -271,6 +297,8 @@ func directPrefix(provider string) string {
 	switch provider {
 	case "openai":
 		return "/v1"
+	case "glm":
+		return "/api/paas/v4"
 	case "gemini":
 		return "/v1beta/openai"
 	default:

@@ -29,6 +29,13 @@ export const aiProviders: Record<
     model: "gpt-5.4-mini",
     keysURL: "https://platform.openai.com/api-keys",
   },
+  glm: {
+    label: "Z.ai (GLM)",
+    keyLabel: "Z.ai",
+    endpoint: "https://api.z.ai",
+    model: "glm-5.3",
+    keysURL: "https://z.ai/manage-apikey/apikey-list",
+  },
   anthropic: {
     label: "Anthropic (Claude)",
     keyLabel: "Anthropic",

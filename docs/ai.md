@@ -1,6 +1,6 @@
 # AI providers and bounded logs
 
-Cluster Brain supports Ollama, OpenRouter, direct OpenAI GPT, DeepSeek, Google Gemini and Anthropic Claude models. Ollama uses its official MIT-licensed SDK; OpenRouter uses its official Apache-2.0 SDK. OpenAI, DeepSeek and Gemini share the official Apache-2.0 OpenAI Go SDK, pinned at v3.86.0. Anthropic uses its native official Apache-2.0 Go SDK, pinned at v2.4.0. Dependencies are pinned in go.mod and license copies are in `licenses/`. **Go 1.26.10+** is required; the Dockerfile supplies it. Ollama models must already be installed. Cluster Brain never pulls a model, runs a shell, or sends a write request to Kubernetes.
+Cluster Brain supports Ollama, OpenRouter, direct OpenAI GPT, DeepSeek, Google Gemini, Anthropic Claude and Z.ai GLM models. Ollama uses its official MIT-licensed SDK; OpenRouter uses its official Apache-2.0 SDK. OpenAI, DeepSeek, Gemini and Z.ai GLM share the official Apache-2.0 OpenAI Go SDK, pinned at v3.86.0. Anthropic uses its native official Apache-2.0 Go SDK, pinned at v2.4.0. Dependencies are pinned in go.mod and license copies are in `licenses/`. **Go 1.26.10+** is required; the Dockerfile supplies it. Ollama models must already be installed. Cluster Brain never pulls a model, runs a shell, or sends a write request to Kubernetes.
 
 ## Local backend
 
@@ -30,7 +30,7 @@ Endpoint configuration is restricted to exact origins in the administrator allow
 
 The model list is public and can be loaded before saving a key; that request sends no key or cluster data. Inference always requires a key. Requests use `provider.data_collection=deny`, which can reduce available routes; this is not a zero-retention guarantee. Review your OpenRouter account privacy settings and upstream terms. See [free models](https://openrouter.ai/docs/guides/routing/model-variants/free), [provider routing](https://openrouter.ai/docs/guides/routing/provider-selection), and [data collection](https://openrouter.ai/docs/guides/privacy/data-collection).
 
-The default endpoint allowlist includes Ollama loopback origins and the fixed HTTPS origins for OpenRouter, OpenAI, DeepSeek, Gemini and Anthropic. If `CB_AI_ALLOWED_ENDPOINTS` / `ai.allowedEndpoints` is set, it **replaces** those defaults: add the OpenRouter origin to allow this provider. OpenRouter is restricted to that HTTPS origin; custom OpenAI-compatible endpoints are not supported. Switching providers or endpoints clears the previous credential; disabling AI erases it. Runtime settings are lost on backend restart. For persistent configuration, set `CB_AI_PROVIDER=openrouter`, `CB_AI_ENABLED=true`, `CB_AI_MODEL=openrouter/free`, and supply `CB_AI_API_KEY` through a secret manager.
+The default endpoint allowlist includes Ollama loopback origins and the fixed HTTPS origins for OpenRouter, OpenAI, DeepSeek, Gemini, Anthropic and Z.ai. If `CB_AI_ALLOWED_ENDPOINTS` / `ai.allowedEndpoints` is set, it **replaces** those defaults: add the OpenRouter origin to allow this provider. OpenRouter is restricted to that HTTPS origin; custom OpenAI-compatible endpoints are not supported. Switching providers or endpoints clears the previous credential; disabling AI erases it. Runtime settings are lost on backend restart. For persistent configuration, set `CB_AI_PROVIDER=openrouter`, `CB_AI_ENABLED=true`, `CB_AI_MODEL=openrouter/free`, and supply `CB_AI_API_KEY` through a secret manager.
 
 ## Direct GPT and DeepSeek
 
@@ -172,3 +172,26 @@ charges depend on the provider account. For persistent Helm configuration choose
 and supply `ai.credentialsSecret`; do not put a key in values files. Explicit origin
 allowlists replace defaults and must include the selected provider. See
 [provider configuration details](investigations.md#google-gemini).
+
+## Z.ai GLM
+
+Select **Z.ai (GLM)** in Settings, enter a **standard Z.ai API key**, allow paid
+inference, enable AI and save. The default model is `glm-5.3`; enter a different
+supported text model ID manually if needed. Account model discovery is unavailable
+and its button is disabled. No inferred or static catalog is presented as account
+access. Model availability, billing and quotas depend on the Z.ai account.
+
+The fixed origin is `https://api.z.ai`; the adapter internally uses the documented
+`/api/paas/v4/chat/completions` path through the existing OpenAI Go SDK. Coding Plan
+subscription endpoints are not used. Explicit installation allowlists must include
+this origin. For persistent Helm configuration use `ai.provider=glm`, `ai.model`,
+`ai.enabled=true`, `ai.allowPaidModels=true`, and `ai.credentialsSecret` containing
+`api-key`; keep keys out of values files.
+
+GLM-5.3 uses low reasoning effort; documented older hybrid models have thinking
+disabled. Reasoning text is never displayed as answer content. Output token limits,
+structured-answer validation, consent, cancellation and read-only policies remain
+enforced. Reported token usage is retained when supplied; billed cost is unknown.
+The integration is tested with mocked streams, not a live account.
+See [Z.ai quick start](https://docs.z.ai/guides/overview/quick-start) and
+[chat API parameters](https://docs.z.ai/api-reference/llm/chat-completion).

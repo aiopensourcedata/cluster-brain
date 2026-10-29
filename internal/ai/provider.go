@@ -26,7 +26,7 @@ type Message struct {
 type Factory func(Settings, string) (Provider, error)
 
 func NewProvider(s Settings, key string) (Provider, error) {
-	if s.Provider == "openai" || s.Provider == "deepseek" || s.Provider == "gemini" {
+	if s.Provider == "openai" || s.Provider == "deepseek" || s.Provider == "gemini" || s.Provider == "glm" {
 		return NewDirect(s, key)
 	}
 	if s.Provider == "anthropic" {
@@ -50,5 +50,5 @@ type Model struct {
 
 // RequiresPaidConsent applies even when an account may offer a limited free tier.
 func RequiresPaidConsent(provider string) bool {
-	return provider == "openai" || provider == "deepseek" || provider == "gemini" || provider == "anthropic"
+	return provider == "openai" || provider == "deepseek" || provider == "gemini" || provider == "anthropic" || provider == "glm"
 }

@@ -1,7 +1,7 @@
 # Diagnose saved snapshots
 
 The source-built `investigation diagnose` command interprets a saved, complete
-`evidence-only` bundle using Ollama, OpenRouter, OpenAI, DeepSeek, Gemini or Anthropic. It needs no running dashboard,
+`evidence-only` bundle using Ollama, OpenRouter, OpenAI, DeepSeek, Gemini, Anthropic or Z.ai GLM. It needs no running dashboard,
 Kubernetes credentials, cluster or database. It cannot run tools or change resources.
 Use this after the [incident checks](scenarios.md) to compare model interpretations
 of the same captured observations. It is a fixed-context baseline, not a replay

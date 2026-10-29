@@ -242,11 +242,13 @@ export function ProviderSettings({ token }: { token: string }) {
               </Select.Root>
             )}
             <small>
-              {router
-                ? "Load the catalog to browse available free models."
-                : cloud
-                  ? "Enable and save the provider with a key before loading available models. Use a text chat model."
-                  : "The model must already be installed on your server."}
+              {provider === "glm"
+                ? "Enter a GLM text model ID manually. Model discovery is unavailable; use a standard Z.ai API key and balance, not a Coding Plan key."
+                : router
+                  ? "Load the catalog to browse available free models."
+                  : cloud
+                    ? "Enable and save the provider with a key before loading available models. Use a text chat model."
+                    : "The model must already be installed on your server."}
             </small>
           </div>
           <div className="form-field">
@@ -350,7 +352,7 @@ export function ProviderSettings({ token }: { token: string }) {
           <Button
             type="button"
             variant="soft"
-            disabled={!editable}
+            disabled={!editable || provider === "glm"}
             onClick={() => void loadModels()}
           >
             {router

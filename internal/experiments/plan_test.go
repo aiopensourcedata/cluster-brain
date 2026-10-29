@@ -185,7 +185,7 @@ func TestMultipleControllerRunsRemainSeparateAndCancellationStopsImport(t *testi
 
 func TestNewCloudProvidersRequirePlannedChargeConsent(t *testing.T) {
 	c, _ := manifest(t)
-	for _, provider := range []string{"gemini", "anthropic"} {
+	for _, provider := range []string{"gemini", "anthropic", "glm"} {
 		cfg := settings()
 		cfg.Provider = provider
 		cfg.Endpoint = ai.DefaultEndpoint(provider)
