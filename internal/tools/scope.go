@@ -40,7 +40,7 @@ func (r *Registry) Scope(p policy.Principal, root Target, related bool) (Scope, 
 		return Scope{}, err
 	}
 	scope := Scope{Root: root, Resources: []inventory.Resource{}, Relationships: []topology.Edge{}, UIDs: map[string]string{}, Notice: "Scope is fixed by the platform, at most eight resources within three confirmed relationship hops in the selected namespace. Namespace hubs, selector inference and Secret/ConfigMap references never expand scope. Evidence may be incomplete or stale; relationships do not prove traffic. Logs require separate consent."}
-	ready, _, warnings := r.Store.SyncStatus()
+	ready, _, warnings := r.syncStatus()
 	scope.Partial = !ready || len(warnings) > 0
 	byID := map[string]*unstructured.Unstructured{}
 	objects := []*unstructured.Unstructured{}

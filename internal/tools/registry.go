@@ -69,10 +69,27 @@ type ObservationTime struct {
 	Basis         string    `json:"basis"`
 }
 type Registry struct {
-	Store       *cluster.Store
-	Logs        cluster.LogReader
-	LogsEnabled bool
-	Metrics     *metrics.Service
+	Store         *cluster.Store
+	Logs          cluster.LogReader
+	LogsEnabled   bool
+	Metrics       *metrics.Service
+	SnapshotKinds map[string]bool
+}
+
+// syncStatus reports informer synchronization for live inventory. A bounded
+// one-shot observer can instead provide the kinds it fully fetched, keeping
+// snapshot coverage distinct from informer lifecycle state.
+func (r *Registry) syncStatus() (bool, map[string]bool, map[string]string) {
+	if r.SnapshotKinds == nil {
+		return r.Store.SyncStatus()
+	}
+	states := make(map[string]bool, len(r.SnapshotKinds))
+	ready := len(r.SnapshotKinds) > 0
+	for kind, complete := range r.SnapshotKinds {
+		states[kind] = complete
+		ready = ready && complete
+	}
+	return ready, states, map[string]string{}
 }
 
 func (r *Registry) Find(p policy.Principal, t Target) (*unstructured.Unstructured, error) {
@@ -149,11 +166,16 @@ func (r *Registry) execute(ctx context.Context, p policy.Principal, name string,
 	var data interface{}
 	switch name {
 	case "resource_status":
-		ready, _, watchErrors := r.Store.SyncStatus()
-		data = map[string]interface{}{"resource": cluster.Summary(u), "inventory": map[string]interface{}{"initialSyncComplete": ready, "watchErrorAt": watchErrors}}
-		e.Notice = "Initial sync is not a continuous freshness guarantee. Watch-error timestamps are historical; data may be stale during disconnection."
+		ready, _, watchErrors := r.syncStatus()
+		if r.SnapshotKinds != nil {
+			data = map[string]interface{}{"resource": cluster.Summary(u), "inventory": map[string]interface{}{"sourceMode": "bounded_one_shot_snapshot", "collectionComplete": ready}}
+			e.Notice = "One-shot API snapshot; completeness applies only to explicitly collected resource kinds and does not imply continuous freshness."
+		} else {
+			data = map[string]interface{}{"resource": cluster.Summary(u), "inventory": map[string]interface{}{"initialSyncComplete": ready, "watchErrorAt": watchErrors}}
+			e.Notice = "Initial sync is not a continuous freshness guarantee. Watch-error timestamps are historical; data may be stale during disconnection."
+		}
 	case "health_findings":
-		_, states, _ := r.Store.SyncStatus()
+		_, states, _ := r.syncStatus()
 		items := findings.Scan(r.Store.Objects(), states, time.Now())
 		selected := []findings.Finding{}
 		for _, finding := range items {
@@ -164,7 +186,11 @@ func (r *Registry) execute(ctx context.Context, p policy.Principal, name string,
 		data = selected
 		e.Notice = "At most 20 deterministic cached health findings for this target; observations, not root-cause diagnoses."
 	case "events":
-		e.Notice = "Most recent 20 cached events matched by resource UID; retention and synchronization may be incomplete."
+		if r.SnapshotKinds != nil {
+			e.Notice = "Most recent 20 Events present in the bounded one-shot snapshot and matched by resource UID."
+		} else {
+			e.Notice = "Most recent 20 cached events matched by resource UID; retention and synchronization may be incomplete."
+		}
 		events := cluster.Events(r.Store.Objects(), t.Namespace, string(u.GetUID()))
 		if len(events) > 20 {
 			events = events[:20]

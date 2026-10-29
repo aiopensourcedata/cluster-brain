@@ -55,7 +55,10 @@ func observe(ctx context.Context, s state, ns string) (evidence.Bundle, error) {
 			return evidence.Bundle{}, err
 		}
 	}
-	registry := &tools.Registry{Store: store}
+	registry := &tools.Registry{Store: store, SnapshotKinds: map[string]bool{
+		"Deployment": true, "Pod": true, "ReplicaSet": true, "Service": true,
+		"Event": true, "EndpointSlice": true,
+	}}
 	actor := policy.Principal{Actor: "scenario-observer", Read: true}
 	root := tools.Target{Kind: "Deployment", Namespace: ns, Name: appName}
 	scope, err := registry.Scope(actor, root, true)
@@ -70,9 +73,6 @@ func observe(ctx context.Context, s state, ns string) (evidence.Bundle, error) {
 	for _, resource := range scope.Resources {
 		target := tools.Target{Kind: resource.Kind, Namespace: resource.Namespace, Name: resource.Name}
 		for _, name := range []string{"resource_status", "events", "health_findings"} {
-			if len(b.Evidence) >= 23 {
-				return evidence.Bundle{}, errIncomplete
-			}
 			e, err := registry.ExecuteInScope(ctx, actor, name, target, scope, false)
 			if err != nil {
 				return evidence.Bundle{}, err

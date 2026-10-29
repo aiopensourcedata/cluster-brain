@@ -126,6 +126,14 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if r.URL.Path == "/api/v1/status" {
+		s.serveStatus(w)
+		return
+	}
+	if r.URL.Path == "/api/v1/metrics" {
+		s.serveMetrics(w, r)
+		return
+	}
 	objects := s.Store.Objects()
 	scoped := []*unstructured.Unstructured{}
 	for _, u := range objects {
@@ -181,18 +189,6 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 			notice = "The Pod watch is unsynchronized; cached results may be incomplete."
 		}
 		write(w, 200, map[string]interface{}{"items": items, "total": total, "truncated": total > len(items), "partial": partial, "notice": notice})
-	case "/api/v1/metrics":
-		s.serveMetrics(w, r)
-	case "/api/v1/status":
-		ready, states, warnings := s.Store.SyncStatus()
-		aiState := map[string]interface{}{"enabled": false, "reason": "Configure a provider in Settings"}
-		if s.AI != nil {
-			cfg := s.AI.Config()
-			aiState["enabled"] = cfg.Enabled
-			aiState["provider"] = cfg.Provider
-			aiState["model"] = cfg.Model
-		}
-		write(w, 200, map[string]interface{}{"version": "0.5.0", "synced": ready, "resources": states, "watchErrorAt": warnings, "observedAt": time.Now().UTC(), "ai": aiState, "logsEnabled": s.Tools != nil && s.Tools.LogsEnabled, "metrics": map[string]bool{"enabled": s.Metrics != nil}, "history": map[string]bool{"enabled": false}, "access": "installation-scoped operator; read-only Kubernetes; provider administration"})
 	case "/api/v1/resources":
 		limit, offset := 100, 0
 		var err error
@@ -281,4 +277,16 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	default:
 		fail(w, 404, "not_found", "API endpoint not found")
 	}
+}
+
+func (s *Server) serveStatus(w http.ResponseWriter) {
+	ready, states, warnings := s.Store.SyncStatus()
+	aiState := map[string]interface{}{"enabled": false, "reason": "Configure a provider in Settings"}
+	if s.AI != nil {
+		cfg := s.AI.Config()
+		aiState["enabled"] = cfg.Enabled
+		aiState["provider"] = cfg.Provider
+		aiState["model"] = cfg.Model
+	}
+	write(w, 200, map[string]interface{}{"version": "0.5.0", "synced": ready, "resources": states, "watchErrorAt": warnings, "observedAt": time.Now().UTC(), "ai": aiState, "logsEnabled": s.Tools != nil && s.Tools.LogsEnabled, "metrics": map[string]bool{"enabled": s.Metrics != nil}, "history": map[string]bool{"enabled": false}, "access": "installation-scoped operator; read-only Kubernetes; provider administration"})
 }

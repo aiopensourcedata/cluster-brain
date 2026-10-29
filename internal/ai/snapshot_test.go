@@ -16,11 +16,14 @@ import (
 )
 
 type snapshotProvider struct {
-	request Generation
-	raw     string
-	fail    bool
-	closed  bool
-	wait    bool
+	request              Generation
+	raw                  string
+	fail                 bool
+	closed               bool
+	wait                 bool
+	deadlineAfter        time.Duration
+	entered              chan struct{}
+	observedCancellation chan struct{}
 }
 
 func (p *snapshotProvider) Close()                                   { p.closed = true }
@@ -28,7 +31,23 @@ func (p *snapshotProvider) Models(context.Context) ([]string, error) { return ni
 func (p *snapshotProvider) Stream(ctx context.Context, g Generation, emit func(string) error) error {
 	p.request = g
 	if p.wait {
+		if p.entered != nil {
+			close(p.entered)
+		}
+		if p.deadlineAfter > 0 {
+			timer := time.NewTimer(p.deadlineAfter)
+			defer timer.Stop()
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-timer.C:
+				return context.DeadlineExceeded
+			}
+		}
 		<-ctx.Done()
+		if p.observedCancellation != nil {
+			close(p.observedCancellation)
+		}
 		return ctx.Err()
 	}
 	if err := emit(p.raw); err != nil {
@@ -140,17 +159,33 @@ func TestSnapshotFailuresNeverSavePartialOrInvalidModelOutput(t *testing.T) {
 			case "provider error":
 				p.fail = true
 			case "deadline":
-				var cancel context.CancelFunc
-				ctx, cancel = context.WithTimeout(ctx, 20*time.Millisecond)
-				defer cancel()
 				p.wait = true
+				p.deadlineAfter = 20 * time.Millisecond
+				p.entered = make(chan struct{})
 			}
-			result, err := diagnoseSnapshot(ctx, snapshotFixture(), snapshotSettings(), "provider-private", true, func(Settings, string) (Provider, error) {
+			factory := func(Settings, string) (Provider, error) {
 				if name == "provider construction" {
 					return nil, errors.New("private-provider-body")
 				}
 				return p, nil
-			}, SnapshotOptions{})
+			}
+			var result SnapshotResult
+			var err error
+			if name == "deadline" {
+				done := make(chan struct{})
+				go func() {
+					result, err = diagnoseSnapshot(ctx, snapshotFixture(), snapshotSettings(), "provider-private", true, factory, SnapshotOptions{})
+					close(done)
+				}()
+				select {
+				case <-p.entered:
+				case <-time.After(5 * time.Second):
+					t.Fatal("provider was not entered before the test deadline")
+				}
+				<-done
+			} else {
+				result, err = diagnoseSnapshot(ctx, snapshotFixture(), snapshotSettings(), "provider-private", true, factory, SnapshotOptions{})
+			}
 			if err == nil || result.Outcome != "failed" || result.Diagnosis != nil || result.Failure == "" || result.FinishedAt.IsZero() {
 				t.Fatal(result, err)
 			}
@@ -161,5 +196,37 @@ func TestSnapshotFailuresNeverSavePartialOrInvalidModelOutput(t *testing.T) {
 				t.Fatal(result.Failure)
 			}
 		})
+	}
+}
+
+func TestSnapshotCancellationReachesProvider(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	p := &snapshotProvider{wait: true, entered: make(chan struct{}), observedCancellation: make(chan struct{})}
+	done := make(chan struct{})
+	var result SnapshotResult
+	var err error
+	go func() {
+		result, err = diagnoseSnapshot(ctx, snapshotFixture(), snapshotSettings(), "private", true, func(Settings, string) (Provider, error) { return p, nil }, SnapshotOptions{})
+		close(done)
+	}()
+	select {
+	case <-p.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("provider did not enter")
+	}
+	cancel()
+	select {
+	case <-p.observedCancellation:
+	case <-time.After(5 * time.Second):
+		t.Fatal("provider did not observe ctx.Done()")
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("diagnosis did not stop")
+	}
+	if err == nil || result.Outcome != "failed" || result.Diagnosis != nil || !p.closed {
+		t.Fatalf("unexpected cancellation result: %+v, %v, closed=%v", result, err, p.closed)
 	}
 }

@@ -47,6 +47,36 @@ func scopeFixture() *Registry {
 	}
 	return registry
 }
+
+func TestSnapshotScopeUsesExplicitCollectionState(t *testing.T) {
+	registry := scopeFixture()
+	registry.SnapshotKinds = map[string]bool{
+		"Deployment": true, "ReplicaSet": true, "Pod": true,
+		"Service": true, "EndpointSlice": true,
+	}
+	scope, err := registry.Scope(policy.Operator(), Target{Kind: "Deployment", Namespace: "team", Name: "web"}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scope.Partial {
+		t.Fatal("complete one-shot collection was marked partial because no informer ran")
+	}
+	e, err := registry.Execute(context.Background(), policy.Operator(), "resource_status", scope.Root, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var data map[string]interface{}
+	if err := json.Unmarshal(e.Data, &data); err != nil {
+		t.Fatal(err)
+	}
+	inventory, ok := data["inventory"].(map[string]interface{})
+	if !ok || inventory["sourceMode"] != "bounded_one_shot_snapshot" || inventory["collectionComplete"] != true {
+		t.Fatalf("snapshot status did not report explicit collection semantics: %#v", data["inventory"])
+	}
+	if _, exists := inventory["initialSyncComplete"]; exists {
+		t.Fatal("one-shot snapshot was labeled with informer synchronization state")
+	}
+}
 func TestScopeFollowsOnlyConfirmedSameNamespaceRelationships(t *testing.T) {
 	registry := scopeFixture()
 	root := Target{Kind: "Deployment", Namespace: "team", Name: "web"}

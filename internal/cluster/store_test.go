@@ -77,16 +77,19 @@ func TestStorageResourceSummariesExposeObservedBindingState(t *testing.T) {
 
 func TestEventsSupportsCurrentEventsAPIShape(t *testing.T) {
 	event := &unstructured.Unstructured{Object: map[string]interface{}{
-		"kind":      "Event",
-		"metadata":  map[string]interface{}{"name": "scheduled", "namespace": "team", "uid": "event-uid"},
-		"regarding": map[string]interface{}{"kind": "Pod", "name": "web", "namespace": "team", "uid": "pod-uid"},
-		"type":      "Warning",
-		"reason":    "FailedScheduling",
-		"note":      "Insufficient cpu",
-		"series":    map[string]interface{}{"count": int64(4), "lastObservedTime": "2026-10-28T12:00:00Z"},
+		"kind":            "Event",
+		"metadata":        map[string]interface{}{"name": "scheduled", "namespace": "team", "uid": "event-uid"},
+		"regarding":       map[string]interface{}{"kind": "Pod", "name": "web", "namespace": "team", "uid": "pod-uid"},
+		"type":            "Warning",
+		"reason":          "FailedScheduling",
+		"note":            "Insufficient cpu",
+		"eventTime":       "2026-10-28T10:00:00Z",
+		"series":          map[string]interface{}{"lastObservedTime": "2026-10-28T12:00:00Z"},
+		"count":           int64(42),
+		"deprecatedCount": int64(39),
 	}}
 	items := Events([]*unstructured.Unstructured{event}, "team", "pod-uid")
-	if len(items) != 1 || items[0].ResourceID != "Pod/team/web" || items[0].Reason != "FailedScheduling" || items[0].Message != "Insufficient cpu" || items[0].Count != 4 || items[0].FirstSeen != items[0].Time {
+	if len(items) != 1 || items[0].ResourceID != "Pod/team/web" || items[0].Reason != "FailedScheduling" || items[0].Message != "Insufficient cpu" || items[0].Time != "2026-10-28T12:00:00Z" || items[0].Count != 42 || items[0].FirstSeen != "2026-10-28T10:00:00Z" {
 		t.Fatalf("current event fields were not normalized: %+v", items)
 	}
 	if got := Events([]*unstructured.Unstructured{event}, "team", "other-pod"); len(got) != 0 {
@@ -273,5 +276,24 @@ func TestGetReturnsIsolatedSnapshot(t *testing.T) {
 	}
 	if _, ok := store.Get("Pod", "other", "app"); ok {
 		t.Fatal("lookup crossed namespace")
+	}
+}
+
+func TestEventTimelineAcrossAPIGenerations(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		fields map[string]interface{}
+	}{
+		{"legacy repeat", map[string]interface{}{"eventTime": "2026-10-28T10:00:00Z", "lastTimestamp": "2026-10-28T12:00:00Z"}},
+		{"series repeat", map[string]interface{}{"eventTime": "2026-10-28T10:00:00Z", "series": map[string]interface{}{"lastObservedTime": "2026-10-28T12:00:00Z"}}},
+		{"deprecated fields", map[string]interface{}{"deprecatedFirstTimestamp": "2026-10-28T10:00:00Z", "deprecatedLastTimestamp": "2026-10-28T12:00:00Z"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.fields["kind"] = "Event"
+			events := Events([]*unstructured.Unstructured{{Object: tc.fields}}, "", "")
+			if len(events) != 1 || events[0].FirstSeen != "2026-10-28T10:00:00Z" || events[0].Time != "2026-10-28T12:00:00Z" {
+				t.Fatalf("incorrect timeline: %+v", events)
+			}
+		})
 	}
 }

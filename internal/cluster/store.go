@@ -412,24 +412,13 @@ func Events(objects []*unstructured.Unstructured, ns, uid string) []inventory.Ev
 		if len(msg) > 2048 {
 			msg = msg[:2048]
 		}
-		at := Text(u, "lastTimestamp")
-		if at == "" {
-			at = Text(u, "eventTime")
-		}
-		if at == "" {
-			at = Text(u, "series", "lastObservedTime")
-		}
-		if at == "" {
-			at = u.GetCreationTimestamp().Time.UTC().Format(time.RFC3339)
-		}
-		first := Text(u, "firstTimestamp")
-		if first == "" {
-			first = Text(u, "deprecatedFirstTimestamp")
-		}
-		if first == "" {
-			first = at
-		}
+		// First and latest observations have different semantics. Compare all
+		// available API generations rather than letting eventTime hide repeats.
+		first, at := eventTimes(u)
 		count, found, _ := unstructured.NestedInt64(u.Object, "series", "count")
+		if !found || count < 1 {
+			count, found, _ = unstructured.NestedInt64(u.Object, "count")
+		}
 		if !found || count < 1 {
 			count, found, _ = unstructured.NestedInt64(u.Object, "deprecatedCount")
 		}
@@ -443,4 +432,26 @@ func Events(objects []*unstructured.Unstructured, ns, uid string) []inventory.Ev
 		out = out[:100]
 	}
 	return out
+}
+
+// eventTimes normalizes both core/v1 and events.k8s.io timestamp fields.
+func eventTimes(u *unstructured.Unstructured) (string, string) {
+	var first, latest time.Time
+	for _, path := range [][]string{{"eventTime"}, {"firstTimestamp"}, {"deprecatedFirstTimestamp"}, {"lastTimestamp"}, {"deprecatedLastTimestamp"}, {"series", "lastObservedTime"}} {
+		at, err := time.Parse(time.RFC3339Nano, Text(u, path...))
+		if err != nil || at.IsZero() {
+			continue
+		}
+		if first.IsZero() || at.Before(first) {
+			first = at
+		}
+		if latest.IsZero() || at.After(latest) {
+			latest = at
+		}
+	}
+	if first.IsZero() {
+		first = u.GetCreationTimestamp().Time
+		latest = first
+	}
+	return first.UTC().Format(time.RFC3339Nano), latest.UTC().Format(time.RFC3339Nano)
 }

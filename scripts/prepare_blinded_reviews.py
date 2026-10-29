@@ -42,12 +42,14 @@ def result_index(directory: Path):
         if result.get("schemaVersion") != "cluster-brain/snapshot-diagnosis/v1":
             continue
         key = (result.get("sourceSha256"), result.get("inputSha256"))
-        if (not all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) for value in key)
-                or key in results):
-            raise ValueError(f"missing or duplicate source/input binding in {path.name}")
+        if not all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) for value in key):
+            raise ValueError(f"missing source/input binding in {path.name}")
         if not isinstance(result.get("input"), dict):
             raise ValueError(f"result has no retained input: {path.name}")
-        results[key] = result
+        # Repeated model attempts deliberately share immutable source and input
+        # hashes. Index the attempt artifact separately; the template's files
+        # list binds each annotation attempt to exactly one retained result.
+        results[path.name] = result
         input_doc = result["input"]
         previous = evidence.get(key[1])
         if previous is not None and previous != input_doc:
@@ -89,16 +91,22 @@ def main():
     # Validate and anonymize every accepted answer. Cases with an invalid answer
     # in one condition are intentionally absent from that condition's claim
     # template, while their bounded evidence remains available for context.
-    keys_by_version = {}
     for version, doc in templates.items():
-        keys = [(a.get("sourceSha256"), a.get("inputSha256")) for a in doc.get("attempts", [])]
-        if len(set(keys)) != len(keys):
-            raise ValueError(f"duplicate case in {version} review template")
-        keys_by_version[version] = set(keys)
-        for key in keys:
-            result = indexes[version].get(key)
-            if result is None or result.get("outcome") != "complete":
-                raise ValueError(f"review template cannot be bound to a complete {version} result")
+        attempts = doc.get("attempts", [])
+        attempt_ids = [a.get("attemptId") for a in attempts]
+        if not all(isinstance(value, str) and value for value in attempt_ids) or len(set(attempt_ids)) != len(attempt_ids):
+            raise ValueError(f"missing or duplicate attempt ID in {version} review template")
+        for attempt in attempts:
+            key = (attempt.get("sourceSha256"), attempt.get("inputSha256"))
+            if not all(isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) for value in key):
+                raise ValueError(f"invalid source/input binding in {version} review template")
+            files = attempt.get("files", [])
+            if not isinstance(files, list) or len(files) != 1 or not isinstance(files[0], str):
+                raise ValueError(f"review attempt must name exactly one result artifact in {version}")
+            result = indexes[version].get(Path(files[0]).name)
+            if (result is None or result.get("outcome") != "complete"
+                    or (result.get("sourceSha256"), result.get("inputSha256")) != key):
+                raise ValueError(f"review attempt cannot be bound to its complete {version} result")
     for version, doc in templates.items():
         for attempt in doc["attempts"]:
             attempt["files"] = []
