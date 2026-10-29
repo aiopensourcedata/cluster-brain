@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -113,6 +114,9 @@ func (p *openRouterProvider) Stream(ctx context.Context, g Generation, emit func
 		routing["max_price"] = map[string]string{"prompt": "0", "completion": "0", "request": "0"}
 	}
 	body := map[string]any{"model": p.settings.Model, "messages": g.Messages, "stream": true, "max_tokens": g.MaxTokens, "temperature": 0, "provider": routing}
+	if g.ReportMetadata != nil {
+		body["stream_options"] = map[string]bool{"include_usage": true}
+	}
 	if g.JSON {
 		body["response_format"] = map[string]string{"type": "json_object"}
 	}
@@ -137,6 +141,26 @@ func (p *openRouterProvider) Stream(ctx context.Context, g Generation, emit func
 	complete := false
 	for stream.Next() {
 		chunk := stream.Value().Data
+		if g.ReportMetadata != nil {
+			m := ProviderMetadata{Model: chunk.Model}
+			raw, _ := json.Marshal(chunk.Usage)
+			var usage struct {
+				Input  *int64      `json:"prompt_tokens"`
+				Output *int64      `json:"completion_tokens"`
+				Cost   json.Number `json:"cost"`
+			}
+			if json.Unmarshal(raw, &usage) == nil {
+				m.InputTokens = usage.Input
+				m.OutputTokens = usage.Output
+				if usage.Cost != "" {
+					if f, err := usage.Cost.Float64(); err == nil {
+						v := strconv.FormatFloat(f, 'f', -1, 64)
+						m.CostUSD = &v
+					}
+				}
+			}
+			g.ReportMetadata(m)
+		}
 		if chunk.Error != nil {
 			return &providerHTTPError{status: chunk.Error.Code}
 		}

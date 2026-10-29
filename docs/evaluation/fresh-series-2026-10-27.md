@@ -56,11 +56,13 @@ snapshot**, for 15 planned slots. It does not multiply these cases by the earlie
 three-response setting. Dry-run validation passed with all 15 slots pending,
 zero invocations and no execution directory created.
 
-This run supplies fresh inputs, not fresh diagnosis results. It has no provider
-usage, semantic accuracy, accepted-answer rate or claim-review score. The 117
-claims from the prior v3 development batch remain unreviewed. A subsequent model
-batch still needs runtime credential/sharing/paid-policy consent and can incur
-charges. Controller plans and expected outcomes remain outside model context.
+This section records the capture run, which supplied fresh inputs but did not
+call a model. A separate batch subsequently interpreted those inputs: v3 passed
+structural validation on all 15, while a post hoc v2 batch passed on 8/15. The
+fresh v3 review template contains 120 unreviewed claims. These results and their
+limitations are summarized in [evaluation status](../evaluation.md); they do
+not constitute semantic accuracy or claim-review scores. Controller plans and
+expected outcomes remained outside model context.
 
 ## Artifacts and executed checks
 

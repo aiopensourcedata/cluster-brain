@@ -85,7 +85,23 @@ func (p *ollamaProvider) Stream(ctx context.Context, request Generation, emit fu
 	if request.JSON {
 		format = json.RawMessage(`"json"`)
 	}
-	err := p.client.Chat(ctx, &ollama.ChatRequest{Model: p.model, Messages: ms, Stream: &stream, Format: format, Think: &ollama.ThinkValue{Value: false}, Options: map[string]interface{}{"num_predict": request.MaxTokens, "num_ctx": p.contextTokens, "temperature": 0}}, func(r ollama.ChatResponse) error { done = r.Done; return emit(r.Message.Content) })
+	err := p.client.Chat(ctx, &ollama.ChatRequest{Model: p.model, Messages: ms, Stream: &stream, Format: format, Think: &ollama.ThinkValue{Value: false}, Options: map[string]interface{}{"num_predict": request.MaxTokens, "num_ctx": p.contextTokens, "temperature": 0}}, func(r ollama.ChatResponse) error {
+		done = r.Done
+		if request.ReportMetadata != nil {
+			m := ProviderMetadata{Model: r.Model}
+			if r.Done {
+				input, output := int64(r.PromptEvalCount), int64(r.EvalCount)
+				if input > 0 {
+					m.InputTokens = &input
+				}
+				if output > 0 {
+					m.OutputTokens = &output
+				}
+			}
+			request.ReportMetadata(m)
+		}
+		return emit(r.Message.Content)
+	})
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()

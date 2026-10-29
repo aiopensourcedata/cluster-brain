@@ -52,6 +52,9 @@ func decode(raw []byte) (loaded, string) {
 		return l, "invalid_artifact_fields"
 	}
 	a := &l.artifact
+	if !a.Measurements.Validate() {
+		return l, "invalid_measurements"
+	}
 	if (a.PlanID == "") != (a.SlotID == "") || a.PlanID != "" && (!digest.MatchString(a.PlanID) || !digest.MatchString(a.SlotID) || !digest.MatchString(a.BinarySHA256) || !digest.MatchString(a.EndpointSHA256) || a.PaidModelsAllowed == nil) {
 		return l, "invalid_plan_binding"
 	}
@@ -100,7 +103,7 @@ func decode(raw []byte) (loaded, string) {
 		}
 	}
 	l.config = Configuration{Provider: a.Provider, ModelRequested: a.ModelRequested, RoutedModel: a.RoutedModel, Strategy: a.Strategy, PromptVersion: a.PromptVersion, ContextTokens: a.ContextTokens, MaxOutputTokens: a.MaxOutputTokens, BuildRevision: a.BuildRevision, BuildModified: a.BuildModified, BinarySHA256: a.BinarySHA256, EndpointSHA256: a.EndpointSHA256, PaidModelsAllowed: a.PaidModelsAllowed}
-	l.attempt = Attempt{CohortID: hash(l.config), SourceSHA256: a.SourceSHA256, InputSHA256: a.InputSHA256, StartedAt: a.StartedAt, FinishedAt: a.FinishedAt, DurationSeconds: a.FinishedAt.Sub(a.StartedAt).Seconds(), Outcome: a.Outcome, Failure: a.Failure, Warnings: []string{}}
+	l.attempt = Attempt{Measurements: a.Measurements, CohortID: hash(l.config), SourceSHA256: a.SourceSHA256, InputSHA256: a.InputSHA256, StartedAt: a.StartedAt, FinishedAt: a.FinishedAt, DurationSeconds: a.FinishedAt.Sub(a.StartedAt).Seconds(), Outcome: a.Outcome, Failure: a.Failure, Warnings: []string{}}
 	l.attempt.PlanID, l.attempt.SlotID = a.PlanID, a.SlotID
 	switch a.Outcome {
 	case "complete":

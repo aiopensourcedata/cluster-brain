@@ -13,9 +13,11 @@ type Provider interface {
 	Close()
 }
 type Generation struct {
-	Messages  []Message
-	MaxTokens int
-	JSON      bool
+	// Called synchronously by supported adapters when accounting data arrives.
+	ReportMetadata func(ProviderMetadata)
+	Messages       []Message
+	MaxTokens      int
+	JSON           bool
 }
 type Message struct {
 	Role    string `json:"role"`

@@ -219,9 +219,48 @@ a randomized prompt-only comparison; all v2 artifacts remain unchanged.
 
 On 28 October 2026, v3 completed structurally on 15/15 fresh snapshots; v2
 completed on 8/15 of the same snapshots. Seven v2 results failed schema
-validation, while all v3 results passed. This is an exploratory structural
-comparison: v2 used a modified build, the comparison was post hoc, and the
-provider's routed model identity is unknown. The 181 accepted claims have not
-been independently reviewed. These same-family results do not establish
-diagnosis accuracy or superiority. Private artifacts remain under
+validation, while all v3 results passed. The fresh v3 review template contains
+120 unreviewed claims. Together with the earlier 117-claim v3 cohort, 237 claim
+instances remain unreviewed. This is an exploratory structural comparison: v2
+used a modified build, the comparison was post hoc, and the provider's routed
+model identity is unknown. These same-family results do not establish diagnosis
+accuracy or superiority. Private artifacts remain under
 `artifacts/evaluations/` and are not committed.
+
+### Latency, accounting, and charts
+
+New snapshot diagnoses include optional `measurements`: elapsed generation time,
+first nonempty content time, provider-reported model ID, and token counts where
+supplied. OpenRouter cost is retained when supplied; direct OpenAI/DeepSeek and
+Ollama do not imply a billed cost. Missing fields remain unknown, including on
+interrupted streams. Ollama zero counters are omitted because its SDK does not
+distinguish omitted counters from zero. The reported model ID is not independent
+verification of routing. Historical files remain unchanged.
+
+Build `bin/investigation` from the current code, run a new explicitly authorized
+batch, then create a validated report and figures:
+
+```sh
+bin/investigation report -dir PATH_TO_RESULTS -out NEW_REPORT.json
+python3 -m venv /tmp/cluster-brain-plots
+/tmp/cluster-brain-plots/bin/pip install matplotlib
+/tmp/cluster-brain-plots/bin/python scripts/plot_evaluation.py \
+  --report 'Condition name=NEW_REPORT.json' --out NEW_PRIVATE_CHART_DIRECTORY
+```
+
+The chart tool includes failed attempts in snapshot latency, exports point-level
+CSV and coverage counts, and skips cost or claim-support plots when observations
+are absent. This is snapshot interpretation latency, not live investigation or
+incident recovery time. To plot human claim judgments, generate the report with
+validated `-reviews` inputs; reviewers remain separate and their claim support
+labels are not diagnosis accuracy.
+
+Optional `--pricing PRICING.json` produces a separate **uncached list-price
+estimate**, never billed cost. The versioned JSON must contain
+`schemaVersion: "cluster-brain/pricing/v1"`, `asOf`, an official pricing `source`,
+and `models` entries keyed by `provider/reported-model-id`, each with decimal
+string `inputUsdPerMillion` and `outputUsdPerMillion`. Supply verified rates for
+the experiment date. Unknown model IDs and missing usage are excluded; cache
+rates, discounts, hosting, taxes and invoice adjustments are not modeled.
+Independent incident labels and adjudicated semantic judgments are still required
+before reporting diagnostic accuracy. No script assigns those labels automatically.

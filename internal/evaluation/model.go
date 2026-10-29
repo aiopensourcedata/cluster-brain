@@ -47,6 +47,7 @@ type Latency struct {
 }
 
 type Attempt struct {
+	Measurements    *ai.Measurements           `json:"measurements,omitempty"`
 	ID              string                     `json:"id"`
 	Files           []string                   `json:"files"`
 	CohortID        string                     `json:"cohortId"`

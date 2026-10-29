@@ -160,6 +160,9 @@ func (p *directProvider) Stream(ctx context.Context, g Generation, emit func(str
 	}
 	request := openai.ChatCompletionNewParams{Model: p.settings.Model, Messages: messages}
 	options := []option.RequestOption{}
+	if g.ReportMetadata != nil {
+		request.StreamOptions = openai.ChatCompletionStreamOptionsParam{IncludeUsage: openai.Bool(true)}
+	}
 	if p.settings.Provider == "openai" {
 		request.MaxCompletionTokens = openai.Int(int64(g.MaxTokens))
 		request.Store = openai.Bool(false)
@@ -179,7 +182,16 @@ func (p *directProvider) Stream(ctx context.Context, g Generation, emit func(str
 	defer stream.Close()
 	complete := false
 	for stream.Next() {
-		for _, choice := range stream.Current().Choices {
+		chunk := stream.Current()
+		if g.ReportMetadata != nil {
+			m := ProviderMetadata{Model: chunk.Model}
+			if chunk.JSON.Usage.Valid() {
+				m.InputTokens = &chunk.Usage.PromptTokens
+				m.OutputTokens = &chunk.Usage.CompletionTokens
+			}
+			g.ReportMetadata(m)
+		}
+		for _, choice := range chunk.Choices {
 			if choice.Index != 0 {
 				continue
 			}
