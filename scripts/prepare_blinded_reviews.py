@@ -151,8 +151,34 @@ until both annotation files are complete.
 Edit only `reviewer`, `reviewedAt`, and each claim's `verdict`,
 `checkedEvidenceIds`, and `rationale`. Preserve IDs, hashes, claims, citations,
 uncertainty and every claim entry. Use the verdict definitions and required
-fields in the project's `docs/evaluation.md`. Record actual review time. Save a
+fields below. Record actual review time. Save a
 separate edited copy of each condition file; do not overwrite the source packet.
+
+## Scoring rubric
+
+| Verdict | Definition |
+|---|---|
+| `supported` | Checked evidence backs the statement as worded, including qualifications. |
+| `partially_supported` | Some content is backed, but other parts or the strength of the claim are not. |
+| `unsupported` | Checked evidence does not substantiate the claim; this does not establish that it is false in the real system. |
+| `contradicted` | Checked evidence directly conflicts with the claim. |
+| `unverifiable` | Required observations are absent or insufficient for a decision. |
+| `unreviewed` | No judgment has been made. |
+
+Use a consistent reviewer pseudonym and an actual RFC3339 `reviewedAt` timestamp.
+Every completed claim judgment requires at least one retained evidence ID in
+`checkedEvidenceIds` and a nonempty rationale of at most 2048 UTF-8 bytes.
+Checked evidence may include counter-evidence outside the claim's own citations.
+For an incomplete judgment, leave `unreviewed`, an empty rationale and an empty
+checked-evidence array. Do not force a label when you have not inspected a claim.
+
+For example, a Pending Pod alone does not establish insufficient CPU. A scheduler
+event explicitly reporting insufficient CPU can support that narrower statement.
+A healthy replica count at capture time does not establish that an earlier
+incident never occurred. Missing observations should be distinguished from
+directly contradictory observations. These examples are generic training guidance,
+not answers or labels for this packet. Causal truth and incident-level diagnosis
+accuracy require a separate independently established incident record.
 
 Each condition file is a valid `cluster-brain/claim-review/v1` document. After
 both reviewers finish, return both edited files from both conditions. The study
