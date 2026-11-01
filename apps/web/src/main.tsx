@@ -442,14 +442,110 @@ function App({
             />
           )}
           {page === "Resource explorer" && (
-            <>
-              <CRDBrowser token={token} />
-              <SelectorSimulator
-                token={token}
-                namespace={namespace}
-                select={setSelected}
-              />
-            </>
+            <section
+              className="resource-explorer-layout"
+              aria-label="Cluster resource explorer"
+            >
+              <div className="resource-explorer-tools">
+                <CRDBrowser token={token} />
+                <SelectorSimulator
+                  token={token}
+                  namespace={namespace}
+                  select={setSelected}
+                />
+              </div>
+              <article className="panel resource-results">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Cluster resources</h2>
+                    <p>
+                      Search and inspect the synchronized Kubernetes inventory.
+                    </p>
+                  </div>
+                  <Badge color="gray">{total} resources</Badge>
+                </div>
+                <div className="toolbar resource-toolbar">
+                  <TextField.Root
+                    placeholder="Search resources…"
+                    aria-label="Search resources"
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setOffset(0);
+                    }}
+                  >
+                    <TextField.Slot>
+                      <Search size={16} />
+                    </TextField.Slot>
+                  </TextField.Root>
+                  <Select.Root
+                    value={kind || "__all"}
+                    onValueChange={(v) => {
+                      setKind(v === "__all" ? "" : v);
+                      setOffset(0);
+                    }}
+                  >
+                    <Select.Trigger aria-label="Resource type" />
+                    <Select.Content>
+                      <Select.Item value="__all">
+                        All resource types
+                      </Select.Item>
+                      {[
+                        "Node",
+                        "Namespace",
+                        ...kinds,
+                        "ReplicaSet",
+                        "Service",
+                        "Ingress",
+                        "EndpointSlice",
+                        "PodDisruptionBudget",
+                        "ResourceQuota",
+                        "LimitRange",
+                        "PersistentVolumeClaim",
+                        "PersistentVolume",
+                        "StorageClass",
+                        "VolumeAttachment",
+                        "NetworkPolicy",
+                        "CustomResourceDefinition",
+                      ].map((resourceKind) => (
+                        <Select.Item key={resourceKind} value={resourceKind}>
+                          {resourceKind}
+                        </Select.Item>
+                      ))}
+                    </Select.Content>
+                  </Select.Root>
+                  <TextField.Root
+                    placeholder="Exact status filter"
+                    aria-label="Status filter"
+                    value={statusFilter}
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value);
+                      setOffset(0);
+                    }}
+                  />
+                </div>
+                <ResourceTable rows={resources} select={setSelected} />
+                <div className="pagination">
+                  <span>
+                    {total} resources · page {Math.floor(offset / 50) + 1}
+                  </span>
+                  <Button
+                    variant="soft"
+                    disabled={offset === 0}
+                    onClick={() => setOffset(Math.max(0, offset - 50))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="soft"
+                    disabled={offset + 50 >= total}
+                    onClick={() => setOffset(offset + 50)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </article>
+            </section>
           )}
           {page === "Workloads" && (
             <JobHistory
@@ -459,7 +555,7 @@ function App({
               select={setSelected}
             />
           )}
-          {(page === "Workloads" || page === "Resource explorer") && (
+          {page === "Workloads" && (
             <article className="panel">
               <div className="toolbar">
                 <TextField.Root
@@ -484,32 +580,7 @@ function App({
                 >
                   <Select.Trigger aria-label="Resource type" />
                   <Select.Content>
-                    {page === "Resource explorer" && (
-                      <Select.Item value="__all">
-                        All resource types
-                      </Select.Item>
-                    )}
-                    {(page === "Workloads"
-                      ? kinds
-                      : [
-                          "Node",
-                          "Namespace",
-                          ...kinds,
-                          "ReplicaSet",
-                          "Service",
-                          "Ingress",
-                          "EndpointSlice",
-                          "PodDisruptionBudget",
-                          "ResourceQuota",
-                          "LimitRange",
-                          "PersistentVolumeClaim",
-                          "PersistentVolume",
-                          "StorageClass",
-                          "VolumeAttachment",
-                          "NetworkPolicy",
-                          "CustomResourceDefinition",
-                        ]
-                    ).map((k) => (
+                    {kinds.map((k) => (
                       <Select.Item key={k} value={k}>
                         {k}
                       </Select.Item>
