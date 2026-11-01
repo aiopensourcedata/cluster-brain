@@ -2,6 +2,7 @@ import React, { useEffect, useState, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Theme,
+  Tabs,
   Button,
   Badge,
   TextField,
@@ -299,6 +300,28 @@ function App({
             );
           })}
         </nav>
+        {!isMobile && (
+          <button
+            type="button"
+            className="sidebar-collapse-control"
+            aria-label={
+              sidebarCollapsed ? "Expand navigation" : "Collapse navigation"
+            }
+            aria-expanded={!sidebarCollapsed}
+            aria-controls="workspace-sidebar"
+            title={
+              sidebarCollapsed ? "Expand navigation" : "Collapse navigation"
+            }
+            onClick={toggleSidebar}
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen size={19} />
+            ) : (
+              <PanelLeftClose size={19} />
+            )}
+            <span className="sidebar-label">Collapse sidebar</span>
+          </button>
+        )}
         <div className="sidebar-bottom" title="Read-only access">
           <ShieldCheck size={19} />
           <div>
@@ -446,105 +469,122 @@ function App({
               className="resource-explorer-layout"
               aria-label="Cluster resource explorer"
             >
-              <div className="resource-explorer-tools">
-                <CRDBrowser token={token} />
-                <SelectorSimulator
-                  token={token}
-                  namespace={namespace}
-                  select={setSelected}
-                />
-              </div>
-              <article className="panel resource-results">
-                <div className="panel-heading">
-                  <div>
-                    <h2>Cluster resources</h2>
-                    <p>
-                      Search and inspect the synchronized Kubernetes inventory.
-                    </p>
-                  </div>
-                  <Badge color="gray">{total} resources</Badge>
-                </div>
-                <div className="toolbar resource-toolbar">
-                  <TextField.Root
-                    placeholder="Search resources…"
-                    aria-label="Search resources"
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setOffset(0);
-                    }}
-                  >
-                    <TextField.Slot>
-                      <Search size={16} />
-                    </TextField.Slot>
-                  </TextField.Root>
-                  <Select.Root
-                    value={kind || "__all"}
-                    onValueChange={(v) => {
-                      setKind(v === "__all" ? "" : v);
-                      setOffset(0);
-                    }}
-                  >
-                    <Select.Trigger aria-label="Resource type" />
-                    <Select.Content>
-                      <Select.Item value="__all">
-                        All resource types
-                      </Select.Item>
-                      {[
-                        "Node",
-                        "Namespace",
-                        ...kinds,
-                        "ReplicaSet",
-                        "Service",
-                        "Ingress",
-                        "EndpointSlice",
-                        "PodDisruptionBudget",
-                        "ResourceQuota",
-                        "LimitRange",
-                        "PersistentVolumeClaim",
-                        "PersistentVolume",
-                        "StorageClass",
-                        "VolumeAttachment",
-                        "NetworkPolicy",
-                        "CustomResourceDefinition",
-                      ].map((resourceKind) => (
-                        <Select.Item key={resourceKind} value={resourceKind}>
-                          {resourceKind}
-                        </Select.Item>
-                      ))}
-                    </Select.Content>
-                  </Select.Root>
-                  <TextField.Root
-                    placeholder="Exact status filter"
-                    aria-label="Status filter"
-                    value={statusFilter}
-                    onChange={(e) => {
-                      setStatusFilter(e.target.value);
-                      setOffset(0);
-                    }}
+              <Tabs.Root defaultValue="resources" className="explorer-tabs">
+                <Tabs.List aria-label="Resource explorer views">
+                  <Tabs.Trigger value="resources">Resources</Tabs.Trigger>
+                  <Tabs.Trigger value="custom">Custom resources</Tabs.Trigger>
+                  <Tabs.Trigger value="selectors">
+                    Selector preview
+                  </Tabs.Trigger>
+                </Tabs.List>
+                <Tabs.Content value="resources">
+                  <article className="panel resource-results">
+                    <div className="panel-heading">
+                      <div>
+                        <h2>Cluster resources</h2>
+                        <p>
+                          Search and inspect the synchronized Kubernetes
+                          inventory.
+                        </p>
+                      </div>
+                      <Badge color="gray">{total} resources</Badge>
+                    </div>
+                    <div className="toolbar resource-toolbar">
+                      <TextField.Root
+                        placeholder="Search resources…"
+                        aria-label="Search resources"
+                        value={search}
+                        onChange={(e) => {
+                          setSearch(e.target.value);
+                          setOffset(0);
+                        }}
+                      >
+                        <TextField.Slot>
+                          <Search size={16} />
+                        </TextField.Slot>
+                      </TextField.Root>
+                      <Select.Root
+                        value={kind || "__all"}
+                        onValueChange={(v) => {
+                          setKind(v === "__all" ? "" : v);
+                          setOffset(0);
+                        }}
+                      >
+                        <Select.Trigger aria-label="Resource type" />
+                        <Select.Content>
+                          <Select.Item value="__all">
+                            All resource types
+                          </Select.Item>
+                          {[
+                            "Node",
+                            "Namespace",
+                            ...kinds,
+                            "ReplicaSet",
+                            "Service",
+                            "Ingress",
+                            "EndpointSlice",
+                            "PodDisruptionBudget",
+                            "ResourceQuota",
+                            "LimitRange",
+                            "PersistentVolumeClaim",
+                            "PersistentVolume",
+                            "StorageClass",
+                            "VolumeAttachment",
+                            "NetworkPolicy",
+                            "CustomResourceDefinition",
+                          ].map((resourceKind) => (
+                            <Select.Item
+                              key={resourceKind}
+                              value={resourceKind}
+                            >
+                              {resourceKind}
+                            </Select.Item>
+                          ))}
+                        </Select.Content>
+                      </Select.Root>
+                      <TextField.Root
+                        placeholder="Exact status filter"
+                        aria-label="Status filter"
+                        value={statusFilter}
+                        onChange={(e) => {
+                          setStatusFilter(e.target.value);
+                          setOffset(0);
+                        }}
+                      />
+                    </div>
+                    <ResourceTable rows={resources} select={setSelected} />
+                    <div className="pagination">
+                      <span>
+                        {total} resources · page {Math.floor(offset / 50) + 1}
+                      </span>
+                      <Button
+                        variant="soft"
+                        disabled={offset === 0}
+                        onClick={() => setOffset(Math.max(0, offset - 50))}
+                      >
+                        Previous
+                      </Button>
+                      <Button
+                        variant="soft"
+                        disabled={offset + 50 >= total}
+                        onClick={() => setOffset(offset + 50)}
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  </article>
+                </Tabs.Content>
+                <Tabs.Content value="custom">
+                  <CRDBrowser token={token} />
+                </Tabs.Content>
+                <Tabs.Content value="selectors">
+                  <SelectorSimulator
+                    token={token}
+                    namespace={namespace}
+                    select={setSelected}
                   />
-                </div>
-                <ResourceTable rows={resources} select={setSelected} />
-                <div className="pagination">
-                  <span>
-                    {total} resources · page {Math.floor(offset / 50) + 1}
-                  </span>
-                  <Button
-                    variant="soft"
-                    disabled={offset === 0}
-                    onClick={() => setOffset(Math.max(0, offset - 50))}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    variant="soft"
-                    disabled={offset + 50 >= total}
-                    onClick={() => setOffset(offset + 50)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </article>
+                </Tabs.Content>
+              </Tabs.Root>
             </section>
           )}
           {page === "Workloads" && (

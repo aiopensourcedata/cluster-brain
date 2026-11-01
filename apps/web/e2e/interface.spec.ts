@@ -496,3 +496,47 @@ test("mobile drawer traps focus, dismisses with Escape and closes on navigation"
   await page.setViewportSize({ width: 320, height: 740 });
   await noHorizontalOverflow(page);
 });
+
+test("explorer tabs and sidebar control work on overview", async ({ page }) => {
+  await fixture(page);
+  await page.goto("/");
+  await signIn(page);
+  await page
+    .getByRole("button", { name: "Collapse navigation", exact: true })
+    .click();
+  await expect(page.locator(".app-shell")).toHaveClass(/sidebar-collapsed/);
+  await page
+    .getByRole("button", { name: "Expand navigation", exact: true })
+    .click();
+  await expect(page.locator(".app-shell")).not.toHaveClass(/sidebar-collapsed/);
+  await page
+    .getByRole("button", { name: "Resource explorer", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Cluster resources" }),
+  ).toBeVisible();
+  expect(
+    (await page.locator(".resource-results").boundingBox())!.width,
+  ).toBeGreaterThan(900);
+  await noHorizontalOverflow(page);
+  await page.screenshot({
+    path: "/tmp/cluster-brain-explorer-tabs.png",
+    fullPage: true,
+  });
+  await page
+    .getByRole("tab", { name: "Custom resources", exact: true })
+    .click();
+  await expect(page.locator(".resource-results")).not.toBeVisible();
+  await page
+    .getByRole("tab", { name: "Selector preview", exact: true })
+    .click();
+  await expect(page.locator(".selector-panel")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+      ),
+    )
+    .toBe(true);
+});
