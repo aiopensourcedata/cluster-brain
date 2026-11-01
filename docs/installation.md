@@ -1,4 +1,4 @@
-# Installation and upgrades
+# Installation
 
 Follow the root README for image build, an existing authentication Secret, and a private Helm installation. There are no external services or databases to provision. API groups used by the chart must be enabled; readiness requires every supported kind to complete initial synchronization. The installation watches all namespaces, so size memory limits for your cluster. Start with a disposable cluster and measure informer memory before deploying to a large cluster.
 
@@ -14,24 +14,29 @@ Use loopback `kubectl port-forward` for the first release. To share a deployment
 
 TLS Secret expiry findings are disabled by default because enabling them grants cluster-wide read access to Secret objects. Opt in with `--set features.tlsCertificateTracking=true` only after reviewing the [permission and data handling details](security/permissions.md). If cert-manager is installed, its Certificate status can be tracked separately with `--set features.certManagerCertificates=true`; this does not enable Secret reads.
 
-## Upgrades and token rotation
+## Image builds and token rotation
 
-```sh
-helm upgrade cluster-brain deploy/helm/cluster-brain \
-  -n cluster-brain --reset-then-reuse-values \
-  --set image.repository=YOUR_REGISTRY/cluster-brain --set image.tag=0.5.0 \
-  --wait --timeout 3m
-```
+Build from the current checkout with `make image`. Every invocation creates a new
+image tag containing the Git revision and build timestamp, and checks for current
+base images. Docker reuses unchanged build layers; changed source files are rebuilt.
+To use a known tag throughout the installation commands, set `CB_IMAGE_TAG` and
+pass `IMAGE_TAG` as shown in the [README](../README.md). Load that image into kind
+or push it to your registry, then pass the matching `image.repository` and
+`image.tag` to Helm. Building an image does not replace running Pods.
 
-Build and load/push the new image before upgrading. Version 0.5.0 adds direct GPT/DeepSeek providers and saved-snapshot diagnosis, alongside evidence capture, freshness checks, budgeted retrieval and structured answers. The separate scenario runner is built from source. Existing 0.4.0 and earlier images do not contain the new direct providers. Build the new image and change the deployed tag to replace the running Pods. `--reset-then-reuse-values` merges the new chart defaults with your saved release settings and explicit overrides; check `helm upgrade --help` if your Helm installation does not recognize this flag.
+The installation commands create a new Helm release. For an existing release,
+keep its authentication Secret and saved Helm values before deciding how to
+replace the deployment; do not rerun the fresh-install commands against it.
 
-Keep the same existing Secret to preserve access; chart upgrades never generate a new token. To rotate, replace the Secret's `token` data and run `kubectl -n cluster-brain rollout restart deployment/cluster-brain`; environment credentials change only after Pods restart. Existing sessions must reconnect with the new token. In-memory inventory is rebuilt after every restart. Helm rollback can restore manifests but cannot restore the old contents of an externally managed Secret.
+The chart uses your existing authentication Secret. To rotate access, replace the
+Secret's `token` data and run
+`kubectl -n cluster-brain rollout restart deployment/cluster-brain`;
+environment credentials change only after Pods restart. Existing sessions must
+reconnect with the new token. In-memory inventory and UI-only provider settings
+are rebuilt after every restart. Externally managed Secrets have their own lifecycle.
 
-The 0.5.0 image build and disconnected startup/authentication/shutdown checks
-passed for disabled AI, OpenAI and DeepSeek profiles using synthetic keys. Live
-GPT/DeepSeek inference and a live 0.5.0 cluster upgrade have not been tested.
-The earlier 0.4.0 image checks also passed. The deployed 0.4.0 image was subsequently observed with 1/1 ready replicas; full UI/provider regression checks were not repeated. For a short sequence
-with explicit kind context selection, see the [quick walkthrough](quick-start.md).
+For explicit kind context selection, see the [quick walkthrough](quick-start.md).
+Actual verification history is recorded in [testing](testing.md).
 
 ## Troubleshooting
 
@@ -47,7 +52,7 @@ Uninstall with `helm uninstall cluster-brain -n cluster-brain`. The externally m
 
 ## Optional resource metrics
 
-Install a compatible Metrics Server separately, then upgrade with `--set features.metrics=true`. This grants only `list` on `pods` and `nodes` in `metrics.k8s.io`; the default chart grants neither. For local development use `CB_METRICS_ENABLED=true`.
+Install a compatible Metrics Server separately, then set the Helm installation option `--set features.metrics=true`. This grants only `list` on `pods` and `nodes` in `metrics.k8s.io`; the default chart grants neither. For local development use `CB_METRICS_ENABLED=true`.
 
 The dashboard and resource details show current CPU (millicores), memory working set (MiB), sample timestamp/window, Pod requests/limits and Node allocatable resources. Missing configuration is shown as not set, not zero. Pod totals use Kubernetes' resource helpers, including init-container and Pod-level resource rules; mixed unlimited-container limits are not displayed as a finite Pod cap. Per-container usage/configuration is available in details. Requests describe configured specifications, not necessarily current allocations during an in-place resize.
 

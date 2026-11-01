@@ -13,7 +13,7 @@ go build -o bin/investigation ./cmd/investigation
 
 The API must also be built from this checkout and restarted. Earlier images,
 including the original 0.3.1 image, do not emit the required run metadata. This
-change does not publish a new container image or upgrade your installation.
+change does not publish a new container image or replace your running deployment.
 
 ## Capture a run
 

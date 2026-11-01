@@ -146,7 +146,7 @@ unreachable Kubernetes endpoint. All served the UI and health endpoint,
 reported version 0.5.0, denied unauthenticated API access, returned readiness 503,
 kept the provider key out of configuration responses, and shut down with exit 0.
 The direct-provider profiles selected their documented default model and fixed
-origin without making an inference request. No existing cluster was upgraded.
+origin without making an inference request. No existing cluster deployment was changed.
 Snapshot output-budget checks subsequently verified explicit 4096-token requests
 through controlled DeepSeek and Ollama SDKs, unchanged input fingerprints, early
 rejection of invalid limits, extra context reservation and the unchanged 16 KiB
@@ -170,7 +170,7 @@ data stayed unavailable/partial, AI was disabled and shutdown exited 0. Chart
 lint passed. A subsequent read-only check observed the deployed 0.4.0 image with
 1/1 ready replicas; it did not retest every UI or provider flow.
 
-Inventory, Helm installation/upgrades, RBAC, logs, and browser flows have been exercised on a single-node Kubernetes 1.34 kind cluster. Live inference was tested with Ollama 0.12.10 and `gemma3:1b` through a local backend; Pod inventory/log access was tested separately using the chart's ServiceAccount.
+Inventory, Helm deployment lifecycle, RBAC, logs, and browser flows have been exercised on a single-node Kubernetes 1.34 kind cluster. Live inference was tested with Ollama 0.12.10 and `gemma3:1b` through a local backend; Pod inventory/log access was tested separately using the chart's ServiceAccount.
 
 Related investigations are tested end-to-end through the HTTP/SSE boundary with a controlled provider and Kubernetes inventory, including consent, scope changes, identity checks, bounds and child evidence. Browser fixtures cover scope review, streaming and child-resource inspection.
 

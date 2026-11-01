@@ -1,3 +1,6 @@
+IMAGE_REPOSITORY ?= cluster-brain
+IMAGE_TAG ?= $(shell git rev-parse --short HEAD)-$(shell date -u +%Y%m%d%H%M%S)
+
 .PHONY: test build web image
 test:
 	go test -race ./...
@@ -8,4 +11,4 @@ build:
 web:
 	cd apps/web && npm ci && npm run build
 image:
-	docker build -t cluster-brain:0.5.0 .
+	docker build --pull -t $(IMAGE_REPOSITORY):$(IMAGE_TAG) .

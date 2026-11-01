@@ -79,13 +79,18 @@ the corresponding fixed origin. The existing API-disable policy still applies.
 
 ## Helm
 
-Default installation needs no model service. To enable bounded Pod logs, upgrade with `--set features.logs=true`. This adds only `get` on `pods/log`. The application never exposes following or exec; Kubernetes RBAC itself cannot distinguish the `follow` query parameter from other Pod log GET requests. Turning it off removes that permission on chart upgrade.
+These are alternative fresh-install examples. Build and load/push the current
+image first as described in the [README](../README.md), and retain its
+`CB_IMAGE_TAG` in the same shell. Use one example for a new release.
+
+Default installation needs no model service. To enable bounded Pod logs, set the Helm installation option `--set features.logs=true`. This adds only `get` on `pods/log`. The application never exposes following or exec; Kubernetes RBAC itself cannot distinguish the `follow` query parameter from other Pod log GET requests. Turning it off removes that permission when the Helm configuration is applied.
 
 For an Ollama service already deployed in namespace `ai`:
 
 ```sh
-helm upgrade --install cluster-brain deploy/helm/cluster-brain \
+helm install cluster-brain deploy/helm/cluster-brain \
   -n cluster-brain --set auth.existingSecret=cluster-brain-auth \
+  --set-string image.tag="$CB_IMAGE_TAG" \
   --set features.logs=true --set ai.enabled=true \
   --set ai.model=YOUR_INSTALLED_MODEL \
   --set ai.endpoint=http://ollama.ai.svc.cluster.local:11434 \
@@ -95,11 +100,12 @@ helm upgrade --install cluster-brain deploy/helm/cluster-brain \
 
 Do not use `127.0.0.1` to reach a model on the host from a Pod; loopback refers to the Pod itself. This chart does not install Ollama or configure its network access. If NetworkPolicy is enabled, add the needed DNS/model-service egress as well as Kubernetes API egress. If your proxy requires a credential, create an external Secret with key `api-key` and set `ai.credentialsSecret` to its name. Never inline the key in Helm values or command arguments. Changes to Secret-backed environment credentials require a rollout restart.
 
-For OpenRouter, create a Kubernetes Secret named `cluster-brain-openrouter` in the application namespace, with the key in its `api-key` field, using your secret manager. Then upgrade without placing the key in Helm values or shell history:
+For OpenRouter, create a Kubernetes Secret named `cluster-brain-openrouter` in the application namespace, with the key in its `api-key` field, using your secret manager. Install without placing the key in Helm values or shell history:
 
 ```sh
-helm upgrade --install cluster-brain deploy/helm/cluster-brain \
+helm install cluster-brain deploy/helm/cluster-brain \
   -n cluster-brain --set auth.existingSecret=cluster-brain-auth \
+  --set-string image.tag="$CB_IMAGE_TAG" \
   --set ai.provider=openrouter --set ai.enabled=true \
   --set ai.endpoint=https://openrouter.ai --set ai.model=openrouter/free \
   --set-string 'ai.allowedEndpoints[0]=https://openrouter.ai' \
@@ -113,8 +119,9 @@ For direct providers, use the same existing-Secret configuration. For example,
 with an existing `cluster-brain-openai` Secret containing the `api-key` field:
 
 ```sh
-helm upgrade --install cluster-brain deploy/helm/cluster-brain \
+helm install cluster-brain deploy/helm/cluster-brain \
   -n cluster-brain --set auth.existingSecret=cluster-brain-auth \
+  --set-string image.tag="$CB_IMAGE_TAG" \
   --set ai.provider=openai --set ai.enabled=true \
   --set ai.allowPaidModels=true --set ai.model=gpt-5.4-mini \
   --set-string 'ai.allowedEndpoints[0]=https://api.openai.com' \
@@ -125,7 +132,7 @@ helm upgrade --install cluster-brain deploy/helm/cluster-brain \
 For DeepSeek, use `ai.provider=deepseek`, `ai.model=deepseek-flash`,
 `https://api.deepseek.com` in the allowlist and your DeepSeek credentials Secret.
 The endpoint may be omitted to select the provider default. Build/load the new
-image before upgrading; existing Pods do not gain providers from a chart edit.
+image before installation; existing Pods do not gain providers from a chart edit.
 NetworkPolicy installations must permit DNS and the chosen external HTTPS API.
 
 ## Investigate a resource

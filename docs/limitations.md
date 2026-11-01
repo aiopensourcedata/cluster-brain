@@ -19,7 +19,7 @@ The dashboard supports inventory, deterministic health findings, topology, optio
 - Initial sync status does not establish current API reachability. Watch-error timestamps remain visible after reconnect. No watch-age SLO or resource-specific degraded readiness yet.
 - Graph capped at 500 nodes / 2000 edges; namespace selector capped to first 200 namespaces in UI, while API pagination can retrieve the remainder. Graph type filtering hides other kinds and their edges. No service traffic/traces. Missing referenced objects are not fetched to prove existence.
 - Snapshots are copied from the in-memory cache per request. This is suitable for an initial small cluster; large-cluster memory/performance and admission/API disablement behavior need measurement.
-- Images are built locally; no published registry image, signed release, SBOM, Helm repository or supported upgrade compatibility policy yet.
+- Images are built locally; no published registry image, signed release, SBOM, Helm repository or supported release compatibility policy yet.
 
 See [testing](testing.md) for coverage and tested environments.
 

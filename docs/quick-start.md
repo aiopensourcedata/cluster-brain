@@ -1,4 +1,4 @@
-# Update and run the next checks
+# Build, install and run checks
 
 ## 1. Get the latest code
 
@@ -9,60 +9,62 @@ git pull --ff-only
 ```
 
 Stop if this reports local changes or diverged history. Preserve your work before
-resolving it; do not reset the checkout blindly. Recent history was rewritten at
-the project's request, so an older checkout may need reconciliation.
+resolving it; do not reset the checkout blindly.
 
 ## 2. Build the current dashboard image
 
 ```sh
-docker build -t cluster-brain:0.5.0 .
+CB_IMAGE_TAG="$(git rev-parse --short HEAD)-$(date -u +%Y%m%d%H%M%S)"
+make image IMAGE_TAG="$CB_IMAGE_TAG"
 ```
 
-The README/chart now use 0.5.0. A 0.4.0 or earlier image does not acquire the new providers by changing
-its tag. Build from the updated checkout. No registry image is published.
+The build uses your current checkout, checks base images, and gives this build a
+unique tag. No registry image is published.
 
-## 3. Upgrade your existing kind installation
+## 3. Install in kind
 
-Find the cluster containing your Cluster Brain installation:
+Choose the cluster for your Cluster Brain installation:
 
 ```sh
 kind get clusters
 kubectl config get-contexts
 ```
 
-Replace `YOUR_CLUSTER` below with that kind cluster name. This upgrade is separate
+Replace `YOUR_CLUSTER` below with that kind cluster name. These commands create a
+new release using an existing authentication Secret. Create the namespace and
+Secret as shown in the [README](../README.md) first. If a release already exists,
+stop here and preserve its settings and Secret. The installation target is separate
 from the disposable incident-test cluster created later.
 
 ```sh
 CB_CLUSTER=YOUR_CLUSTER
 CB_CONTEXT="kind-$CB_CLUSTER"
 
-kubectl --context "$CB_CONTEXT" get deployment cluster-brain -n cluster-brain
-kind load docker-image cluster-brain:0.5.0 --name "$CB_CLUSTER"
-helm upgrade cluster-brain deploy/helm/cluster-brain \
+kind load docker-image "cluster-brain:$CB_IMAGE_TAG" --name "$CB_CLUSTER"
+helm install cluster-brain deploy/helm/cluster-brain \
   --kube-context "$CB_CONTEXT" -n cluster-brain \
-  --reset-then-reuse-values --set image.tag=0.5.0 \
+  --set auth.existingSecret=cluster-brain-auth \
+  --set-string image.tag="$CB_IMAGE_TAG" \
   --wait --timeout 3m
 kubectl --context "$CB_CONTEXT" -n cluster-brain \
   get deployment cluster-brain -o jsonpath='{.spec.template.spec.containers[0].image}'
 ```
 
-The final command should show `cluster-brain:0.5.0` unless you use a custom
-repository. For custom release/namespace names, substitute them consistently.
+The final command should show `cluster-brain:$CB_IMAGE_TAG` with the build tag
+expanded, unless you use a custom repository. For custom release/namespace names, substitute them consistently.
 For registry-backed installations, push your built image and use the matching
 repository/tag as described in [installation](installation.md).
 
-## 4. Open the updated UI
+## 4. Open the UI
 
-Stop the old port-forward with Ctrl-C, then start a new one:
+Start a port-forward:
 
 ```sh
 kubectl --context "$CB_CONTEXT" -n cluster-brain \
   port-forward service/cluster-brain 8081:80
 ```
 
-Open **http://127.0.0.1:8081** with your existing operator token. The assistant now
-has a **Structured answer** option. Provider settings saved only in the UI are
+Open **http://127.0.0.1:8081** with your operator token. The assistant has a **Structured answer** option. Provider settings saved only in the UI are
 in memory: reconfigure them after restart. Environment/Secret-backed defaults
 continue to apply. Host port 8080 is not used by these dashboard instructions.
 
@@ -122,12 +124,12 @@ When finished with the dedicated test cluster:
 kind delete cluster --name cluster-brain-scenarios
 ```
 
-Delete only that test cluster. The dashboard upgrade and the incident checks have
+Delete only that test cluster. The dashboard installation and the incident checks have
 separate cluster targets.
 
-## 8. Use GPT or DeepSeek
+## 7. Use GPT or DeepSeek
 
-Build/load the 0.5.0 image and upgrade as above. In Settings select **OpenAI (GPT)**
+Build and install from your current checkout as above. In Settings select **OpenAI (GPT)**
 or **DeepSeek**, enter your API key, check **Allow paid inference**, enable AI and
 save. Use your provider's model catalog to check access. Approve evidence sharing
 for each investigation; provider billing and privacy terms apply. If your saved
