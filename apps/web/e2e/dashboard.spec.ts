@@ -41,6 +41,7 @@ test("installed dashboard displays real evidence without AI", async ({
     .click();
   await expect(page.getByText("AI disabled", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("tab", { name: "Installation", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Inventory synchronization" }),
   ).toBeVisible();
@@ -62,6 +63,9 @@ test("installed dashboard displays real evidence without AI", async ({
     fullPage: true,
   });
   expect(errors).toEqual([]);
+  await page
+    .getByRole("button", { name: "Open navigation", exact: true })
+    .click();
   await page.getByRole("button", { name: "Disconnect" }).click();
   await expect(
     page.getByRole("heading", { name: "Cluster Brain" }),

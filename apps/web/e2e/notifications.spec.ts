@@ -107,9 +107,8 @@ test("notification credentials, filters, consent, tests and removal", async ({
   await page.getByLabel("Operator access token").fill("test-operator-token");
   await page.getByRole("button", { name: "Connect to cluster" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  const panel = page.locator("article").filter({
-    has: page.getByRole("heading", { name: "Notifications", exact: true }),
-  });
+  await page.getByRole("tab", { name: "Notifications", exact: true }).click();
+  const panel = page.locator(".notification-settings");
   await expect(
     panel.getByRole("button", { name: "Test Telegram" }),
   ).toBeDisabled();
@@ -125,6 +124,7 @@ test("notification credentials, filters, consent, tests and removal", async ({
     .fill(
       "https://example.environment.api.powerplatform.com/workflows/id/invoke?sig=private-test",
     );
+  await panel.getByText("Delivery preferences", { exact: true }).click();
   await panel.getByLabel("Namespace filters").fill("app, monitoring");
   await panel.getByLabel("Repeat interval (minutes)").fill("30");
   await panel
@@ -152,6 +152,13 @@ test("notification credentials, filters, consent, tests and removal", async ({
   await panel.getByRole("button", { name: "Test Teams" }).click();
   await expect(panel.getByRole("alert")).toHaveText("Delivery is rate limited");
   await panel.getByLabel("Send to Teams").uncheck();
+  await panel
+    .locator(".channel-card")
+    .filter({
+      has: page.getByRole("heading", { name: "Microsoft Teams", exact: true }),
+    })
+    .getByText("Manage saved connection")
+    .click();
   await panel.getByLabel("Remove stored Teams webhook on save").check();
   await panel.getByRole("button", { name: "Save notifications" }).click();
   await expect(panel.getByRole("status")).toContainText(

@@ -21,6 +21,10 @@ import {
   ShieldCheck,
   TriangleAlert,
   Radio,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Menu,
+  X,
 } from "lucide-react";
 import {
   request,
@@ -39,6 +43,7 @@ const Topology = lazy(() =>
 );
 import { OverviewPage } from "./components/Overview";
 import { ResourceDetails } from "./components/ResourceDetails";
+import { useSidebar } from "./components/useSidebar";
 import { SettingsPage } from "./components/Settings";
 import {
   ThemeToggle,
@@ -76,6 +81,13 @@ function App({
   appearance: Appearance;
   onToggle: () => void;
 }) {
+  const {
+    sidebarCollapsed,
+    isMobile,
+    mobileNavOpen,
+    setMobileNavOpen,
+    toggleSidebar,
+  } = useSidebar();
   const [token, setToken] = useState(""),
     [loginMessage, setLoginMessage] = useState(""),
     [page, setPage] = useState<Page>("Overview"),
@@ -164,6 +176,7 @@ function App({
     };
   }, [token, page, namespace, kind, search, statusFilter, offset]);
   function navigate(p: Page) {
+    setMobileNavOpen(false);
     setPage(p);
     setOffset(0);
     setSearch("");
@@ -171,6 +184,7 @@ function App({
     setStatusFilter("");
   }
   function disconnect(message = "") {
+    setMobileNavOpen(false);
     setToken("");
     setStatus(undefined);
     setOverview(undefined);
@@ -199,57 +213,141 @@ function App({
       />
     );
   return (
-    <div className="app-shell">
-      <aside>
-        <a href="#" className="brand" onClick={(e) => e.preventDefault()}>
-          <span className="brand-mark">
-            <BrainCircuit size={23} />
-          </span>
-          cluster<span>brain</span>
-        </a>
-        <div className="cluster-label">
+    <div
+      className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${mobileNavOpen ? "mobile-nav-open" : ""}`}
+    >
+      {isMobile && mobileNavOpen && (
+        <button
+          type="button"
+          className="sidebar-backdrop"
+          aria-label="Close navigation backdrop"
+          tabIndex={-1}
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
+      <aside
+        id="workspace-sidebar"
+        aria-label="Workspace navigation"
+        role={isMobile ? "dialog" : undefined}
+        aria-modal={isMobile && mobileNavOpen ? true : undefined}
+        aria-hidden={isMobile && !mobileNavOpen ? true : undefined}
+        inert={isMobile && !mobileNavOpen}
+      >
+        <div className="sidebar-brand-row">
+          <a
+            href="#"
+            className="brand"
+            aria-label="Cluster Brain home"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate("Overview");
+            }}
+          >
+            <span className="brand-mark">
+              <BrainCircuit size={23} />
+            </span>
+            <span className="brand-name">
+              cluster<span>brain</span>
+            </span>
+          </a>
+          <button
+            type="button"
+            className="sidebar-mobile-close"
+            aria-label="Close navigation"
+            onClick={() => setMobileNavOpen(false)}
+          >
+            <X size={19} />
+          </button>
+        </div>
+        <div
+          className="cluster-label"
+          title={
+            error
+              ? "Connection issue"
+              : status?.synced
+                ? "Inventory synchronized"
+                : "Connecting inventory"
+          }
+        >
           <span
             className={`state-dot ${error || !status?.synced ? "state-pending" : "state-ready"}`}
           />{" "}
-          {error
-            ? "Connection issue"
-            : status?.synced
-              ? "Inventory synchronized"
-              : "Connecting inventory"}{" "}
+          <span className="sidebar-label">
+            {error
+              ? "Connection issue"
+              : status?.synced
+                ? "Inventory synchronized"
+                : "Connecting inventory"}
+          </span>
         </div>
         <div className="nav-label">WORKSPACE</div>
-        <nav>
+        <nav id="workspace-navigation" aria-label="Main navigation">
           {pages.map((p, i) => {
             const Icon = icons[i];
             return (
               <button
                 key={p}
+                aria-label={p}
+                title={sidebarCollapsed && !isMobile ? p : undefined}
                 className={page === p ? "active" : ""}
                 aria-current={page === p ? "page" : undefined}
                 onClick={() => navigate(p)}
               >
                 <Icon size={19} />
-                {p}
+                <span className="sidebar-label">{p}</span>
               </button>
             );
           })}
         </nav>
-        <div className="sidebar-bottom">
+        <div className="sidebar-bottom" title="Read-only access">
           <ShieldCheck size={19} />
           <div>
             <b>Read-only access</b>
             <small>Kubernetes inventory and diagnostics</small>
           </div>
         </div>
-        <button className="signout" onClick={() => disconnect()}>
-          <LogOut size={16} /> Disconnect
+        <button
+          className="signout"
+          aria-label="Disconnect"
+          title={sidebarCollapsed ? "Disconnect" : undefined}
+          onClick={() => disconnect()}
+        >
+          <LogOut size={16} /> <span className="sidebar-label">Disconnect</span>
         </button>
       </aside>
-      <main>
+      <main inert={isMobile && mobileNavOpen}>
         <header>
-          <span>
-            Workspace <ChevronRight size={14} /> <b>{page}</b>
-          </span>
+          <div className="workspace-breadcrumb">
+            <button
+              type="button"
+              id="sidebar-toggle"
+              className="sidebar-toggle"
+              aria-label={
+                isMobile
+                  ? "Open navigation"
+                  : sidebarCollapsed
+                    ? "Expand sidebar"
+                    : "Collapse sidebar"
+              }
+              aria-expanded={isMobile ? mobileNavOpen : !sidebarCollapsed}
+              aria-controls="workspace-sidebar"
+              onClick={toggleSidebar}
+            >
+              {isMobile ? (
+                <Menu size={19} />
+              ) : sidebarCollapsed ? (
+                <PanelLeftOpen size={19} />
+              ) : (
+                <PanelLeftClose size={19} />
+              )}
+            </button>
+            <span>
+              <span className="workspace-parent">
+                Workspace <ChevronRight size={14} />
+              </span>{" "}
+              <b>{page}</b>
+            </span>
+          </div>
           <div>
             <span className="updated-at">
               <span className={`live-dot ${error ? "state-pending" : ""}`} />
@@ -263,7 +361,9 @@ function App({
             <ThemeToggle appearance={appearance} onToggle={onToggle} />
           </div>
         </header>
-        <section className="content">
+        <section
+          className={`content ${page === "Settings" ? "settings-content" : ""}`}
+        >
           <div className="page-heading">
             <div>
               <h1>{page === "Overview" ? "Cluster overview" : page}</h1>
@@ -278,29 +378,31 @@ function App({
                         ? "Resource summaries with sensitive fields excluded."
                         : page === "AI assistant"
                           ? "Investigate a selected resource with bounded tools and inspectable evidence."
-                          : "Installation capabilities and security boundaries."}
+                          : "Your connections, notification channels, and workspace configuration."}
               </p>
             </div>
-            <Select.Root
-              value={namespace || "__all"}
-              onValueChange={(v) => {
-                setNamespace(v === "__all" ? "" : v);
-                setOffset(0);
-              }}
-            >
-              <Select.Trigger
-                aria-label="Namespace"
-                placeholder="All namespaces"
-              />
-              <Select.Content>
-                <Select.Item value="__all">All namespaces</Select.Item>
-                {namespaces.map((n) => (
-                  <Select.Item key={n} value={n}>
-                    {n}
-                  </Select.Item>
-                ))}
-              </Select.Content>
-            </Select.Root>
+            {page !== "Settings" && (
+              <Select.Root
+                value={namespace || "__all"}
+                onValueChange={(v) => {
+                  setNamespace(v === "__all" ? "" : v);
+                  setOffset(0);
+                }}
+              >
+                <Select.Trigger
+                  aria-label="Namespace"
+                  placeholder="All namespaces"
+                />
+                <Select.Content>
+                  <Select.Item value="__all">All namespaces</Select.Item>
+                  {namespaces.map((n) => (
+                    <Select.Item key={n} value={n}>
+                      {n}
+                    </Select.Item>
+                  ))}
+                </Select.Content>
+              </Select.Root>
+            )}
           </div>
           {error && (
             <div className="alert" role="alert">

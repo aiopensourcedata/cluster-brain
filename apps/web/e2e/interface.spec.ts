@@ -175,6 +175,22 @@ async function fixture(page: Page) {
         allowPaidModels: false,
         notice: "",
       };
+    if (path.endsWith("/notifications/config"))
+      json = {
+        enabled: false,
+        shareMetadata: false,
+        telegramEnabled: false,
+        teamsEnabled: false,
+        chatId: "",
+        minimumSeverity: "critical",
+        namespaces: [],
+        repeatMinutes: 60,
+        telegramConfigured: false,
+        teamsConfigured: false,
+        telegramDelivery: { status: "" },
+        teamsDelivery: { status: "" },
+        notice: "",
+      };
     await route.fulfill({ json });
   });
 }
@@ -304,6 +320,9 @@ test("mobile layouts contain long content and keep theme controls reachable", as
     path: "/tmp/cluster-brain-overview-mobile.png",
     fullPage: true,
   });
+  await page
+    .getByRole("button", { name: "Open navigation", exact: true })
+    .click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(
     page.getByLabel("OpenRouter API key", { exact: true }),
@@ -320,7 +339,7 @@ test("mobile layouts contain long content and keep theme controls reachable", as
   await page.setViewportSize({ width: 320, height: 740 });
   await noHorizontalOverflow(page);
 });
-test("system dark preference and blocked storage still allow switching themes", async ({
+test("blocked storage still allows theme switching and sidebar navigation", async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
@@ -331,8 +350,149 @@ test("system dark preference and blocked storage still allow switching themes", 
       },
     });
   });
+  await fixture(page);
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "Switch to light mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await signIn(page);
+  await page
+    .getByRole("button", { name: "Collapse sidebar", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Expand sidebar", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(
+    page.getByRole("tab", { name: "AI providers", exact: true }),
+  ).toBeVisible();
+});
+
+test("sidebar collapses, preserves its preference and keeps navigation accessible", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.goto("/");
+  await signIn(page);
+  const sidebar = page.locator("#workspace-sidebar");
+  await page
+    .getByRole("button", { name: "Collapse sidebar", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Expand sidebar", exact: true }),
+  ).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(async () => (await sidebar.boundingBox())?.width).toBe(76);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(
+    page.getByRole("tab", { name: "AI providers", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await page.screenshot({
+    path: "/tmp/cb-settings-collapsed-light.png",
+    fullPage: true,
+    animations: "disabled",
+  });
+  await page.reload();
+  await signIn(page);
+  await expect.poll(async () => (await sidebar.boundingBox())?.width).toBe(76);
+  await page
+    .getByRole("button", { name: "Expand sidebar", exact: true })
+    .click();
+  await expect.poll(async () => (await sidebar.boundingBox())?.width).toBe(248);
+  await noHorizontalOverflow(page);
+});
+
+test("notification setup is progressive and preserves unsaved input across settings tabs", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await fixture(page);
+  await page.goto("/");
+  await signIn(page);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("tab", { name: "Notifications", exact: true }).click();
+  await expect(
+    page.getByLabel("Telegram bot token", { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel("Namespace filters")).toBeHidden();
+  await page.screenshot({
+    path: "/tmp/cb-notifications-clean-light.png",
+    fullPage: true,
+    animations: "disabled",
+  });
+  await page
+    .getByRole("switch", { name: "Send to Telegram", exact: true })
+    .check();
+  await page
+    .getByLabel("Telegram bot token", { exact: true })
+    .fill("private-draft-canary");
+  await page.getByRole("tab", { name: "Installation", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Inventory synchronization" }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Notifications", exact: true }).click();
+  await expect(
+    page.getByLabel("Telegram bot token", { exact: true }),
+  ).toHaveValue("private-draft-canary");
+  await expect(
+    page.getByRole("button", { name: "Test Telegram", exact: true }),
+  ).toBeDisabled();
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
+    "private-draft-canary",
+  );
+  await page.getByLabel("Telegram bot token", { exact: true }).fill("");
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await page.screenshot({
+    path: "/tmp/cb-notifications-expanded-dark.png",
+    fullPage: true,
+    animations: "disabled",
+  });
+  await noHorizontalOverflow(page);
+});
+
+test("mobile drawer traps focus, dismisses with Escape and closes on navigation", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page);
+  await page.goto("/");
+  await signIn(page);
+  await expect(
+    page.getByRole("navigation", { name: "Main navigation" }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Open navigation", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Workspace navigation" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Cluster Brain home" }),
+  ).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(
+    page.getByRole("button", { name: "Disconnect", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Open navigation", exact: true }),
+  ).toBeFocused();
+  await page
+    .getByRole("button", { name: "Open navigation", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Workspace navigation" }),
+  ).toHaveCount(0);
+  await page.getByRole("tab", { name: "Notifications", exact: true }).click();
+  await page
+    .getByRole("switch", { name: "Send to Telegram", exact: true })
+    .check();
+  await noHorizontalOverflow(page);
+  await page.screenshot({
+    path: "/tmp/cb-notifications-mobile.png",
+    fullPage: true,
+    animations: "disabled",
+  });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await noHorizontalOverflow(page);
 });

@@ -9,7 +9,7 @@ A self-hosted Kubernetes dashboard with resource inventory, health findings, opt
 - Receive opt-in health-finding notifications through Telegram or Microsoft Teams Workflows.
 - Capture investigations with the CLI and inspect evidence age, identity changes, and citation references offline.
 
-Light and dark themes follow your initial system preference and can be changed from the header. Tokens are verified before the workspace opens.
+Light and dark themes follow your initial system preference and can be changed from the header. Tokens are verified before the workspace opens. The sidebar collapses to an icon rail on desktop and opens as a drawer on mobile. Settings groups AI providers, notifications and installation details into separate tabs.
 
 Kubernetes access is read-only. AI, logs and notifications are disabled by default. The dashboard needs neither a model provider nor a database.
 
