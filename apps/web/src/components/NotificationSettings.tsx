@@ -16,6 +16,8 @@ type Settings = {
   teamsEnabled: boolean;
   slackEnabled: boolean;
   discordEnabled: boolean;
+  customEnabled: boolean;
+  signalEnabled: boolean;
   chatId: string;
   minimumSeverity: string;
   namespaces: string[];
@@ -27,6 +29,10 @@ type Config = Settings & {
   teamsConfigured: boolean;
   slackConfigured: boolean;
   discordConfigured: boolean;
+  customConfigured: boolean;
+  signalConfigured: boolean;
+  customDelivery: Delivery;
+  signalDelivery: Delivery;
   slackDelivery: Delivery;
   discordDelivery: Delivery;
   telegramDelivery: Delivery;
@@ -40,6 +46,8 @@ const defaults: Settings = {
   teamsEnabled: false,
   slackEnabled: false,
   discordEnabled: false,
+  customEnabled: false,
+  signalEnabled: false,
   chatId: "",
   minimumSeverity: "critical",
   namespaces: [],
@@ -54,11 +62,18 @@ export function NotificationSettings({ token }: { token: string }) {
   const [extraWebhooks, setExtraWebhooks] = useState({
     slack: "",
     discord: "",
+    custom: "",
+    signal: "",
   });
   const [clearExtra, setClearExtra] = useState({
     slack: false,
     discord: false,
+    custom: false,
+    signal: false,
   });
+  const [extraTokens, setExtraTokens] = useState({ custom: "", signal: "" });
+  const [signalNumber, setSignalNumber] = useState("");
+  const [signalRecipients, setSignalRecipients] = useState("");
   const [clearTelegram, setClearTelegram] = useState(false);
   const [clearTeams, setClearTeams] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -76,6 +91,8 @@ export function NotificationSettings({ token }: { token: string }) {
           teamsEnabled: cfg.teamsEnabled ?? false,
           slackEnabled: cfg.slackEnabled ?? false,
           discordEnabled: cfg.discordEnabled ?? false,
+          customEnabled: cfg.customEnabled ?? false,
+          signalEnabled: cfg.signalEnabled ?? false,
           chatId: cfg.chatId ?? "",
           minimumSeverity: cfg.minimumSeverity ?? "critical",
           namespaces: cfg.namespaces ?? [],
@@ -92,7 +109,7 @@ export function NotificationSettings({ token }: { token: string }) {
     setDraft((current) => ({ ...current, [key]: value }));
   }
   async function action(
-    channel?: "telegram" | "teams" | "slack" | "discord",
+    channel?: "telegram" | "teams" | "slack" | "discord" | "custom" | "signal",
     refresh = false,
   ) {
     setBusy(true);
@@ -120,13 +137,32 @@ export function NotificationSettings({ token }: { token: string }) {
           teamsWebhook: webhook,
           slackWebhook: extraWebhooks.slack,
           discordWebhook: extraWebhooks.discord,
+          customWebhook: extraWebhooks.custom,
+          customToken: extraTokens.custom,
+          clearCustom: clearExtra.custom,
+          signalWebhook: extraWebhooks.signal,
+          signalToken: extraTokens.signal,
+          clearSignal: clearExtra.signal,
+          signalNumber,
+          signalRecipients: signalRecipients
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean),
           clearSlack: clearExtra.slack,
           clearDiscord: clearExtra.discord,
           clearTelegram,
           clearTeams,
         });
-        setExtraWebhooks({ slack: "", discord: "" });
-        setClearExtra({ slack: false, discord: false });
+        setExtraWebhooks({ slack: "", discord: "", custom: "", signal: "" });
+        setClearExtra({
+          slack: false,
+          discord: false,
+          custom: false,
+          signal: false,
+        });
+        setExtraTokens({ custom: "", signal: "" });
+        setSignalNumber("");
+        setSignalRecipients("");
         setBotToken("");
         setWebhook("");
         setClearTelegram(false);
@@ -153,7 +189,10 @@ export function NotificationSettings({ token }: { token: string }) {
     .filter(Boolean);
   const dirty =
     !!config &&
-    (Object.values(extraWebhooks).some(Boolean) ||
+    (signalNumber !== "" ||
+      signalRecipients !== "" ||
+      Object.values(extraTokens).some(Boolean) ||
+      Object.values(extraWebhooks).some(Boolean) ||
       Object.values(clearExtra).some(Boolean) ||
       botToken !== "" ||
       webhook !== "" ||
@@ -234,8 +273,18 @@ export function NotificationSettings({ token }: { token: string }) {
             onEnabledChange={(v) => update("telegramEnabled", v)}
             onClearChange={(v) => {
               setClearTelegram(v);
-              setExtraWebhooks({ slack: "", discord: "" });
-              setClearExtra({ slack: false, discord: false });
+              setExtraWebhooks({
+                slack: "",
+                discord: "",
+                custom: "",
+                signal: "",
+              });
+              setClearExtra({
+                slack: false,
+                discord: false,
+                custom: false,
+                signal: false,
+              });
               setBotToken("");
               if (v)
                 setDraft((current) => ({
@@ -245,7 +294,9 @@ export function NotificationSettings({ token }: { token: string }) {
                     current.enabled &&
                     (current.teamsEnabled ||
                       current.slackEnabled ||
-                      current.discordEnabled),
+                      current.discordEnabled ||
+                      current.customEnabled ||
+                      current.signalEnabled),
                 }));
             }}
             onTest={() => void action("telegram")}
@@ -314,7 +365,9 @@ export function NotificationSettings({ token }: { token: string }) {
                     current.enabled &&
                     (current.telegramEnabled ||
                       current.slackEnabled ||
-                      current.discordEnabled),
+                      current.discordEnabled ||
+                      current.customEnabled ||
+                      current.signalEnabled),
                 }));
             }}
             onTest={() => void action("teams")}
@@ -356,83 +409,161 @@ export function NotificationSettings({ token }: { token: string }) {
               </div>
             )}
           </NotificationChannelCard>
-          {(["slack", "discord"] as const).map((channel) => {
-            const label = channel === "slack" ? "Slack" : "Discord";
-            return (
-              <NotificationChannelCard
-                key={channel}
-                channel={channel}
-                enabled={draft[`${channel}Enabled`]}
-                configured={!!config?.[`${channel}Configured`]}
-                editable={editable}
-                clearing={clearExtra[channel]}
-                testEnabled={
-                  editable &&
-                  !dirty &&
-                  !!config?.enabled &&
-                  !!config?.[`${channel}Enabled`]
-                }
-                deliveryStatus={deliveryLabel(config?.[`${channel}Delivery`])}
-                onEnabledChange={(v) => update(`${channel}Enabled`, v)}
-                onClearChange={(v) => {
-                  setClearExtra((old) => ({ ...old, [channel]: v }));
-                  setExtraWebhooks((old) => ({ ...old, [channel]: "" }));
-                  if (v)
-                    setDraft((old) => {
-                      const next = { ...old, [`${channel}Enabled`]: false };
-                      return {
-                        ...next,
-                        enabled:
-                          next.enabled &&
-                          (next.telegramEnabled ||
-                            next.teamsEnabled ||
-                            next.slackEnabled ||
-                            next.discordEnabled),
-                      };
-                    });
-                }}
-                onTest={() => void action(channel)}
-              >
-                {draft[`${channel}Enabled`] && (
-                  <div className="channel-fields">
-                    <div className="form-field">
-                      <label htmlFor={`${channel}-webhook`}>
-                        {label} webhook URL
-                      </label>
-                      <TextField.Root
-                        id={`${channel}-webhook`}
-                        type="password"
-                        autoComplete="new-password"
-                        value={extraWebhooks[channel]}
-                        disabled={!editable || clearExtra[channel]}
-                        placeholder={
-                          config?.[`${channel}Configured`]
-                            ? "Saved securely · leave blank to keep"
-                            : "Paste your incoming webhook URL"
-                        }
-                        onChange={(e) =>
-                          setExtraWebhooks((old) => ({
-                            ...old,
-                            [channel]: e.target.value,
-                          }))
-                        }
-                      />
+          {(["slack", "discord", "custom", "signal"] as const).map(
+            (channel) => {
+              const label = {
+                slack: "Slack",
+                discord: "Discord",
+                custom: "Custom webhook",
+                signal: "Signal",
+              }[channel];
+              return (
+                <NotificationChannelCard
+                  key={channel}
+                  channel={channel}
+                  enabled={draft[`${channel}Enabled`]}
+                  configured={!!config?.[`${channel}Configured`]}
+                  editable={editable}
+                  clearing={clearExtra[channel]}
+                  testEnabled={
+                    editable &&
+                    !dirty &&
+                    !!config?.enabled &&
+                    !!config?.[`${channel}Enabled`]
+                  }
+                  deliveryStatus={deliveryLabel(config?.[`${channel}Delivery`])}
+                  onEnabledChange={(v) => update(`${channel}Enabled`, v)}
+                  onClearChange={(v) => {
+                    setClearExtra((old) => ({ ...old, [channel]: v }));
+                    setExtraWebhooks((old) => ({ ...old, [channel]: "" }));
+                    if (v && (channel === "custom" || channel === "signal"))
+                      setExtraTokens((old) => ({ ...old, [channel]: "" }));
+                    if (v && channel === "signal") {
+                      setSignalNumber("");
+                      setSignalRecipients("");
+                    }
+                    if (v)
+                      setDraft((old) => {
+                        const next = { ...old, [`${channel}Enabled`]: false };
+                        return {
+                          ...next,
+                          enabled:
+                            next.enabled &&
+                            (next.telegramEnabled ||
+                              next.teamsEnabled ||
+                              next.slackEnabled ||
+                              next.discordEnabled ||
+                              next.customEnabled ||
+                              next.signalEnabled),
+                        };
+                      });
+                  }}
+                  onTest={() => void action(channel)}
+                >
+                  {draft[`${channel}Enabled`] && (
+                    <div className="channel-fields">
+                      <div className="form-field">
+                        <label htmlFor={`${channel}-webhook`}>
+                          {channel === "signal"
+                            ? "Signal bridge send endpoint"
+                            : channel === "custom"
+                              ? "Custom webhook URL"
+                              : `${label} webhook URL`}
+                        </label>
+                        <TextField.Root
+                          id={`${channel}-webhook`}
+                          type="password"
+                          autoComplete="new-password"
+                          value={extraWebhooks[channel]}
+                          disabled={!editable || clearExtra[channel]}
+                          placeholder={
+                            config?.[`${channel}Configured`]
+                              ? "Saved securely · leave blank to keep"
+                              : "Paste your incoming webhook URL"
+                          }
+                          onChange={(e) =>
+                            setExtraWebhooks((old) => ({
+                              ...old,
+                              [channel]: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      {(channel === "custom" || channel === "signal") && (
+                        <>
+                          <div className="form-field">
+                            <label htmlFor={`${channel}-token`}>
+                              {label} bearer token (optional)
+                            </label>
+                            <TextField.Root
+                              id={`${channel}-token`}
+                              type="password"
+                              autoComplete="new-password"
+                              value={extraTokens[channel]}
+                              disabled={!editable || clearExtra[channel]}
+                              placeholder="Leave blank to keep saved token"
+                              onChange={(e) =>
+                                setExtraTokens((old) => ({
+                                  ...old,
+                                  [channel]: e.target.value,
+                                }))
+                              }
+                            />
+                          </div>
+                          {channel === "signal" && (
+                            <>
+                              <div className="form-field">
+                                <label htmlFor="signal-number">
+                                  Signal sender number
+                                </label>
+                                <TextField.Root
+                                  id="signal-number"
+                                  value={signalNumber}
+                                  disabled={!editable || clearExtra.signal}
+                                  placeholder="+441234567890 · blank keeps saved number"
+                                  onChange={(e) =>
+                                    setSignalNumber(e.target.value)
+                                  }
+                                />
+                              </div>
+                              <div className="form-field">
+                                <label htmlFor="signal-recipients">
+                                  Signal recipients
+                                </label>
+                                <TextField.Root
+                                  id="signal-recipients"
+                                  value={signalRecipients}
+                                  disabled={!editable || clearExtra.signal}
+                                  placeholder="Phone numbers or group IDs, comma separated"
+                                  onChange={(e) =>
+                                    setSignalRecipients(e.target.value)
+                                  }
+                                />
+                              </div>
+                            </>
+                          )}
+                        </>
+                      )}
+                      <details className="channel-help">
+                        <summary>
+                          How do I connect {label}? <ChevronDown size={14} />
+                        </summary>
+                        <p>
+                          {channel === "custom"
+                            ? "Receives POST JSON with schemaVersion, source, and message. Use HTTPS; private destinations require deployment allowances. Clear the saved connection to remove an existing bearer token."
+                            : channel === "signal"
+                              ? "Connect a separately managed signal-cli-rest-api bridge. Enter its full /v2/send endpoint, registered or linked sender number, and up to ten recipients. Private bridge origins and network ranges must be allowed in deployment settings. Blank fields preserve saved values."
+                              : channel === "slack"
+                                ? "Create a Slack app, enable Incoming Webhooks, and add a webhook to your workspace channel. Paste its hooks.slack.com URL here."
+                                : "In your Discord server's channel settings, open Integrations → Webhooks. Create a webhook and copy its discord.com URL here."}
+                        </p>
+                      </details>
                     </div>
-                    <details className="channel-help">
-                      <summary>
-                        How do I connect {label}? <ChevronDown size={14} />
-                      </summary>
-                      <p>
-                        {channel === "slack"
-                          ? "Create a Slack app, enable Incoming Webhooks, and add a webhook to your workspace channel. Paste its hooks.slack.com URL here."
-                          : "In your Discord server's channel settings, open Integrations → Webhooks. Create a webhook and copy its discord.com URL here."}
-                      </p>
-                    </details>
-                  </div>
-                )}
-              </NotificationChannelCard>
-            );
-          })}
+                  )}
+                </NotificationChannelCard>
+              );
+            },
+          )}
         </div>
         <details className="panel delivery-preferences">
           <summary>
@@ -541,7 +672,16 @@ export function NotificationSettings({ token }: { token: string }) {
           <ChevronDown size={14} />
         </summary>
         <dl>
-          {(["telegram", "teams", "slack", "discord"] as const).map((name) => {
+          {(
+            [
+              "telegram",
+              "teams",
+              "slack",
+              "discord",
+              "custom",
+              "signal",
+            ] as const
+          ).map((name) => {
             const delivery = config?.[`${name}Delivery`];
             return (
               <div key={name}>
@@ -552,6 +692,8 @@ export function NotificationSettings({ token }: { token: string }) {
                       teams: "Teams",
                       slack: "Slack",
                       discord: "Discord",
+                      custom: "Custom webhook",
+                      signal: "Signal",
                     }[name]
                   }
                 </dt>

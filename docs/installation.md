@@ -60,6 +60,63 @@ Collection uses bounded five-second requests every 30 seconds, independently of 
 
 ## Telegram and Microsoft Teams notifications
 
+### Custom webhooks and Signal
+
+Enable either channel in **Settings → Notifications**, enter its connection, save,
+and send a test. Custom webhooks receive POST JSON:
+
+```json
+{"schemaVersion":"v1","source":"cluster-brain","message":"Cluster Brain health findings ..."}
+```
+
+An optional bearer token sets `Authorization: Bearer ...`. A 2xx response means the
+receiver accepted the request. One custom webhook destination is supported per installation.
+Public HTTPS receivers on port 443 work without extra allowances.
+
+Signal requires a separately managed [signal-cli-rest-api bridge](https://github.com/bbernhard/signal-cli-rest-api).
+Register or link a sender using the bridge's own setup instructions, then enter
+its complete `/v2/send` URL, E.164 sender number, and up to ten recipient phone
+numbers or `group.` IDs. The optional bearer token is for an authenticated proxy
+in front of the bridge. Cluster Brain does not register accounts or run the bridge.
+Prefer a persistent bridge mode such as `json-rpc` for the five-second delivery deadline.
+Signal sender and recipients are write-only; blank fields preserve saved values.
+Clear the saved connection to remove its existing token or numbers.
+
+Private receivers need both an exact allowed origin and its resolved IP range:
+
+```yaml
+notifications:
+  enabled: true
+  shareMetadata: true
+  signalEnabled: true
+  customEnabled: false
+  credentialsSecret: cluster-brain-notifications
+  allowedOrigins:
+    - http://signal-api.notifications.svc:8080
+  privateCIDRs:
+    - 10.96.0.0/12 # Example only: use your receiver's actual Service/network range.
+```
+
+Origins contain only scheme, host and optional port. All resolved addresses must
+be public or explicitly permitted private addresses; only listed origins may use
+private ranges or HTTP/nonstandard ports. Loopback and link-local addresses stay
+blocked even with broad CIDR entries. Prefer HTTPS when supported. Restrict bridge
+network access to Cluster Brain; plaintext HTTP transmits message data and bearer
+tokens without transport encryption. Proxy environment variables and redirects
+are not used for notification delivery.
+
+The credentials Secret can contain `custom-webhook-url`, `custom-webhook-token`,
+`signal-webhook-url`, `signal-webhook-token`, `signal-number`, and
+`signal-recipients` (comma separated). These keys are optional; provide the ones
+needed by enabled channels. Keep endpoint paths/query credentials in the Secret,
+not `allowedOrigins`. Direct deployments use `CB_CUSTOM_ENABLED`,
+`CB_CUSTOM_WEBHOOK_URL`, `CB_CUSTOM_WEBHOOK_TOKEN`, `CB_SIGNAL_ENABLED`,
+`CB_SIGNAL_WEBHOOK_URL`, `CB_SIGNAL_WEBHOOK_TOKEN`, `CB_SIGNAL_NUMBER`, and
+`CB_SIGNAL_RECIPIENTS`. Network allowances use comma-separated
+`CB_NOTIFICATIONS_ALLOWED_ORIGINS` and `CB_NOTIFICATIONS_PRIVATE_CIDRS`.
+The existing channel filters and rate limits apply.
+
+
 Slack and Discord are also supported. In **Settings → Notifications**, enable the channel,
 paste its incoming webhook URL, save, and send a test. For Slack, create an app,
 enable Incoming Webhooks, and add one to your channel (`hooks.slack.com/services/...`).

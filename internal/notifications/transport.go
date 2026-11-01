@@ -15,6 +15,8 @@ import (
 	"time"
 )
 
+var phonePattern = regexp.MustCompile(`^\+[1-9][0-9]{6,14}$`)
+var signalGroupPattern = regexp.MustCompile(`^group\.[A-Za-z0-9+/=_-]{1,200}$`)
 var tokenPattern = regexp.MustCompile(`^[0-9]{5,20}:[A-Za-z0-9_-]{20,100}$`)
 var chatPattern = regexp.MustCompile(`^(-?[0-9]{1,20}|@[A-Za-z0-9_]{5,64})$`)
 
@@ -118,6 +120,23 @@ func deliverWithClient(ctx context.Context, client *http.Client, channel, token,
 			}
 			body = map[string]any{"content": text, "allowed_mentions": map[string]any{"parse": []string{}}, "flags": 4}
 		}
+	case "custom":
+		if !genericURL(webhook, true) {
+			return errors.New("invalid destination")
+		}
+		endpoint = webhook
+		body = map[string]any{"schemaVersion": "v1", "source": "cluster-brain", "message": text}
+	case "signal":
+		if !genericURL(webhook, true) {
+			return errors.New("invalid destination")
+		}
+		var destination signalDestination
+		if json.Unmarshal([]byte(chat), &destination) != nil || !validSignal(destination) {
+			return errors.New("invalid Signal destination")
+		}
+		endpoint = webhook
+		body = map[string]any{"message": text, "number": destination.Number, "recipients": destination.Recipients}
+
 	default:
 		return errors.New("unsupported channel")
 	}
@@ -130,6 +149,12 @@ func deliverWithClient(ctx context.Context, client *http.Client, channel, token,
 		return errors.New("invalid notification")
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if (channel == "custom" || channel == "signal") && token != "" {
+		if len(token) > 4096 || strings.ContainsAny(token, "\r\n") {
+			return errors.New("invalid notification token")
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return errors.New("delivery unavailable")

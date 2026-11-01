@@ -3,7 +3,7 @@ import { Badge, Button, Checkbox, Switch } from "@radix-ui/themes";
 import { ChevronDown, MessageSquare, Send } from "lucide-react";
 
 type Props = {
-  channel: "telegram" | "teams" | "slack" | "discord";
+  channel: "telegram" | "teams" | "slack" | "discord" | "custom" | "signal";
   enabled: boolean;
   configured: boolean;
   editable: boolean;
@@ -34,6 +34,8 @@ export function NotificationChannelCard({
       teams: "Teams",
       slack: "Slack",
       discord: "Discord",
+      custom: "Custom webhook",
+      signal: "Signal",
     }[channel];
   return (
     <section

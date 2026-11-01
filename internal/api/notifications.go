@@ -43,8 +43,8 @@ func (s *Server) notificationRoutes(w http.ResponseWriter, r *http.Request) bool
 		if !decode(w, r, &in) {
 			return true
 		}
-		if in.Channel != "telegram" && in.Channel != "teams" && in.Channel != "slack" && in.Channel != "discord" {
-			fail(w, 400, "invalid_channel", "Choose telegram, teams, slack or discord")
+		if in.Channel != "telegram" && in.Channel != "teams" && in.Channel != "slack" && in.Channel != "discord" && in.Channel != "custom" && in.Channel != "signal" {
+			fail(w, 400, "invalid_channel", "Choose telegram, teams, slack, discord, custom or signal")
 			return true
 		}
 		if err := s.Notifications.Test(r.Context(), in.Channel); err != nil {

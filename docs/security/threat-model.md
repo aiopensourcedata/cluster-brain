@@ -48,7 +48,7 @@ The snapshot CLI is an explicit local operator workflow with its own sharing
 and paid consent; it does not inherit installation AI-disable settings.
 
 Optional notifications send deterministic finding codes and resource identities
-(kind, namespace, name) to Telegram, Microsoft Teams Workflows, Slack, or Discord. This is a
+(kind, namespace, name) to Telegram, Microsoft Teams Workflows, Slack, Discord, a custom webhook, or a user-managed Signal bridge. This is a
 separate outbound data-sharing decision from AI consent. All holders of the
 shared operator token can administer notification destinations and send tests;
 these are installation-wide channels, not per-user subscriptions. Destinations
@@ -60,10 +60,15 @@ permissions from notifications.
 Telegram uses only its fixed HTTPS Bot API sendMessage destination. Teams accepts
 signed Workflows URLs only on documented Microsoft host suffixes. Slack and Discord
 accept incoming webhook paths only on `hooks.slack.com` and `discord.com`,
-respectively; arbitrary webhook hosts are not supported. Discord mentions are
-disabled, and Slack uses plain text blocks. Delivery rejects
-redirects and proxy environment settings, validates DNS results against private
-and nonpublic addresses, and dials validated public addresses directly. Outbound
+respectively. Custom webhooks and Signal can use public HTTPS receivers.
+Private or HTTP receivers
+require immutable deployment origin allowances, with private addresses also
+restricted by configured CIDRs. Loopback/link-local destinations are always blocked.
+Signal numbers and recipients, bearer tokens, and receiver URLs are write-only.
+A bridge operator can read notification plaintext; secure that separate service.
+Discord mentions are disabled, and Slack uses plain text blocks. Delivery rejects
+redirects and proxy environment settings, validates all DNS results against the applicable public/private network policy,
+and dials validated addresses directly. Outbound
 requests have a five-second timeout and bounded payload/response handling. This
 is an application restriction, not a substitute for cluster egress policy. No
 message includes model-generated text, event descriptions, evidence values or

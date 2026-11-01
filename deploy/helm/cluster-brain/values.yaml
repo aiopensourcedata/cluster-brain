@@ -34,11 +34,18 @@ notifications:
   teamsEnabled: false
   slackEnabled: false
   discordEnabled: false
+  customEnabled: false
+  signalEnabled: false
+  # Exact scheme://host:port origins; required for HTTP, nonstandard ports, and private receivers.
+  allowedOrigins: []
+  # Private destinations also require their network range here. Loopback/link-local stay blocked.
+  privateCIDRs: []
   chatId: ''
   minimumSeverity: critical
   namespaces: []
   repeatMinutes: 60
-  # Optional keys: telegram-bot-token, teams-webhook-url, slack-webhook-url, discord-webhook-url. Never inline secrets.
+  # Optional keys: telegram-bot-token, teams-webhook-url, slack-webhook-url, discord-webhook-url.
+  # Custom webhook and Signal connection keys are listed in docs/installation.md. Never inline secrets.
   credentialsSecret: ''
 resources:
   requests:

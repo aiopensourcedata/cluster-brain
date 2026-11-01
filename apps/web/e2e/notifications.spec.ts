@@ -9,6 +9,8 @@ test("notification credentials, filters, consent, tests and removal", async ({
     teamsEnabled: false,
     slackEnabled: false,
     discordEnabled: false,
+    customEnabled: false,
+    signalEnabled: false,
     chatId: "",
     minimumSeverity: "critical",
     namespaces: [],
@@ -38,11 +40,23 @@ test("notification credentials, filters, consent, tests and removal", async ({
           discordWebhook,
           clearSlack,
           clearDiscord,
+          customWebhook,
+          customToken,
+          clearCustom,
+          signalWebhook,
+          signalToken,
+          signalNumber,
+          signalRecipients,
+          clearSignal,
           ...settings
         } = input;
         config = {
           ...config,
           ...settings,
+          customConfigured:
+            !clearCustom && (!!customWebhook || !!config.customConfigured),
+          signalConfigured:
+            !clearSignal && (!!signalWebhook || !!config.signalConfigured),
           slackConfigured:
             !clearSlack && (!!slackWebhook || !!config.slackConfigured),
           discordConfigured:
@@ -127,6 +141,23 @@ test("notification credentials, filters, consent, tests and removal", async ({
   await panel.getByLabel("Send to Teams").check();
   await panel.getByLabel("Send to Slack").check();
   await panel.getByLabel("Send to Discord").check();
+  await panel.getByLabel("Send to Custom webhook", { exact: true }).check();
+  await panel.getByLabel("Send to Signal", { exact: true }).check();
+  await panel
+    .getByLabel("Custom webhook URL", { exact: true })
+    .fill("https://receiver.example/alerts");
+  await panel
+    .getByLabel("Custom webhook bearer token (optional)", { exact: true })
+    .fill("custom-secret");
+  await panel
+    .getByLabel("Signal bridge send endpoint", { exact: true })
+    .fill("https://signal.example/v2/send");
+  await panel
+    .getByLabel("Signal sender number", { exact: true })
+    .fill("+441234567890");
+  await panel
+    .getByLabel("Signal recipients", { exact: true })
+    .fill("+441234567891, group.test123");
   await panel
     .getByLabel("Slack webhook URL", { exact: true })
     .fill("https://hooks.slack.com/services/T123/B456/private");
@@ -161,6 +192,10 @@ test("notification credentials, filters, consent, tests and removal", async ({
     teamsEnabled: true,
     slackEnabled: true,
     discordEnabled: true,
+    customEnabled: true,
+    signalEnabled: true,
+    signalNumber: "+441234567890",
+    signalRecipients: ["+441234567891", "group.test123"],
   });
   await expect(
     panel.getByLabel("Telegram bot token", { exact: true }),
@@ -186,6 +221,28 @@ test("notification credentials, filters, consent, tests and removal", async ({
   ).toHaveValue("");
   await expect(
     panel.getByLabel("Discord webhook URL", { exact: true }),
+  ).toHaveValue("");
+  await panel
+    .getByRole("button", { name: "Test Custom webhook", exact: true })
+    .click();
+  await expect(panel.getByRole("status")).toContainText("Test accepted");
+  await panel.getByRole("button", { name: "Test Signal", exact: true }).click();
+  await expect(panel.getByRole("status")).toContainText("Test accepted");
+  expect(deliveries.slice(-2)).toEqual([
+    { channel: "custom" },
+    { channel: "signal" },
+  ]);
+  await expect(
+    panel.getByLabel("Custom webhook URL", { exact: true }),
+  ).toHaveValue("");
+  await expect(
+    panel.getByLabel("Custom webhook bearer token (optional)", { exact: true }),
+  ).toHaveValue("");
+  await expect(
+    panel.getByLabel("Signal sender number", { exact: true }),
+  ).toHaveValue("");
+  await expect(
+    panel.getByLabel("Signal recipients", { exact: true }),
   ).toHaveValue("");
   await panel.getByLabel("Send to Teams").uncheck();
   await panel

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -17,6 +18,8 @@ import (
 )
 
 type Settings struct {
+	CustomEnabled   bool     `json:"customEnabled"`
+	SignalEnabled   bool     `json:"signalEnabled"`
 	Enabled         bool     `json:"enabled"`
 	ShareMetadata   bool     `json:"shareMetadata"`
 	TelegramEnabled bool     `json:"telegramEnabled"`
@@ -29,6 +32,14 @@ type Settings struct {
 	RepeatMinutes   int      `json:"repeatMinutes"`
 }
 type Input struct {
+	CustomWebhook    string   `json:"customWebhook"`
+	CustomToken      string   `json:"customToken"`
+	ClearCustom      bool     `json:"clearCustom"`
+	SignalWebhook    string   `json:"signalWebhook"`
+	SignalToken      string   `json:"signalToken"`
+	SignalNumber     string   `json:"signalNumber"`
+	SignalRecipients []string `json:"signalRecipients"`
+	ClearSignal      bool     `json:"clearSignal"`
 	Settings
 	TelegramToken  string `json:"telegramToken"`
 	SlackWebhook   string `json:"slackWebhook"`
@@ -45,6 +56,10 @@ type Delivery struct {
 	Status      string     `json:"status"`
 }
 type Config struct {
+	CustomConfigured bool     `json:"customConfigured"`
+	SignalConfigured bool     `json:"signalConfigured"`
+	CustomDelivery   Delivery `json:"customDelivery"`
+	SignalDelivery   Delivery `json:"signalDelivery"`
 	Settings
 	TelegramConfigured bool     `json:"telegramConfigured"`
 	SlackConfigured    bool     `json:"slackConfigured"`
@@ -61,23 +76,29 @@ type channel struct {
 	delivery Delivery
 }
 type Service struct {
-	mu                           sync.Mutex
-	cfg                          Settings
-	token, webhook               string
-	slackWebhook, discordWebhook string
-	known                        []string
-	channels                     map[string]*channel
-	revision                     uint64
-	ctx                          context.Context
-	cancel                       context.CancelFunc
-	send                         func(context.Context, string, string, string, string, string) error
-	now                          func() time.Time
+	egress                                   destinationPolicy
+	customWebhook, customToken               string
+	signalWebhook, signalToken, signalNumber string
+	signalRecipients                         []string
+	mu                                       sync.Mutex
+	cfg                                      Settings
+	token, webhook                           string
+	slackWebhook, discordWebhook             string
+	known                                    []string
+	channels                                 map[string]*channel
+	revision                                 uint64
+	ctx                                      context.Context
+	cancel                                   context.CancelFunc
+	send                                     func(context.Context, string, string, string, string, string) error
+	now                                      func() time.Time
 }
 
 func New(known ...string) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{cfg: Settings{MinimumSeverity: "critical", RepeatMinutes: 60, Namespaces: []string{}}, known: known, channels: map[string]*channel{}, ctx: ctx, cancel: cancel, now: time.Now}
-	s.send = deliver
+	s.send = func(ctx context.Context, name, token, chat, webhook, text string) error {
+		return deliverWithPolicy(ctx, destinationPolicy{}, name, token, chat, webhook, text)
+	}
 	return s
 }
 func (s *Service) Close() { s.mu.Lock(); defer s.mu.Unlock(); s.cancel() }
@@ -86,7 +107,7 @@ func (s *Service) Config() Config {
 	defer s.mu.Unlock()
 	cfg := s.cfg
 	cfg.Namespaces = append([]string{}, cfg.Namespaces...)
-	out := Config{SlackConfigured: s.slackWebhook != "", DiscordConfigured: s.discordWebhook != "", Settings: cfg, TelegramConfigured: s.token != "", TeamsConfigured: s.webhook != "", Notice: "Opt-in finding codes and resource identities leave the cluster. No logs, event messages, Secret contents or AI output are sent. UI configuration and delivery history are in memory. No recovery messages or durable queue; restarts can repeat alerts."}
+	out := Config{CustomConfigured: s.customWebhook != "", SignalConfigured: s.signalWebhook != "" && validSignal(signalDestination{s.signalNumber, s.signalRecipients}), SlackConfigured: s.slackWebhook != "", DiscordConfigured: s.discordWebhook != "", Settings: cfg, TelegramConfigured: s.token != "", TeamsConfigured: s.webhook != "", Notice: "Opt-in finding codes and resource identities leave the cluster. No logs, event messages, Secret contents or AI output are sent. UI configuration and delivery history are in memory. No recovery messages or durable queue; restarts can repeat alerts."}
 	if c := s.channels["telegram"]; c != nil {
 		out.TelegramDelivery = c.delivery
 	}
@@ -98,6 +119,12 @@ func (s *Service) Config() Config {
 	}
 	if c := s.channels["discord"]; c != nil {
 		out.DiscordDelivery = c.delivery
+	}
+	if c := s.channels["custom"]; c != nil {
+		out.CustomDelivery = c.delivery
+	}
+	if c := s.channels["signal"]; c != nil {
+		out.SignalDelivery = c.delivery
 	}
 	return out
 }
@@ -138,6 +165,62 @@ func (s *Service) Configure(in Input) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if in.ClearCustom && (in.CustomWebhook != "" || in.CustomToken != "") || in.ClearSignal && (in.SignalWebhook != "" || in.SignalToken != "" || in.SignalNumber != "" || len(in.SignalRecipients) > 0) {
+		return errors.New("cannot replace and clear a connection together")
+	}
+	for _, endpoint := range []string{in.CustomWebhook, in.SignalWebhook} {
+		if endpoint != "" && !s.egress.allows(endpoint) {
+			return errors.New("use HTTPS on port 443 or an installation-allowed origin")
+		}
+	}
+	for _, token := range []string{in.CustomToken, in.SignalToken} {
+		if len(token) > 4096 || strings.ContainsAny(token, "\r\n") {
+			return errors.New("invalid notification bearer token")
+		}
+	}
+	customWebhook, customToken := s.customWebhook, s.customToken
+	signalWebhook, signalToken, signalNumber := s.signalWebhook, s.signalToken, s.signalNumber
+	signalRecipients := append([]string{}, s.signalRecipients...)
+	if in.ClearCustom {
+		customWebhook, customToken = "", ""
+	}
+	if in.CustomWebhook != "" {
+		customWebhook = in.CustomWebhook
+	}
+	if in.CustomToken != "" {
+		customToken = in.CustomToken
+	}
+	if in.ClearSignal {
+		signalWebhook, signalToken, signalNumber = "", "", ""
+		signalRecipients = nil
+	}
+	if in.SignalWebhook != "" {
+		signalWebhook = in.SignalWebhook
+	}
+	if in.SignalToken != "" {
+		signalToken = in.SignalToken
+	}
+	if in.SignalNumber != "" {
+		signalNumber = in.SignalNumber
+	}
+	if len(in.SignalRecipients) > 0 {
+		signalRecipients = append([]string{}, in.SignalRecipients...)
+	}
+	if signalNumber != "" || len(signalRecipients) > 0 {
+		if !validSignal(signalDestination{signalNumber, signalRecipients}) {
+			return errors.New("Signal needs an E.164 sender and 1–10 E.164 recipients or group IDs")
+		}
+	}
+	if signalWebhook != "" {
+		u, _ := url.Parse(signalWebhook)
+		if !strings.HasSuffix(u.Path, "/v2/send") {
+			return errors.New("Signal bridge endpoint must end in /v2/send")
+		}
+	}
+	if in.Enabled && (in.CustomEnabled && customWebhook == "" || in.SignalEnabled && (signalWebhook == "" || !validSignal(signalDestination{signalNumber, signalRecipients}))) {
+		return errors.New("enabled channels require a complete connection")
+	}
+
 	slack, discord := s.slackWebhook, s.discordWebhook
 	if in.ClearSlack {
 		slack = ""
@@ -164,7 +247,7 @@ func (s *Service) Configure(in Input) error {
 	if in.TeamsWebhook != "" {
 		webhook = in.TeamsWebhook
 	}
-	if in.Enabled && (!in.ShareMetadata || !in.TelegramEnabled && !in.TeamsEnabled && !in.SlackEnabled && !in.DiscordEnabled) {
+	if in.Enabled && (!in.ShareMetadata || !in.TelegramEnabled && !in.TeamsEnabled && !in.SlackEnabled && !in.DiscordEnabled && !in.CustomEnabled && !in.SignalEnabled) {
 		return errors.New("enable a channel and approve sharing resource metadata")
 	}
 	if in.Enabled && (in.TelegramEnabled && (token == "" || in.ChatID == "") || in.TeamsEnabled && webhook == "" || in.SlackEnabled && slack == "" || in.DiscordEnabled && discord == "") {
@@ -176,9 +259,11 @@ func (s *Service) Configure(in Input) error {
 	s.cfg.Namespaces = append([]string{}, in.Namespaces...)
 	s.token, s.webhook = token, webhook
 	s.slackWebhook, s.discordWebhook = slack, discord
+	s.customWebhook, s.customToken = customWebhook, customToken
+	s.signalWebhook, s.signalToken, s.signalNumber, s.signalRecipients = signalWebhook, signalToken, signalNumber, signalRecipients
 	s.revision++
 	// Keep throttling across edits so repeated saves cannot bypass delivery limits.
-	for _, name := range []string{"telegram", "teams", "slack", "discord"} {
+	for _, name := range []string{"telegram", "teams", "slack", "discord", "custom", "signal"} {
 		if s.channels[name] == nil {
 			s.channels[name] = &channel{seen: map[string]time.Time{}}
 		} else {
@@ -203,7 +288,7 @@ func (s *Service) reserve(name string, expectedRevision uint64) (pending, error)
 	if expectedRevision != 0 && expectedRevision != s.revision {
 		return pending{}, errors.New("notification settings changed")
 	}
-	enabled := map[string]bool{"telegram": s.cfg.TelegramEnabled, "teams": s.cfg.TeamsEnabled, "slack": s.cfg.SlackEnabled, "discord": s.cfg.DiscordEnabled}
+	enabled := map[string]bool{"telegram": s.cfg.TelegramEnabled, "teams": s.cfg.TeamsEnabled, "slack": s.cfg.SlackEnabled, "discord": s.cfg.DiscordEnabled, "custom": s.cfg.CustomEnabled, "signal": s.cfg.SignalEnabled}
 	if !s.cfg.Enabled || !s.cfg.ShareMetadata || !enabled[name] {
 		return pending{}, errors.New("channel is not enabled")
 	}
@@ -222,7 +307,14 @@ func (s *Service) reserve(name string, expectedRevision uint64) (pending, error)
 	if name == "discord" {
 		webhook = s.discordWebhook
 	}
-	return pending{name: name, token: s.token, chat: s.cfg.ChatID, webhook: webhook, rev: s.revision, ctx: s.ctx}, nil
+	token, chat := s.token, s.cfg.ChatID
+	if name == "custom" {
+		token, chat, webhook = s.customToken, "", s.customWebhook
+	}
+	if name == "signal" {
+		token, chat, webhook = s.signalToken, signalJSON(s.signalNumber, s.signalRecipients), s.signalWebhook
+	}
+	return pending{name: name, token: token, chat: chat, webhook: webhook, rev: s.revision, ctx: s.ctx}, nil
 }
 func (s *Service) transmit(ctx context.Context, p pending, text string) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -260,7 +352,8 @@ func (s *Service) Test(ctx context.Context, name string) error {
 func (s *Service) Check(ctx context.Context, items []findings.Finding) {
 	s.mu.Lock()
 	cfg := s.cfg
-	known := append(append([]string{}, s.known...), s.token, s.webhook, s.slackWebhook, s.discordWebhook)
+	known := append(append([]string{}, s.known...), s.token, s.webhook, s.slackWebhook, s.discordWebhook, s.customWebhook, s.customToken, s.signalWebhook, s.signalToken, s.signalNumber)
+	known = append(known, s.signalRecipients...)
 	rev := s.revision
 	s.mu.Unlock()
 	if !cfg.Enabled {
@@ -268,7 +361,7 @@ func (s *Service) Check(ctx context.Context, items []findings.Finding) {
 	}
 	items = append([]findings.Finding{}, items...)
 	sort.Slice(items, func(i, j int) bool { return items[i].ID < items[j].ID })
-	for _, name := range []string{"telegram", "teams", "slack", "discord"} {
+	for _, name := range []string{"telegram", "teams", "slack", "discord", "custom", "signal"} {
 		s.mu.Lock()
 		c := s.channels[name]
 		if c == nil {

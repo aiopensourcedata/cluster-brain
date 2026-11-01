@@ -87,6 +87,14 @@ spec:
               value: {{ .Values.notifications.slackEnabled | quote }}
             - name: CB_DISCORD_ENABLED
               value: {{ .Values.notifications.discordEnabled | quote }}
+            - name: CB_CUSTOM_ENABLED
+              value: {{ .Values.notifications.customEnabled | quote }}
+            - name: CB_SIGNAL_ENABLED
+              value: {{ .Values.notifications.signalEnabled | quote }}
+            - name: CB_NOTIFICATIONS_ALLOWED_ORIGINS
+              value: {{ join "," .Values.notifications.allowedOrigins | quote }}
+            - name: CB_NOTIFICATIONS_PRIVATE_CIDRS
+              value: {{ join "," .Values.notifications.privateCIDRs | quote }}
             - name: CB_TELEGRAM_CHAT_ID
               value: {{ .Values.notifications.chatId | quote }}
             - name: CB_NOTIFICATIONS_MINIMUM_SEVERITY
@@ -119,6 +127,42 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.notifications.credentialsSecret | quote }}
                   key: discord-webhook-url
+                  optional: true
+            - name: CB_CUSTOM_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.notifications.credentialsSecret | quote }}
+                  key: custom-webhook-url
+                  optional: true
+            - name: CB_CUSTOM_WEBHOOK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.notifications.credentialsSecret | quote }}
+                  key: custom-webhook-token
+                  optional: true
+            - name: CB_SIGNAL_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.notifications.credentialsSecret | quote }}
+                  key: signal-webhook-url
+                  optional: true
+            - name: CB_SIGNAL_WEBHOOK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.notifications.credentialsSecret | quote }}
+                  key: signal-webhook-token
+                  optional: true
+            - name: CB_SIGNAL_NUMBER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.notifications.credentialsSecret | quote }}
+                  key: signal-number
+                  optional: true
+            - name: CB_SIGNAL_RECIPIENTS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.notifications.credentialsSecret | quote }}
+                  key: signal-recipients
                   optional: true
             {{- end }}
             - name: CB_AUTH_TOKEN
