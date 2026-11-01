@@ -46,3 +46,25 @@ are untrusted and redact reflected credentials. Each provider retains its own
 privacy/billing terms; OpenAI `store=false` is not a zero-retention guarantee.
 The snapshot CLI is an explicit local operator workflow with its own sharing
 and paid consent; it does not inherit installation AI-disable settings.
+
+Optional notifications send deterministic finding codes and resource identities
+(kind, namespace, name) to Telegram and/or Microsoft Teams Workflows. This is a
+separate outbound data-sharing decision from AI consent. All holders of the
+shared operator token can administer notification destinations and send tests;
+these are installation-wide channels, not per-user subscriptions. Destinations
+and credentials are server-side, excluded from configuration responses and error
+messages, and never logged by the notification sender. UI credentials are volatile;
+external Secrets can supply persistent defaults. The backend gains no Secret API
+permissions from notifications.
+
+Telegram uses only its fixed HTTPS Bot API sendMessage destination. Teams accepts
+signed Workflows URLs only on documented Microsoft host suffixes. Delivery rejects
+redirects and proxy environment settings, validates DNS results against private
+and nonpublic addresses, and dials validated public addresses directly. Outbound
+requests have a five-second timeout and bounded payload/response handling. This
+is an application restriction, not a substitute for cluster egress policy. No
+message includes model-generated text, event descriptions, evidence values or
+logs. Webhook owners and messaging-service administrators can access the shared
+metadata; a compromised operator token can redirect it to another permitted
+external destination. Delivery and deduplication state are in memory, so failures,
+restarts or replicas can cause missing or duplicate messages.

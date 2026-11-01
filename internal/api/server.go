@@ -17,6 +17,7 @@ import (
 	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
 	"github.com/aiopensourcedata/cluster-brain/internal/jobhistory"
 	"github.com/aiopensourcedata/cluster-brain/internal/metrics"
+	"github.com/aiopensourcedata/cluster-brain/internal/notifications"
 	"github.com/aiopensourcedata/cluster-brain/internal/policy"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 	"github.com/aiopensourcedata/cluster-brain/internal/topology"
@@ -26,12 +27,13 @@ import (
 )
 
 type Server struct {
-	Store     *cluster.Store
-	Token     string
-	StaticDir string
-	AI        *ai.Service
-	Tools     *tools.Registry
-	Metrics   *metrics.Service
+	Store         *cluster.Store
+	Token         string
+	StaticDir     string
+	AI            *ai.Service
+	Tools         *tools.Registry
+	Metrics       *metrics.Service
+	Notifications *notifications.Service
 }
 
 func write(w http.ResponseWriter, status int, v interface{}) {
@@ -74,6 +76,9 @@ func (s *Server) Handler() http.Handler {
 			if !policy.Authorized(r, s.Token) {
 				w.Header().Set("WWW-Authenticate", "Bearer")
 				fail(w, 401, "unauthorized", "A valid operator token is required")
+				return
+			}
+			if s.notificationRoutes(w, r) {
 				return
 			}
 			if s.intelligence(w, r) {

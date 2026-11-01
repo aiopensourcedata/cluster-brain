@@ -18,6 +18,7 @@ import (
 	"github.com/aiopensourcedata/cluster-brain/internal/api"
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
 	"github.com/aiopensourcedata/cluster-brain/internal/metrics"
+	"github.com/aiopensourcedata/cluster-brain/internal/notifications"
 	"github.com/aiopensourcedata/cluster-brain/internal/policy"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 	"k8s.io/client-go/dynamic"
@@ -108,7 +109,28 @@ func run() error {
 	if os.Getenv("CB_AI_DISABLED") == "true" {
 		intelligence.Disable()
 	}
+	notifier := notifications.New(token, os.Getenv("CB_AI_API_KEY"))
+	defer notifier.Close()
+	notificationSettings := notifications.Settings{Enabled: os.Getenv("CB_NOTIFICATIONS_ENABLED") == "true", ShareMetadata: os.Getenv("CB_NOTIFICATIONS_SHARE_METADATA") == "true", TelegramEnabled: os.Getenv("CB_TELEGRAM_ENABLED") == "true", TeamsEnabled: os.Getenv("CB_TEAMS_ENABLED") == "true", ChatID: os.Getenv("CB_TELEGRAM_CHAT_ID"), MinimumSeverity: "critical", RepeatMinutes: 60, Namespaces: []string{}}
+	if value := os.Getenv("CB_NOTIFICATIONS_MINIMUM_SEVERITY"); value != "" {
+		notificationSettings.MinimumSeverity = value
+	}
+	if value := os.Getenv("CB_NOTIFICATIONS_REPEAT_MINUTES"); value != "" {
+		v, err := strconv.Atoi(value)
+		if err != nil {
+			return errors.New("invalid CB_NOTIFICATIONS_REPEAT_MINUTES")
+		}
+		notificationSettings.RepeatMinutes = v
+	}
+	if value := os.Getenv("CB_NOTIFICATIONS_NAMESPACES"); value != "" {
+		notificationSettings.Namespaces = strings.Split(value, ",")
+	}
+	if err := notifier.Configure(notifications.Input{Settings: notificationSettings, TelegramToken: os.Getenv("CB_TELEGRAM_BOT_TOKEN"), TeamsWebhook: os.Getenv("CB_TEAMS_WEBHOOK_URL")}); err != nil {
+		return err
+	}
 	var workers sync.WaitGroup
+	workers.Add(1)
+	go func() { defer workers.Done(); notifier.Run(ctx, store) }()
 	workers.Add(1)
 	go func() { defer workers.Done(); store.Run(ctx, client) }()
 	var resourceMetrics *metrics.Service
@@ -128,7 +150,7 @@ func run() error {
 	if dir == "" {
 		dir = "apps/web/dist"
 	}
-	srv := &http.Server{Addr: addr, Handler: (&api.Server{Store: store, Token: token, StaticDir: dir, Tools: registry, AI: intelligence, Metrics: resourceMetrics}).Handler(), BaseContext: func(net.Listener) context.Context { return ctx }, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
+	srv := &http.Server{Addr: addr, Handler: (&api.Server{Store: store, Token: token, StaticDir: dir, Tools: registry, AI: intelligence, Metrics: resourceMetrics, Notifications: notifier}).Handler(), BaseContext: func(net.Listener) context.Context { return ctx }, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 	errch := make(chan error, 1)
 	go func() {
 		slog.Info("listening", "address", addr, "aiEnabled", intelligence.Config().Enabled)

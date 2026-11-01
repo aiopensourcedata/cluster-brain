@@ -75,6 +75,36 @@ spec:
                   name: {{ .Values.ai.credentialsSecret | quote }}
                   key: api-key
             {{- end }}
+            - name: CB_NOTIFICATIONS_ENABLED
+              value: {{ .Values.notifications.enabled | quote }}
+            - name: CB_NOTIFICATIONS_SHARE_METADATA
+              value: {{ .Values.notifications.shareMetadata | quote }}
+            - name: CB_TELEGRAM_ENABLED
+              value: {{ .Values.notifications.telegramEnabled | quote }}
+            - name: CB_TEAMS_ENABLED
+              value: {{ .Values.notifications.teamsEnabled | quote }}
+            - name: CB_TELEGRAM_CHAT_ID
+              value: {{ .Values.notifications.chatId | quote }}
+            - name: CB_NOTIFICATIONS_MINIMUM_SEVERITY
+              value: {{ .Values.notifications.minimumSeverity | quote }}
+            - name: CB_NOTIFICATIONS_REPEAT_MINUTES
+              value: {{ .Values.notifications.repeatMinutes | quote }}
+            - name: CB_NOTIFICATIONS_NAMESPACES
+              value: {{ join "," .Values.notifications.namespaces | quote }}
+            {{- if .Values.notifications.credentialsSecret }}
+            - name: CB_TELEGRAM_BOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.notifications.credentialsSecret | quote }}
+                  key: telegram-bot-token
+                  optional: true
+            - name: CB_TEAMS_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.notifications.credentialsSecret | quote }}
+                  key: teams-webhook-url
+                  optional: true
+            {{- end }}
             - name: CB_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:

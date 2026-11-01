@@ -56,3 +56,36 @@ New AI streams identify `run.mode: investigation`. Offline scenario artifacts us
 `run.mode: evidence-only` and cannot contain provider settings, model output or
 diagnosis. Legacy bundles may omit the field. The scenario controller has no HTTP
 endpoint and does not change the API's Kubernetes permissions.
+
+## Notifications
+
+All notification endpoints require the installation operator token, including
+configuration reads and test delivery. They do not change Kubernetes state.
+
+- `GET /api/v1/notifications/config`: returns settings, credential-presence flags,
+  and each channel's last attempt/success/status. Never returns bot tokens or the
+  signed Teams webhook URL. `accepted` means the destination accepted the HTTP
+  request, not that a person received it.
+- `PUT /api/v1/notifications/config`: accepts `enabled`, `shareMetadata`,
+  `telegramEnabled`, `teamsEnabled`, `chatId`, `minimumSeverity` (`critical` or
+  `warning`, which includes critical), `namespaces` (up to 20; empty means all),
+  and `repeatMinutes` (5–1440). Optional write-only `telegramToken` and
+  `teamsWebhook` replace credentials; empty/omitted values preserve them.
+  `clearTelegram`/`clearTeams` explicitly remove credentials. Disable notifications
+  or the affected channel before clearing its credential. Enabled delivery needs
+  explicit metadata-sharing consent and configured enabled destinations.
+- `POST /api/v1/notifications/test`: accepts `{"channel":"telegram"}` or `teams`.
+  Sends a fixed test message without resource data using the saved configuration.
+  Disabled channels cannot send tests. Tests and automatic delivery share a
+  once-per-30-seconds limit per channel; requests have a five-second deadline.
+
+Every 30 seconds the worker scans synchronized cached inventory for deterministic
+findings. An incomplete initial sync or any historical watch warning suppresses
+notifications; the existing watch-health limitations apply. Filters are enforced
+server-side. Each channel receives at most ten finding codes and resource
+identities per digest, with repeats suppressed for the configured interval.
+Evidence values, event messages, logs and AI outputs are excluded. Deduplication
+is in memory and capped at 5000 entries per channel; restarting, editing settings
+or reaching that cap can repeat alerts. There are no recovery messages, immediate
+retries, durable delivery guarantees or individual subscriptions. Failed findings
+remain eligible on later scans; a channel failure does not block the other.

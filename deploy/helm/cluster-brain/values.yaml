@@ -26,6 +26,18 @@ ai:
   allowedEndpoints: []
   # Optional existing Secret containing key "api-key". Never inline credentials.
   credentialsSecret: ''
+# Opt-in outbound health-finding digests. Credentials remain in an external Secret.
+notifications:
+  enabled: false
+  shareMetadata: false
+  telegramEnabled: false
+  teamsEnabled: false
+  chatId: ''
+  minimumSeverity: critical
+  namespaces: []
+  repeatMinutes: 60
+  # Optional keys: telegram-bot-token and teams-webhook-url. Never inline secrets.
+  credentialsSecret: ''
 resources:
   requests:
     cpu: 100m
