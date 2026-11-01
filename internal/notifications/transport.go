@@ -33,6 +33,24 @@ func validWebhook(raw string) bool {
 	// Workflows' signed URL is a credential; arbitrary Microsoft URLs are not accepted.
 	return approved && strings.Contains(u.Path, "/workflows/") && strings.HasSuffix(u.Path, "/invoke") && u.Query().Get("sig") != ""
 }
+
+// Only provider-owned HTTPS endpoints are accepted, never arbitrary webhook hosts.
+func validChannelWebhook(channel, raw string) bool {
+	if len(raw) > 4096 {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || u.Opaque != "" || u.Port() != "" && u.Port() != "443" {
+		return false
+	}
+	switch channel {
+	case "slack":
+		return u.Hostname() == "hooks.slack.com" && regexp.MustCompile(`^/services/[A-Za-z0-9]+/[A-Za-z0-9]+/[A-Za-z0-9]+$`).MatchString(u.Path)
+	case "discord":
+		return u.Hostname() == "discord.com" && regexp.MustCompile(`^/api(/v10)?/webhooks/[0-9]+/[A-Za-z0-9_-]+$`).MatchString(u.Path)
+	}
+	return false
+}
 func publicAddress(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	for _, block := range []string{"100.64.0.0/10", "192.0.0.0/24", "198.18.0.0/15", "2001:db8::/32", "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24"} {
@@ -82,6 +100,24 @@ func deliverWithClient(ctx context.Context, client *http.Client, channel, token,
 		endpoint = webhook
 		// No actions, links, images, mentions or untrusted rich content.
 		body = map[string]any{"type": "message", "attachments": []any{map[string]any{"contentType": "application/vnd.microsoft.card.adaptive", "contentUrl": nil, "content": map[string]any{"$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "type": "AdaptiveCard", "version": "1.2", "body": []any{map[string]any{"type": "TextBlock", "text": text, "wrap": true}}}}}}
+	case "slack", "discord":
+		if !validChannelWebhook(channel, webhook) {
+			return errors.New("invalid destination")
+		}
+		endpoint = webhook
+		if channel == "slack" {
+			if len([]rune(text)) > 2900 {
+				text = string([]rune(text)[:2900]) + "\n[truncated]"
+			}
+			body = map[string]any{"text": text, "blocks": []any{map[string]any{"type": "section", "text": map[string]any{"type": "plain_text", "text": text}}}, "unfurl_links": false, "unfurl_media": false}
+		} else {
+			endpoint += "?wait=true"
+			// Plain content is bounded below Discord's 2000-character limit, with mentions disabled.
+			if len(text) > 1900 {
+				text = string([]rune(text)[:min(1800, len([]rune(text)))]) + "\n[truncated]"
+			}
+			body = map[string]any{"content": text, "allowed_mentions": map[string]any{"parse": []string{}}, "flags": 4}
+		}
 	default:
 		return errors.New("unsupported channel")
 	}

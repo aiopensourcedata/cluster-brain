@@ -14,6 +14,8 @@ type Settings = {
   shareMetadata: boolean;
   telegramEnabled: boolean;
   teamsEnabled: boolean;
+  slackEnabled: boolean;
+  discordEnabled: boolean;
   chatId: string;
   minimumSeverity: string;
   namespaces: string[];
@@ -23,6 +25,10 @@ type Delivery = { status: string; lastAttempt?: string; lastSuccess?: string };
 type Config = Settings & {
   telegramConfigured: boolean;
   teamsConfigured: boolean;
+  slackConfigured: boolean;
+  discordConfigured: boolean;
+  slackDelivery: Delivery;
+  discordDelivery: Delivery;
   telegramDelivery: Delivery;
   teamsDelivery: Delivery;
   notice: string;
@@ -32,6 +38,8 @@ const defaults: Settings = {
   shareMetadata: false,
   telegramEnabled: false,
   teamsEnabled: false,
+  slackEnabled: false,
+  discordEnabled: false,
   chatId: "",
   minimumSeverity: "critical",
   namespaces: [],
@@ -43,6 +51,14 @@ export function NotificationSettings({ token }: { token: string }) {
   const [namespaces, setNamespaces] = useState("");
   const [botToken, setBotToken] = useState("");
   const [webhook, setWebhook] = useState("");
+  const [extraWebhooks, setExtraWebhooks] = useState({
+    slack: "",
+    discord: "",
+  });
+  const [clearExtra, setClearExtra] = useState({
+    slack: false,
+    discord: false,
+  });
   const [clearTelegram, setClearTelegram] = useState(false);
   const [clearTeams, setClearTeams] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -52,12 +68,14 @@ export function NotificationSettings({ token }: { token: string }) {
     const controller = new AbortController();
     request<Config>("notifications/config", token, controller.signal)
       .then((cfg) => {
-        setConfig(cfg);
+        setConfig({ ...defaults, ...cfg });
         setDraft({
           enabled: cfg.enabled ?? false,
           shareMetadata: cfg.shareMetadata ?? false,
           telegramEnabled: cfg.telegramEnabled ?? false,
           teamsEnabled: cfg.teamsEnabled ?? false,
+          slackEnabled: cfg.slackEnabled ?? false,
+          discordEnabled: cfg.discordEnabled ?? false,
           chatId: cfg.chatId ?? "",
           minimumSeverity: cfg.minimumSeverity ?? "critical",
           namespaces: cfg.namespaces ?? [],
@@ -73,7 +91,10 @@ export function NotificationSettings({ token }: { token: string }) {
   function update<K extends keyof Settings>(key: K, value: Settings[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
   }
-  async function action(channel?: "telegram" | "teams", refresh = false) {
+  async function action(
+    channel?: "telegram" | "teams" | "slack" | "discord",
+    refresh = false,
+  ) {
     setBusy(true);
     setError("");
     setMessage("");
@@ -97,15 +118,21 @@ export function NotificationSettings({ token }: { token: string }) {
             .filter(Boolean),
           telegramToken: botToken,
           teamsWebhook: webhook,
+          slackWebhook: extraWebhooks.slack,
+          discordWebhook: extraWebhooks.discord,
+          clearSlack: clearExtra.slack,
+          clearDiscord: clearExtra.discord,
           clearTelegram,
           clearTeams,
         });
+        setExtraWebhooks({ slack: "", discord: "" });
+        setClearExtra({ slack: false, discord: false });
         setBotToken("");
         setWebhook("");
         setClearTelegram(false);
         setClearTeams(false);
       }
-      setConfig(cfg);
+      setConfig({ ...defaults, ...cfg });
       setMessage(
         refresh
           ? "Delivery status refreshed."
@@ -126,7 +153,9 @@ export function NotificationSettings({ token }: { token: string }) {
     .filter(Boolean);
   const dirty =
     !!config &&
-    (botToken !== "" ||
+    (Object.values(extraWebhooks).some(Boolean) ||
+      Object.values(clearExtra).some(Boolean) ||
+      botToken !== "" ||
       webhook !== "" ||
       clearTelegram ||
       clearTeams ||
@@ -205,12 +234,18 @@ export function NotificationSettings({ token }: { token: string }) {
             onEnabledChange={(v) => update("telegramEnabled", v)}
             onClearChange={(v) => {
               setClearTelegram(v);
+              setExtraWebhooks({ slack: "", discord: "" });
+              setClearExtra({ slack: false, discord: false });
               setBotToken("");
               if (v)
                 setDraft((current) => ({
                   ...current,
                   telegramEnabled: false,
-                  enabled: current.enabled && current.teamsEnabled,
+                  enabled:
+                    current.enabled &&
+                    (current.teamsEnabled ||
+                      current.slackEnabled ||
+                      current.discordEnabled),
                 }));
             }}
             onTest={() => void action("telegram")}
@@ -275,7 +310,11 @@ export function NotificationSettings({ token }: { token: string }) {
                 setDraft((current) => ({
                   ...current,
                   teamsEnabled: false,
-                  enabled: current.enabled && current.telegramEnabled,
+                  enabled:
+                    current.enabled &&
+                    (current.telegramEnabled ||
+                      current.slackEnabled ||
+                      current.discordEnabled),
                 }));
             }}
             onTest={() => void action("teams")}
@@ -317,6 +356,83 @@ export function NotificationSettings({ token }: { token: string }) {
               </div>
             )}
           </NotificationChannelCard>
+          {(["slack", "discord"] as const).map((channel) => {
+            const label = channel === "slack" ? "Slack" : "Discord";
+            return (
+              <NotificationChannelCard
+                key={channel}
+                channel={channel}
+                enabled={draft[`${channel}Enabled`]}
+                configured={!!config?.[`${channel}Configured`]}
+                editable={editable}
+                clearing={clearExtra[channel]}
+                testEnabled={
+                  editable &&
+                  !dirty &&
+                  !!config?.enabled &&
+                  !!config?.[`${channel}Enabled`]
+                }
+                deliveryStatus={deliveryLabel(config?.[`${channel}Delivery`])}
+                onEnabledChange={(v) => update(`${channel}Enabled`, v)}
+                onClearChange={(v) => {
+                  setClearExtra((old) => ({ ...old, [channel]: v }));
+                  setExtraWebhooks((old) => ({ ...old, [channel]: "" }));
+                  if (v)
+                    setDraft((old) => {
+                      const next = { ...old, [`${channel}Enabled`]: false };
+                      return {
+                        ...next,
+                        enabled:
+                          next.enabled &&
+                          (next.telegramEnabled ||
+                            next.teamsEnabled ||
+                            next.slackEnabled ||
+                            next.discordEnabled),
+                      };
+                    });
+                }}
+                onTest={() => void action(channel)}
+              >
+                {draft[`${channel}Enabled`] && (
+                  <div className="channel-fields">
+                    <div className="form-field">
+                      <label htmlFor={`${channel}-webhook`}>
+                        {label} webhook URL
+                      </label>
+                      <TextField.Root
+                        id={`${channel}-webhook`}
+                        type="password"
+                        autoComplete="new-password"
+                        value={extraWebhooks[channel]}
+                        disabled={!editable || clearExtra[channel]}
+                        placeholder={
+                          config?.[`${channel}Configured`]
+                            ? "Saved securely · leave blank to keep"
+                            : "Paste your incoming webhook URL"
+                        }
+                        onChange={(e) =>
+                          setExtraWebhooks((old) => ({
+                            ...old,
+                            [channel]: e.target.value,
+                          }))
+                        }
+                      />
+                    </div>
+                    <details className="channel-help">
+                      <summary>
+                        How do I connect {label}? <ChevronDown size={14} />
+                      </summary>
+                      <p>
+                        {channel === "slack"
+                          ? "Create a Slack app, enable Incoming Webhooks, and add a webhook to your workspace channel. Paste its hooks.slack.com URL here."
+                          : "In your Discord server's channel settings, open Integrations → Webhooks. Create a webhook and copy its discord.com URL here."}
+                      </p>
+                    </details>
+                  </div>
+                )}
+              </NotificationChannelCard>
+            );
+          })}
         </div>
         <details className="panel delivery-preferences">
           <summary>
@@ -425,14 +541,20 @@ export function NotificationSettings({ token }: { token: string }) {
           <ChevronDown size={14} />
         </summary>
         <dl>
-          {(["telegram", "teams"] as const).map((name) => {
-            const delivery =
-              name === "telegram"
-                ? config?.telegramDelivery
-                : config?.teamsDelivery;
+          {(["telegram", "teams", "slack", "discord"] as const).map((name) => {
+            const delivery = config?.[`${name}Delivery`];
             return (
               <div key={name}>
-                <dt>{name === "telegram" ? "Telegram" : "Teams"}</dt>
+                <dt>
+                  {
+                    {
+                      telegram: "Telegram",
+                      teams: "Teams",
+                      slack: "Slack",
+                      discord: "Discord",
+                    }[name]
+                  }
+                </dt>
                 <dd>
                   {deliveryLabel(delivery)}
                   {delivery?.lastAttempt

@@ -32,11 +32,13 @@ notifications:
   shareMetadata: false
   telegramEnabled: false
   teamsEnabled: false
+  slackEnabled: false
+  discordEnabled: false
   chatId: ''
   minimumSeverity: critical
   namespaces: []
   repeatMinutes: 60
-  # Optional keys: telegram-bot-token and teams-webhook-url. Never inline secrets.
+  # Optional keys: telegram-bot-token, teams-webhook-url, slack-webhook-url, discord-webhook-url. Never inline secrets.
   credentialsSecret: ''
 resources:
   requests:

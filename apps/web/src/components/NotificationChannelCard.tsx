@@ -3,7 +3,7 @@ import { Badge, Button, Checkbox, Switch } from "@radix-ui/themes";
 import { ChevronDown, MessageSquare, Send } from "lucide-react";
 
 type Props = {
-  channel: "telegram" | "teams";
+  channel: "telegram" | "teams" | "slack" | "discord";
   enabled: boolean;
   configured: boolean;
   editable: boolean;
@@ -29,7 +29,12 @@ export function NotificationChannelCard({
   children,
 }: Props) {
   const telegram = channel === "telegram",
-    label = telegram ? "Telegram" : "Teams";
+    label = {
+      telegram: "Telegram",
+      teams: "Teams",
+      slack: "Slack",
+      discord: "Discord",
+    }[channel];
   return (
     <section
       className={`panel channel-card ${enabled ? "channel-selected" : ""}`}
@@ -41,12 +46,14 @@ export function NotificationChannelCard({
         </span>
         <div>
           <h3 id={`${channel}-heading`}>
-            {telegram ? "Telegram" : "Microsoft Teams"}
+            {channel === "teams" ? "Microsoft Teams" : label}
           </h3>
           <p>
             {telegram
               ? "Messages to a chat or channel"
-              : "Alerts through Workflows"}
+              : channel === "teams"
+                ? "Alerts through Workflows"
+                : "Alerts to your team channel"}
           </p>
         </div>
         <Switch
@@ -69,7 +76,7 @@ export function NotificationChannelCard({
               disabled={!editable}
               onCheckedChange={(v) => onClearChange(v === true)}
             />{" "}
-            Remove stored {telegram ? "Telegram token" : "Teams webhook"} on
+            Remove stored {telegram ? "Telegram token" : `${label} webhook`} on
             save
           </label>
         </details>

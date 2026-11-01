@@ -111,7 +111,7 @@ func run() error {
 	}
 	notifier := notifications.New(token, os.Getenv("CB_AI_API_KEY"))
 	defer notifier.Close()
-	notificationSettings := notifications.Settings{Enabled: os.Getenv("CB_NOTIFICATIONS_ENABLED") == "true", ShareMetadata: os.Getenv("CB_NOTIFICATIONS_SHARE_METADATA") == "true", TelegramEnabled: os.Getenv("CB_TELEGRAM_ENABLED") == "true", TeamsEnabled: os.Getenv("CB_TEAMS_ENABLED") == "true", ChatID: os.Getenv("CB_TELEGRAM_CHAT_ID"), MinimumSeverity: "critical", RepeatMinutes: 60, Namespaces: []string{}}
+	notificationSettings := notifications.Settings{Enabled: os.Getenv("CB_NOTIFICATIONS_ENABLED") == "true", ShareMetadata: os.Getenv("CB_NOTIFICATIONS_SHARE_METADATA") == "true", TelegramEnabled: os.Getenv("CB_TELEGRAM_ENABLED") == "true", TeamsEnabled: os.Getenv("CB_TEAMS_ENABLED") == "true", SlackEnabled: os.Getenv("CB_SLACK_ENABLED") == "true", DiscordEnabled: os.Getenv("CB_DISCORD_ENABLED") == "true", ChatID: os.Getenv("CB_TELEGRAM_CHAT_ID"), MinimumSeverity: "critical", RepeatMinutes: 60, Namespaces: []string{}}
 	if value := os.Getenv("CB_NOTIFICATIONS_MINIMUM_SEVERITY"); value != "" {
 		notificationSettings.MinimumSeverity = value
 	}
@@ -125,7 +125,7 @@ func run() error {
 	if value := os.Getenv("CB_NOTIFICATIONS_NAMESPACES"); value != "" {
 		notificationSettings.Namespaces = strings.Split(value, ",")
 	}
-	if err := notifier.Configure(notifications.Input{Settings: notificationSettings, TelegramToken: os.Getenv("CB_TELEGRAM_BOT_TOKEN"), TeamsWebhook: os.Getenv("CB_TEAMS_WEBHOOK_URL")}); err != nil {
+	if err := notifier.Configure(notifications.Input{Settings: notificationSettings, TelegramToken: os.Getenv("CB_TELEGRAM_BOT_TOKEN"), TeamsWebhook: os.Getenv("CB_TEAMS_WEBHOOK_URL"), SlackWebhook: os.Getenv("CB_SLACK_WEBHOOK_URL"), DiscordWebhook: os.Getenv("CB_DISCORD_WEBHOOK_URL")}); err != nil {
 		return err
 	}
 	var workers sync.WaitGroup

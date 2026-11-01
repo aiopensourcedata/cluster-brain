@@ -64,20 +64,24 @@ configuration reads and test delivery. They do not change Kubernetes state.
 
 - `GET /api/v1/notifications/config`: returns settings, credential-presence flags,
   and each channel's last attempt/success/status. Never returns bot tokens or the
-  signed Teams webhook URL. `accepted` means the destination accepted the HTTP
+  webhook URLs. `accepted` means the destination accepted the HTTP
   request, not that a person received it.
 - `PUT /api/v1/notifications/config`: accepts `enabled`, `shareMetadata`,
-  `telegramEnabled`, `teamsEnabled`, `chatId`, `minimumSeverity` (`critical` or
+  `telegramEnabled`, `teamsEnabled`, `slackEnabled`, `discordEnabled`, `chatId`, `minimumSeverity` (`critical` or
   `warning`, which includes critical), `namespaces` (up to 20; empty means all),
   and `repeatMinutes` (5–1440). Optional write-only `telegramToken` and
-  `teamsWebhook` replace credentials; empty/omitted values preserve them.
-  `clearTelegram`/`clearTeams` explicitly remove credentials. Disable notifications
+  `teamsWebhook`, `slackWebhook`, and `discordWebhook` replace credentials; empty/omitted values preserve them.
+  `clearTelegram`/`clearTeams`/`clearSlack`/`clearDiscord` explicitly remove credentials. Disable notifications
   or the affected channel before clearing its credential. Enabled delivery needs
   explicit metadata-sharing consent and configured enabled destinations.
-- `POST /api/v1/notifications/test`: accepts `{"channel":"telegram"}` or `teams`.
+- `POST /api/v1/notifications/test`: accepts `{"channel":"telegram"}` or `teams`, `slack`, `discord`.
   Sends a fixed test message without resource data using the saved configuration.
   Disabled channels cannot send tests. Tests and automatic delivery share a
   once-per-30-seconds limit per channel; requests have a five-second deadline.
+
+Slack and Discord incoming webhook URLs are restricted to provider-owned hosts.
+Long digests are truncated to fit provider message limits; Discord mentions and
+embeds are disabled. No generic webhook destination is accepted.
 
 Every 30 seconds the worker scans synchronized cached inventory for deterministic
 findings. An incomplete initial sync or any historical watch warning suppresses

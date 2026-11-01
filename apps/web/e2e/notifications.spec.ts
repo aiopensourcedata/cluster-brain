@@ -7,6 +7,8 @@ test("notification credentials, filters, consent, tests and removal", async ({
     shareMetadata: false,
     telegramEnabled: false,
     teamsEnabled: false,
+    slackEnabled: false,
+    discordEnabled: false,
     chatId: "",
     minimumSeverity: "critical",
     namespaces: [],
@@ -32,11 +34,19 @@ test("notification credentials, filters, consent, tests and removal", async ({
           teamsWebhook,
           clearTelegram,
           clearTeams,
+          slackWebhook,
+          discordWebhook,
+          clearSlack,
+          clearDiscord,
           ...settings
         } = input;
         config = {
           ...config,
           ...settings,
+          slackConfigured:
+            !clearSlack && (!!slackWebhook || !!config.slackConfigured),
+          discordConfigured:
+            !clearDiscord && (!!discordWebhook || !!config.discordConfigured),
           telegramConfigured: clearTelegram
             ? false
             : !!telegramToken || config.telegramConfigured,
@@ -115,6 +125,14 @@ test("notification credentials, filters, consent, tests and removal", async ({
   await panel.getByLabel("Enable health notifications").check();
   await panel.getByLabel("Send to Telegram").check();
   await panel.getByLabel("Send to Teams").check();
+  await panel.getByLabel("Send to Slack").check();
+  await panel.getByLabel("Send to Discord").check();
+  await panel
+    .getByLabel("Slack webhook URL", { exact: true })
+    .fill("https://hooks.slack.com/services/T123/B456/private");
+  await panel
+    .getByLabel("Discord webhook URL", { exact: true })
+    .fill("https://discord.com/api/webhooks/123/private");
   await panel
     .getByLabel("Telegram bot token", { exact: true })
     .fill("123456:abcdefghijklmnopqrstuvwxyz012345");
@@ -141,6 +159,8 @@ test("notification credentials, filters, consent, tests and removal", async ({
     repeatMinutes: 30,
     telegramEnabled: true,
     teamsEnabled: true,
+    slackEnabled: true,
+    discordEnabled: true,
   });
   await expect(
     panel.getByLabel("Telegram bot token", { exact: true }),
@@ -151,6 +171,22 @@ test("notification credentials, filters, consent, tests and removal", async ({
   expect(deliveries).toEqual([{ channel: "telegram" }]);
   await panel.getByRole("button", { name: "Test Teams" }).click();
   await expect(panel.getByRole("alert")).toHaveText("Delivery is rate limited");
+  await panel.getByRole("button", { name: "Test Slack", exact: true }).click();
+  await expect(panel.getByRole("status")).toContainText("Test accepted");
+  await panel
+    .getByRole("button", { name: "Test Discord", exact: true })
+    .click();
+  await expect(panel.getByRole("status")).toContainText("Test accepted");
+  expect(deliveries.slice(-2)).toEqual([
+    { channel: "slack" },
+    { channel: "discord" },
+  ]);
+  await expect(
+    panel.getByLabel("Slack webhook URL", { exact: true }),
+  ).toHaveValue("");
+  await expect(
+    panel.getByLabel("Discord webhook URL", { exact: true }),
+  ).toHaveValue("");
   await panel.getByLabel("Send to Teams").uncheck();
   await panel
     .locator(".channel-card")

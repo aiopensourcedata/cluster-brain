@@ -60,6 +60,21 @@ Collection uses bounded five-second requests every 30 seconds, independently of 
 
 ## Telegram and Microsoft Teams notifications
 
+Slack and Discord are also supported. In **Settings → Notifications**, enable the channel,
+paste its incoming webhook URL, save, and send a test. For Slack, create an app,
+enable Incoming Webhooks, and add one to your channel (`hooks.slack.com/services/...`).
+For Discord, create a webhook in the channel's **Integrations → Webhooks** settings
+(`discord.com/api/webhooks/...`). Webhook URLs are credentials and are never returned by the API.
+Slack messages use plain text blocks; Discord mentions and embeds are suppressed.
+
+To preserve these channels across restarts, set Helm `notifications.slackEnabled`
+and/or `notifications.discordEnabled` and put the URLs in the configured credentials
+Secret under `slack-webhook-url` and `discord-webhook-url`. Direct server deployments
+can use `CB_SLACK_ENABLED`, `CB_SLACK_WEBHOOK_URL`, `CB_DISCORD_ENABLED`, and
+`CB_DISCORD_WEBHOOK_URL`. The global notification and metadata-sharing settings
+must also be enabled. Severity, namespace, repeat, and delivery limits apply to all channels.
+
+
 Open **Settings → Notifications** to enable a channel, enter its credentials,
 choose namespace/severity filters, approve metadata sharing, save, and send a test.
 Telegram needs a bot token from BotFather and a numeric chat ID (or `@channel`).
@@ -77,7 +92,7 @@ mode. See [Microsoft's Workflows instructions](https://learn.microsoft.com/en-us
 and [Telegram's sendMessage contract](https://core.telegram.org/bots/api#sendmessage).
 
 Settings entered in the UI are in memory. To preserve them, provision an external
-Kubernetes Secret with `telegram-bot-token` and/or `teams-webhook-url` keys through
+Kubernetes Secret with `telegram-bot-token`, `teams-webhook-url`, `slack-webhook-url`, and/or `discord-webhook-url` keys through
 your secret manager. Set these Helm installation values (never put credentials in
 values or command arguments):
 
