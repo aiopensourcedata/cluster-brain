@@ -1551,3 +1551,24 @@ main > header > span {
 .graph-label .rt-Badge {
   margin-top: 9px;
 }
+
+.notification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+  align-items: center;
+}
+.notification-status {
+  margin-top: 24px;
+}
+.notification-status > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 8px 0;
+}
+.notification-status dd {
+  margin: 0;
+}

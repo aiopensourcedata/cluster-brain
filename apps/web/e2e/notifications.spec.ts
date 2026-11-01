@@ -1,0 +1,170 @@
+import { test, expect } from "@playwright/test";
+test("notification credentials, filters, consent, tests and removal", async ({
+  page,
+}) => {
+  let config: Record<string, unknown> = {
+    enabled: false,
+    shareMetadata: false,
+    telegramEnabled: false,
+    teamsEnabled: false,
+    chatId: "",
+    minimumSeverity: "critical",
+    namespaces: [],
+    repeatMinutes: 60,
+    telegramConfigured: false,
+    teamsConfigured: false,
+    telegramDelivery: { status: "" },
+    teamsDelivery: { status: "" },
+    notice: "",
+  };
+  const saved: Record<string, unknown>[] = [],
+    deliveries: Record<string, unknown>[] = [],
+    errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/api/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/notifications/config")) {
+      if (route.request().method() === "PUT") {
+        const input = route.request().postDataJSON();
+        saved.push(input);
+        const {
+          telegramToken,
+          teamsWebhook,
+          clearTelegram,
+          clearTeams,
+          ...settings
+        } = input;
+        config = {
+          ...config,
+          ...settings,
+          telegramConfigured: clearTelegram
+            ? false
+            : !!telegramToken || config.telegramConfigured,
+          teamsConfigured: clearTeams
+            ? false
+            : !!teamsWebhook || config.teamsConfigured,
+        };
+      }
+      return route.fulfill({ json: config });
+    }
+    if (path.endsWith("/notifications/test")) {
+      expect(route.request().method()).toBe("POST");
+      const input = route.request().postDataJSON();
+      deliveries.push(input);
+      if (input.channel === "teams")
+        return route.fulfill({
+          status: 400,
+          json: {
+            error: {
+              code: "notification_failed",
+              message: "Delivery is rate limited",
+            },
+          },
+        });
+      config.telegramDelivery = {
+        status: "accepted",
+        lastAttempt: "2026-11-01T10:00:00Z",
+      };
+      return route.fulfill({ json: config });
+    }
+    if (path.endsWith("/ai/config"))
+      return route.fulfill({
+        json: {
+          enabled: false,
+          available: true,
+          provider: "ollama",
+          endpoint: "http://127.0.0.1:11434",
+          model: "",
+          contextTokens: 4096,
+          allowedEndpoints: ["http://127.0.0.1:11434"],
+        },
+      });
+    if (path.endsWith("/status"))
+      return route.fulfill({
+        json: {
+          version: "test",
+          synced: true,
+          resources: {},
+          watchErrorAt: {},
+          ai: { enabled: false },
+          logsEnabled: false,
+        },
+      });
+    if (path.endsWith("/overview"))
+      return route.fulfill({
+        json: {
+          counts: {},
+          podStates: {},
+          nodeStates: {},
+          workloads: [],
+          warnings: [],
+          workloadsTruncated: false,
+        },
+      });
+    return route.fulfill({ json: { items: [], total: 0 } });
+  });
+  await page.goto("/");
+  await page.getByLabel("Operator access token").fill("test-operator-token");
+  await page.getByRole("button", { name: "Connect to cluster" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const panel = page
+    .locator("article")
+    .filter({
+      has: page.getByRole("heading", { name: "Notifications", exact: true }),
+    });
+  await expect(
+    panel.getByRole("button", { name: "Test Telegram" }),
+  ).toBeDisabled();
+  await panel.getByLabel("Enable health notifications").check();
+  await panel.getByLabel("Send to Telegram").check();
+  await panel.getByLabel("Send to Teams").check();
+  await panel
+    .getByLabel("Telegram bot token", { exact: true })
+    .fill("123456:abcdefghijklmnopqrstuvwxyz012345");
+  await panel.getByLabel("Telegram chat ID").fill("-10012345");
+  await panel
+    .getByLabel("Teams Workflows webhook URL")
+    .fill(
+      "https://example.environment.api.powerplatform.com/workflows/id/invoke?sig=private-test",
+    );
+  await panel.getByLabel("Namespace filters").fill("app, monitoring");
+  await panel.getByLabel("Repeat interval (minutes)").fill("30");
+  await panel
+    .getByLabel("I approve sending resource identities", { exact: false })
+    .check();
+  await panel.getByRole("button", { name: "Save notifications" }).click();
+  await expect(panel.getByRole("status")).toContainText(
+    "saved for this process",
+  );
+  expect(saved[0]).toMatchObject({
+    enabled: true,
+    shareMetadata: true,
+    namespaces: ["app", "monitoring"],
+    repeatMinutes: 30,
+    telegramEnabled: true,
+    teamsEnabled: true,
+  });
+  await expect(
+    panel.getByLabel("Telegram bot token", { exact: true }),
+  ).toHaveValue("");
+  await expect(panel.getByLabel("Teams Workflows webhook URL")).toHaveValue("");
+  await panel.getByRole("button", { name: "Test Telegram" }).click();
+  await expect(panel.getByRole("status")).toContainText("Test accepted");
+  expect(deliveries).toEqual([{ channel: "telegram" }]);
+  await panel.getByRole("button", { name: "Test Teams" }).click();
+  await expect(panel.getByRole("alert")).toHaveText("Delivery is rate limited");
+  await panel.getByLabel("Send to Teams").uncheck();
+  await panel.getByLabel("Remove stored Teams webhook on save").check();
+  await panel.getByRole("button", { name: "Save notifications" }).click();
+  await expect(panel.getByRole("status")).toContainText(
+    "saved for this process",
+  );
+  expect(saved[1]).toMatchObject({
+    clearTeams: true,
+    teamsWebhook: "",
+    teamsEnabled: false,
+    telegramToken: "",
+  });
+  expect(config.teamsConfigured).toBe(false);
+  expect(errors).toEqual([]);
+});

@@ -107,13 +107,14 @@ export async function request<T>(
   token: string,
   signal?: AbortSignal,
   body?: unknown,
+  method?: "POST" | "PUT",
 ): Promise<T> {
   const response = await fetch("/api/v1/" + path, {
     headers: {
       Authorization: "Bearer " + token,
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
-    method: body ? "PUT" : "GET",
+    method: method ?? (body ? "PUT" : "GET"),
     body: body ? JSON.stringify(body) : undefined,
     signal,
   });

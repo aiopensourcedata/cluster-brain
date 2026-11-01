@@ -205,3 +205,19 @@ workload lifecycles on Kubernetes 1.34.0: 15 verified captures, six injections,
 constant runtime image, distinct identities and successful namespace cleanup.
 All 15 bundles passed offline inspection/import; the new v3 plan passed dry-run
 with no model calls. See the [record](evaluation/fresh-series-2026-10-27.md).
+
+## Telegram and Teams notification checks (1 November 2026)
+
+The full Go race suite, `go vet ./...`, backend build, frontend TypeScript/Vite
+build, Helm lint and Secret-backed Helm rendering passed. Notification unit/API
+checks cover consent, authentication, credential-presence responses, retaining
+and clearing credentials, namespace/severity filtering, digest limits, repeat
+suppression, shared test/automatic throttling, cancellation after sender entry,
+independent channel failures, destination/IP restrictions, and Telegram/Teams
+payload contracts. The final cancellation changes passed focused race/vet checks.
+
+Ten mocked Chrome tests passed for notification configuration and tests, provider
+settings and authentication. These checks do not establish real Telegram or
+Teams delivery, tenant-policy compatibility, or live Kubernetes notification
+behavior. No messages were sent to an external chat or channel and no new
+container image was built/deployed for this feature.

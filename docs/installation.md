@@ -57,3 +57,60 @@ Install a compatible Metrics Server separately, then set the Helm installation o
 The dashboard and resource details show current CPU (millicores), memory working set (MiB), sample timestamp/window, Pod requests/limits and Node allocatable resources. Missing configuration is shown as not set, not zero. Pod totals use Kubernetes' resource helpers, including init-container and Pod-level resource rules; mixed unlimited-container limits are not displayed as a finite Pod cap. Per-container usage/configuration is available in details. Requests describe configured specifications, not necessarily current allocations during an in-place resize.
 
 Collection uses bounded five-second requests every 30 seconds, independently of inventory and API requests. A missing API, denied permission or invalid response clears that kind's cached samples and leaves the dashboard usable. Samples older than two minutes are marked stale. At most 5000 samples per kind are cached; truncation is explicit in API availability metadata. The UI shows up to 50 samples; use namespace filters or resource details for larger inventories. Metrics API support currently targets `metrics.k8s.io/v1beta1`. This is current resource inspection, not historical monitoring; see [Kubernetes' metrics pipeline](https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/).
+
+## Telegram and Microsoft Teams notifications
+
+Open **Settings → Notifications** to enable a channel, enter its credentials,
+choose namespace/severity filters, approve metadata sharing, save, and send a test.
+Telegram needs a bot token from BotFather and a numeric chat ID (or `@channel`).
+The recipient must start the bot or grant it permission to post in the group/channel.
+No subscription commands or Telegram inbound webhook are installed.
+
+For Teams, use the Workflows app to create a **When a Teams webhook request is
+received** trigger configured for **Anyone**, followed by an action that posts the
+received Adaptive Card to your destination. Assign a co-owner so the workflow is
+not tied to one employee's account. Use the signed webhook URL as the credential.
+Only HTTPS Workflows URLs on `*.environment.api.powerplatform.com` and
+`*.logic.azure.com` are supported. Legacy connector URLs and OAuth-authenticated
+workflows are not supported. Tenant policy may prevent the required authentication
+mode. See [Microsoft's Workflows instructions](https://learn.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/add-incoming-webhook)
+and [Telegram's sendMessage contract](https://core.telegram.org/bots/api#sendmessage).
+
+Settings entered in the UI are in memory. To preserve them, provision an external
+Kubernetes Secret with `telegram-bot-token` and/or `teams-webhook-url` keys through
+your secret manager. Set these Helm installation values (never put credentials in
+values or command arguments):
+
+```yaml
+notifications:
+  enabled: true
+  shareMetadata: true
+  telegramEnabled: true
+  teamsEnabled: false
+  chatId: '-1001234567890' # Replace with your actual destination.
+  minimumSeverity: critical
+  namespaces: [] # All namespaces, or a list of up to 20 names.
+  repeatMinutes: 60
+  credentialsSecret: cluster-brain-notifications
+```
+
+For source-based operation, the equivalent variables are
+`CB_NOTIFICATIONS_ENABLED`, `CB_NOTIFICATIONS_SHARE_METADATA`,
+`CB_TELEGRAM_ENABLED`, `CB_TEAMS_ENABLED`, `CB_TELEGRAM_CHAT_ID`,
+`CB_NOTIFICATIONS_MINIMUM_SEVERITY`, `CB_NOTIFICATIONS_REPEAT_MINUTES`, and
+`CB_NOTIFICATIONS_NAMESPACES` (comma-separated). Supply secrets through
+`CB_TELEGRAM_BOT_TOKEN` and `CB_TEAMS_WEBHOOK_URL`. Environment/Secret changes
+require a process restart. When NetworkPolicy is enabled, permit DNS and HTTPS
+egress to the chosen services; the chart does not configure service-aware egress.
+Ambient HTTP proxies and private-network destinations are intentionally unsupported.
+
+Digests contain finding codes and resource identities, excluding logs, event
+messages, Secret contents and AI output. Notifications work without AI. Delivery
+starts after synchronized inventory is available; historical watch warnings
+suppress automatic sends. The first scan includes existing eligible findings.
+Repeat suppression, status and pending work are in memory; settings edits and
+restarts can repeat alerts, and outages can lose notifications. There is no
+recovery notification, durable queue or individual subscription. Tests use the
+saved configuration and the same per-channel 30-second limit. A successful test
+means HTTP acceptance, not confirmed delivery to a person. See the
+[API and delivery bounds](api.md#notifications).

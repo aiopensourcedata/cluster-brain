@@ -1,5 +1,6 @@
 import { Badge } from "@radix-ui/themes";
 import type { Status } from "../api";
+import { NotificationSettings } from "./NotificationSettings";
 import { ProviderSettings } from "./ProviderSettings";
 export function SettingsPage({
   status,
@@ -60,6 +61,7 @@ export function SettingsPage({
         ))}
       </article>
       <ProviderSettings token={token} />
+      <NotificationSettings token={token} />
     </div>
   );
 }

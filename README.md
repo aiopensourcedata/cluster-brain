@@ -6,11 +6,12 @@ A self-hosted Kubernetes dashboard with resource inventory, health findings, opt
 - Inspect resource conditions, containers, and bounded Pod logs.
 - Explore relationships from ownership, selectors, EndpointSlices, and references.
 - Investigate a selected resource with read-only tools and cited evidence.
+- Receive opt-in health-finding notifications through Telegram or Microsoft Teams Workflows.
 - Capture investigations with the CLI and inspect evidence age, identity changes, and citation references offline.
 
 Light and dark themes follow your initial system preference and can be changed from the header. Tokens are verified before the workspace opens.
 
-Kubernetes access is read-only. AI and logs are disabled by default. The dashboard needs neither a model provider nor a database.
+Kubernetes access is read-only. AI, logs and notifications are disabled by default. The dashboard needs neither a model provider nor a database.
 
 ## Install
 
@@ -53,6 +54,7 @@ for kind installation and incident checks.
 - [Installation](docs/installation.md)
 - [Local development](docs/development.md) and [testing](docs/testing.md)
 - [AI provider and log configuration](docs/ai.md)
+- [Telegram and Teams notification setup](docs/installation.md#telegram-and-microsoft-teams-notifications)
 - [Evidence capture and offline inspection](docs/investigations.md)
 - [Budgeted evidence retrieval](docs/retrieval.md)
 - [Structured investigation answers](docs/structured-answers.md)
