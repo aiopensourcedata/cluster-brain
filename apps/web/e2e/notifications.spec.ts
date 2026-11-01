@@ -107,11 +107,9 @@ test("notification credentials, filters, consent, tests and removal", async ({
   await page.getByLabel("Operator access token").fill("test-operator-token");
   await page.getByRole("button", { name: "Connect to cluster" }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  const panel = page
-    .locator("article")
-    .filter({
-      has: page.getByRole("heading", { name: "Notifications", exact: true }),
-    });
+  const panel = page.locator("article").filter({
+    has: page.getByRole("heading", { name: "Notifications", exact: true }),
+  });
   await expect(
     panel.getByRole("button", { name: "Test Telegram" }),
   ).toBeDisabled();
