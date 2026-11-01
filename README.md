@@ -68,4 +68,5 @@ for kind installation and incident checks.
 - [Security](docs/security/threat-model.md) and [permissions](docs/security/permissions.md)
 - [Known limitations](docs/limitations.md) and [contributing](CONTRIBUTING.md)
 
-Licensed under [Apache-2.0](LICENSE).
+Licensed under [Apache-2.0](LICENSE). Dependency notices are preserved in
+[THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

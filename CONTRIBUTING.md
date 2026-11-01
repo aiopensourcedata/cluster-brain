@@ -6,4 +6,5 @@ Keep changes focused. Update the API contract and documentation when behavior ch
 
 Kubernetes operations must remain read-only. Investigation tools require validated inputs, authorization, bounded results, and evidence references. Provider credentials and Secret contents must not appear in API responses or model context.
 
-Review dependency licenses and preserve required notices. Contributions use Apache-2.0. Report security issues privately to the maintainers without including credentials or unredacted cluster logs.
+Review dependency licenses and preserve required notices in
+[THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) when adding or updating dependencies. Contributions use Apache-2.0. Report security issues privately to the maintainers without including credentials or unredacted cluster logs.

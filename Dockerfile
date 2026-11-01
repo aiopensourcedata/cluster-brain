@@ -18,7 +18,7 @@ WORKDIR /app
 COPY --from=backend /out/cluster-brain /app/cluster-brain
 COPY --from=web /src/apps/web/dist /app/web
 COPY LICENSE /app/LICENSE
-COPY licenses /app/licenses
+COPY THIRD_PARTY_LICENSES.txt /app/THIRD_PARTY_LICENSES.txt
 ENV CB_LISTEN=0.0.0.0:8080 CB_WEB_DIR=/app/web
 USER 65532:65532
 EXPOSE 8080

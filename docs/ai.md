@@ -1,6 +1,6 @@
 # AI providers and bounded logs
 
-Cluster Brain supports Ollama, OpenRouter, direct OpenAI GPT, DeepSeek, Google Gemini, Anthropic Claude and Z.ai GLM models. Ollama uses its official MIT-licensed SDK; OpenRouter uses its official Apache-2.0 SDK. OpenAI, DeepSeek, Gemini and Z.ai GLM share the official Apache-2.0 OpenAI Go SDK, pinned at v3.86.0. Anthropic uses its native official Apache-2.0 Go SDK, pinned at v2.4.0. Dependencies are pinned in go.mod and license copies are in `licenses/`. **Go 1.26.10+** is required; the Dockerfile supplies it. Ollama models must already be installed. Cluster Brain never pulls a model, runs a shell, or sends a write request to Kubernetes.
+Cluster Brain supports Ollama, OpenRouter, direct OpenAI GPT, DeepSeek, Google Gemini, Anthropic Claude and Z.ai GLM models. Ollama uses its official MIT-licensed SDK; OpenRouter uses its official Apache-2.0 SDK. OpenAI, DeepSeek, Gemini and Z.ai GLM share the official Apache-2.0 OpenAI Go SDK, pinned at v3.86.0. Anthropic uses its native official Apache-2.0 Go SDK, pinned at v2.4.0. Dependencies are pinned in go.mod and license copies are in [THIRD_PARTY_LICENSES.txt](../THIRD_PARTY_LICENSES.txt). **Go 1.26.10+** is required; the Dockerfile supplies it. Ollama models must already be installed. Cluster Brain never pulls a model, runs a shell, or sends a write request to Kubernetes.
 
 ## Local backend
 
