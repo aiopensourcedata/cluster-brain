@@ -134,7 +134,9 @@ func matchesBlocker(code, message string) bool {
 	case "insufficient_memory":
 		return strings.Contains(m, "insufficient memory")
 	case "node_affinity":
-		return strings.Contains(m, "node affinity") || strings.Contains(m, "pod affinity") || strings.Contains(m, "node selector")
+		return strings.Contains(m, "node affinity") || strings.Contains(m, "pod affinity") ||
+			strings.Contains(m, "anti-affinity") || strings.Contains(m, "anti affinity") ||
+			strings.Contains(m, "node selector")
 	case "untolerated_taint":
 		return strings.Contains(m, "untolerated taint")
 	case "unbound_pvc":

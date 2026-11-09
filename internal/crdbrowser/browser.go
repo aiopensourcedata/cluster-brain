@@ -51,7 +51,22 @@ type Result struct {
 	Notice    string       `json:"notice"`
 }
 
+func schemaRequired(schema map[string]interface{}, fallback map[string]bool) map[string]bool {
+	names, found, _ := unstructured.NestedStringSlice(schema, "required")
+	if !found || len(names) == 0 {
+		return fallback
+	}
+	out := make(map[string]bool, len(names))
+	for _, name := range names {
+		out[name] = true
+	}
+	return out
+}
+
 func schemaPaths(schema map[string]interface{}, prefix string, depth int, required map[string]bool, fields *[]SchemaField) bool {
+	// A schema's own required list applies to its properties, including at the
+	// root and inside array items/additionalProperties.
+	required = schemaRequired(schema, required)
 	properties, _, _ := unstructured.NestedMap(schema, "properties")
 	if len(properties) > 0 {
 		names := make([]string, 0, len(properties))
@@ -108,6 +123,20 @@ func schemaPaths(schema map[string]interface{}, prefix string, depth int, requir
 				if schemaPaths(additional, path+"{}", depth+1, nil, fields) {
 					return true
 				}
+			}
+		}
+	}
+	// Composition keywords are common in CRD schemas. Traverse each variant at
+	// the same path so its properties are visible to the structural browser.
+	for _, keyword := range []string{"oneOf", "anyOf", "allOf"} {
+		variants, _, _ := unstructured.NestedSlice(schema, keyword)
+		for _, raw := range variants {
+			variant, ok := raw.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			if schemaPaths(variant, prefix, depth, nil, fields) {
+				return true
 			}
 		}
 	}

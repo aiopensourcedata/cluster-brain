@@ -12,6 +12,12 @@ func Fields(raw []byte, t reflect.Type) bool {
 	names := map[string]bool{}
 	var fields func(reflect.Type)
 	fields = func(t reflect.Type) {
+		for t.Kind() == reflect.Pointer {
+			t = t.Elem()
+		}
+		if t.Kind() != reflect.Struct {
+			return
+		}
 		for i := 0; i < t.NumField(); i++ {
 			f := t.Field(i)
 			if f.Anonymous {

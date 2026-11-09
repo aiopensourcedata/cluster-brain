@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"regexp"
 	"time"
 
 	"github.com/aiopensourcedata/cluster-brain/internal/diagnosis"
+	"github.com/aiopensourcedata/cluster-brain/internal/jsoncheck"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 )
 
@@ -113,6 +115,9 @@ func Decode(r io.Reader) (Bundle, error) {
 	}
 	if len(raw) > MaxBundleBytes {
 		return b, errors.New("bundle exceeds 2 MiB limit")
+	}
+	if jsoncheck.Unique(raw, 32) != nil || !jsoncheck.Fields(raw, reflect.TypeOf(b)) {
+		return b, errors.New("invalid or ambiguous evidence bundle JSON")
 	}
 	if err := json.Unmarshal(raw, &b); err != nil {
 		return b, errors.New("invalid evidence bundle JSON")

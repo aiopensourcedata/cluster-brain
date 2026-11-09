@@ -56,7 +56,15 @@ func podEffectiveRequests(pod *unstructured.Unstructured) map[string]resource.Qu
 		if !ok {
 			continue
 		}
+		// Native sidecars (restartPolicy: Always) run alongside app containers
+		// for the Pod's lifetime and belong in the steady-state sum, not the
+		// serial init-container maximum.
+		restartPolicy, _, _ := unstructured.NestedString(container, "restartPolicy")
 		for key, request := range parsedRequests(container, "resources", "requests") {
+			if restartPolicy == "Always" {
+				addRequest(app, key, request)
+				continue
+			}
 			current := initMax[key]
 			if request.Cmp(current) > 0 {
 				initMax[key] = request

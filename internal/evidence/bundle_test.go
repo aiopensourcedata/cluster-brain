@@ -20,6 +20,26 @@ func fixture() Bundle {
 		Answer:   "Pending [E1]."}
 }
 
+func TestDecodeRejectsUnknownOrDuplicateEnvelopeFields(t *testing.T) {
+	raw, err := json.Marshal(fixture())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &object); err != nil {
+		t.Fatal(err)
+	}
+	object["unknownEnvelopeField"] = json.RawMessage(`true`)
+	unknown, _ := json.Marshal(object)
+	if _, err := Decode(strings.NewReader(string(unknown))); err == nil {
+		t.Fatal("unknown top-level field accepted")
+	}
+	duplicate := strings.Replace(string(raw), `"schemaVersion":`, `"schemaVersion":"duplicate","schemaVersion":`, 1)
+	if _, err := Decode(strings.NewReader(duplicate)); err == nil {
+		t.Fatal("duplicate top-level key accepted")
+	}
+}
+
 func frame(event string, value any) string {
 	raw, _ := json.Marshal(value)
 	return fmt.Sprintf("event: %s\ndata: %s\n\n", event, raw)

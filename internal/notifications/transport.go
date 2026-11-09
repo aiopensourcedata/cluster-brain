@@ -55,7 +55,14 @@ func validChannelWebhook(channel, raw string) bool {
 }
 func publicAddress(ip netip.Addr) bool {
 	ip = ip.Unmap()
-	for _, block := range []string{"100.64.0.0/10", "192.0.0.0/24", "198.18.0.0/15", "2001:db8::/32", "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24"} {
+	for _, block := range []string{
+		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "198.18.0.0/15",
+		"192.88.99.0/24", "240.0.0.0/4",
+		"2001:db8::/32", "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24",
+		// IPv6 transition prefixes can embed or route to IPv4 private,
+		// link-local or metadata addresses.
+		"64:ff9b::/96", "64:ff9b:1::/48", "2002::/16", "2001::/32",
+	} {
 		if netip.MustParsePrefix(block).Contains(ip) {
 			return false
 		}

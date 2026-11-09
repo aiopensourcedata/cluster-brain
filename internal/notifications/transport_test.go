@@ -13,6 +13,23 @@ import (
 type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+func TestPublicAddressRejectsTransitionAndReservedRanges(t *testing.T) {
+	for _, raw := range []string{
+		"64:ff9b::a9fe:a9fe", "64:ff9b:1::1", "2002:a9fe:a9fe::1",
+		"2001:0000:4136:e378:8000:63bf:3fff:fdd2",
+		"240.0.0.1", "0.1.2.3", "192.88.99.1",
+	} {
+		if publicAddress(netip.MustParseAddr(raw)) {
+			t.Errorf("transition or reserved address allowed: %s", raw)
+		}
+	}
+	for _, raw := range []string{"93.184.216.34", "2606:4700:4700::1111"} {
+		if !publicAddress(netip.MustParseAddr(raw)) {
+			t.Errorf("public address blocked: %s", raw)
+		}
+	}
+}
+
 func TestPayloadsAndResponseValidation(t *testing.T) {
 	for _, name := range []string{"telegram", "teams"} {
 		t.Run(name, func(t *testing.T) {

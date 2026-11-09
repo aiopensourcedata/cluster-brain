@@ -103,6 +103,26 @@ func TestOpenRouterIncompleteAndErrorStreams(t *testing.T) {
 		})
 	}
 }
+func TestOpenRouterFinishReasonsMapToFailureCodes(t *testing.T) {
+	for name, tc := range map[string]struct {
+		body, code string
+	}{
+		"length":     {chunk("partial", "length"), "response_token_limit"},
+		"incomplete": {chunk("partial", ""), "response_incomplete"},
+		"filter":     {chunk("partial", "content_filter"), "response_filtered"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := openRouterFixture(t, func(*http.Request) (*http.Response, error) {
+				return providerResponse(200, "text/event-stream", tc.body), nil
+			})
+			err := p.Stream(context.Background(), Generation{MaxTokens: 128}, func(string) error { return nil })
+			if code, _ := describeFailure(err); code != tc.code {
+				t.Fatalf("got failure code %q, want %q (err=%v)", code, tc.code, err)
+			}
+		})
+	}
+}
+
 func TestOpenRouterCatalogFreeFirstAndNoCredential(t *testing.T) {
 	p := openRouterFixture(t, func(r *http.Request) (*http.Response, error) {
 		if r.Header.Get("Authorization") != "" || r.URL.Path != "/api/v1/models" {

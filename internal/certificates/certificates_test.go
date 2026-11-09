@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
@@ -62,6 +63,29 @@ func TestSanitizeSecretIgnoresNonTLSAndMissingCertificate(t *testing.T) {
 	}
 	if _, found, _ := unstructured.NestedBool(withoutCertificate.Object, "status", trackingField, "parsed"); !found {
 		t.Fatal("missing certificate status was not retained")
+	}
+}
+
+func TestSanitizersRetainDeletionTimestamp(t *testing.T) {
+	deleted := metav1.NewTime(time.Now().UTC().Truncate(time.Second))
+	for _, tc := range []struct {
+		name     string
+		object   *unstructured.Unstructured
+		sanitize func(*unstructured.Unstructured) (*unstructured.Unstructured, bool)
+	}{
+		{"Secret", &unstructured.Unstructured{Object: map[string]interface{}{"apiVersion": "v1", "kind": "Secret", "type": "kubernetes.io/tls", "metadata": map[string]interface{}{"name": "edge", "namespace": "apps"}}}, SanitizeSecret},
+		{"Certificate", &unstructured.Unstructured{Object: map[string]interface{}{"apiVersion": "cert-manager.io/v1", "kind": "Certificate", "metadata": map[string]interface{}{"name": "edge", "namespace": "apps"}}}, SanitizeCertificate},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.object.SetDeletionTimestamp(&deleted)
+			got, ok := tc.sanitize(tc.object)
+			if !ok {
+				t.Fatal("object was not sanitized")
+			}
+			if got.GetDeletionTimestamp() == nil || !got.GetDeletionTimestamp().Equal(&deleted) {
+				t.Fatalf("deletion timestamp lost: %+v", got.GetDeletionTimestamp())
+			}
+		})
 	}
 }
 

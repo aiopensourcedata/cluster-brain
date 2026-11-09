@@ -60,6 +60,52 @@ func TestBuildReturnsBoundedStructuralSchemaWithoutSchemaTextOrDefaults(t *testi
 	}
 }
 
+func TestBuildTraversesCompositionAndArrayRequiredFields(t *testing.T) {
+	definition := crd("widgets.example.test", map[string]interface{}{
+		"type":     "object",
+		"required": []interface{}{"spec"},
+		"properties": map[string]interface{}{
+			"spec": map[string]interface{}{
+				"type": "object",
+				"properties": map[string]interface{}{
+					"variant": map[string]interface{}{
+						"oneOf": []interface{}{
+							map[string]interface{}{"type": "object", "properties": map[string]interface{}{"alpha": map[string]interface{}{"type": "string"}}},
+							map[string]interface{}{"type": "object", "properties": map[string]interface{}{"beta": map[string]interface{}{"type": "integer"}}},
+						},
+					},
+					"containers": map[string]interface{}{
+						"type": "array",
+						"items": map[string]interface{}{
+							"type":     "object",
+							"required": []interface{}{"image"},
+							"properties": map[string]interface{}{
+								"image": map[string]interface{}{"type": "string"},
+							},
+						},
+					},
+				},
+			},
+		},
+	})
+	result := Build([]*unstructured.Unstructured{definition}, true)
+	fields := map[string]SchemaField{}
+	for _, field := range result.Items[0].Versions[0].Schema {
+		fields[field.Path] = field
+	}
+	for _, path := range []string{"spec.variant.alpha", "spec.variant.beta", "spec.containers[].image"} {
+		if _, ok := fields[path]; !ok {
+			t.Fatalf("missing composition/array field %s: %+v", path, fields)
+		}
+	}
+	if !fields["spec.containers[].image"].Required {
+		t.Fatal("required field inside array items was not marked")
+	}
+	if !fields["spec"].Required {
+		t.Fatal("top-level required field was not marked")
+	}
+}
+
 func TestBuildCapsDefinitionAndTotalSchemaCounts(t *testing.T) {
 	properties := map[string]interface{}{}
 	for i := 0; i < 300; i++ {

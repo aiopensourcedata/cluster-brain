@@ -26,6 +26,7 @@ func SanitizeCertificate(certificate *unstructured.Unstructured) (*unstructured.
 	redacted.SetUID(certificate.GetUID())
 	redacted.SetResourceVersion(certificate.GetResourceVersion())
 	redacted.SetCreationTimestamp(certificate.GetCreationTimestamp())
+	redacted.SetDeletionTimestamp(certificate.GetDeletionTimestamp())
 	status := map[string]interface{}{}
 	if notAfter, found, _ := unstructured.NestedString(certificate.Object, "status", "notAfter"); found {
 		status["notAfter"] = notAfter
@@ -92,6 +93,7 @@ func metadataOnly(secret *unstructured.Unstructured) *unstructured.Unstructured 
 	redacted.SetUID(secret.GetUID())
 	redacted.SetResourceVersion(secret.GetResourceVersion())
 	redacted.SetCreationTimestamp(secret.GetCreationTimestamp())
+	redacted.SetDeletionTimestamp(secret.GetDeletionTimestamp())
 	return redacted
 }
 

@@ -27,7 +27,7 @@ func TestBuildDrainPreviewClassifiesPodsAndMatchesBudgets(t *testing.T) {
 		object(`{"kind":"PersistentVolumeClaim","metadata":{"name":"data","namespace":"apps"},"spec":{"volumeName":"local-data"},"status":{"phase":"Bound"}}`),
 		object(`{"kind":"PersistentVolume","metadata":{"name":"local-data"},"spec":{"local":{"path":"/host/private-path"}}}`),
 	}
-	result, found := Build(objects, "worker-a", map[string]bool{"Pod": true, "PodDisruptionBudget": true})
+	result, found := Build(objects, "worker-a", map[string]bool{"Pod": true, "PodDisruptionBudget": true, "Node": true, "PersistentVolumeClaim": true, "PersistentVolume": true})
 	if !found {
 		t.Fatal("expected Node to exist")
 	}
@@ -49,6 +49,26 @@ func TestBuildDrainPreviewClassifiesPodsAndMatchesBudgets(t *testing.T) {
 	}
 	if _, found := Build(objects, "missing", nil); found {
 		t.Fatal("missing Node should not produce a preview")
+	}
+}
+
+func TestPDBBudgetCountsNonEvictableMatchingPods(t *testing.T) {
+	objects := []*unstructured.Unstructured{
+		object(`{"kind":"Node","metadata":{"name":"worker-a"}}`),
+		object(`{"kind":"Pod","metadata":{"name":"agent","namespace":"apps","uid":"agent","labels":{"app":"agent"},"ownerReferences":[{"kind":"DaemonSet","name":"node-agent","uid":"ds"}]},"spec":{"nodeName":"worker-a"},"status":{"phase":"Running"}}`),
+		object(`{"kind":"PodDisruptionBudget","metadata":{"name":"agent-budget","namespace":"apps"},"spec":{"selector":{"matchLabels":{"app":"agent"}}},"status":{"disruptionsAllowed":1}}`),
+	}
+	result, found := Build(objects, "worker-a", map[string]bool{"Pod": true, "PodDisruptionBudget": true, "Node": true, "PersistentVolumeClaim": true, "PersistentVolume": true})
+	if !found || result.Skipped != 1 || len(result.Budgets) != 1 || result.Budgets[0].MatchingPods != 1 {
+		t.Fatalf("non-evictable Pod was not counted toward its PDB: %+v", result)
+	}
+}
+
+func TestDrainPreviewPartialIncludesNodeAndStorageSync(t *testing.T) {
+	objects := []*unstructured.Unstructured{object(`{"kind":"Node","metadata":{"name":"worker-a"}}`)}
+	result, found := Build(objects, "worker-a", map[string]bool{"Pod": true, "PodDisruptionBudget": true})
+	if !found || !result.Partial {
+		t.Fatalf("unsynced Node/storage inventory was not marked partial: %+v", result)
 	}
 }
 

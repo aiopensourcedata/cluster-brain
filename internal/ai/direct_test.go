@@ -166,6 +166,16 @@ func TestDirectCatalogAndTransportBounds(t *testing.T) {
 	}
 }
 
+func TestDirectGeminiCatalogNormalizesModelPrefix(t *testing.T) {
+	p := directFixture(t, "gemini", func(r *http.Request) (*http.Response, error) {
+		return providerResponse(200, "application/json", `{"object":"list","data":[{"id":"models/gemini-3.8-flash"},{"id":"models/text-embedding-004"}]}`), nil
+	})
+	ids, err := p.Models(context.Background())
+	if err != nil || len(ids) != 1 || ids[0] != "gemini-3.8-flash" {
+		t.Fatalf("Gemini catalog prefix was not normalized: %v %v", ids, err)
+	}
+}
+
 func TestDirectConfigurationPolicyAndCredentialSwitching(t *testing.T) {
 	s := New(&tools.Registry{}, nil)
 	defer s.Close()

@@ -169,7 +169,7 @@ func (p *openRouterProvider) Stream(ctx context.Context, g Generation, emit func
 				continue
 			}
 			if len(choice.Delta.ToolCalls) > 0 {
-				return errors.New("OpenRouter returned an unauthorized tool call")
+				return finishProblem("tool_calls")
 			}
 			if text, ok := choice.Delta.Content.Get(); ok && text != nil {
 				if err := emit(*text); err != nil {
@@ -181,9 +181,9 @@ func (p *openRouterProvider) Stream(ctx context.Context, g Generation, emit func
 				case "stop":
 					complete = true
 				case "length":
-					return errors.New("OpenRouter response reached its token limit; try a shorter question or another model")
+					return finishProblem("length")
 				default:
-					return errors.New("OpenRouter could not complete the response")
+					return finishProblem(string(*choice.FinishReason))
 				}
 			}
 		}
@@ -195,7 +195,7 @@ func (p *openRouterProvider) Stream(ctx context.Context, g Generation, emit func
 		return ctx.Err()
 	}
 	if !complete {
-		return errors.New("OpenRouter stream ended before completion")
+		return finishProblem("")
 	}
 	return nil
 }

@@ -119,7 +119,7 @@ func localStorageWarnings(pod *unstructured.Unstructured, objectsByID map[string
 // Build includes active Pods assigned to nodeName and matches namespace-local
 // PDB selectors against each Pod's observed labels.
 func Build(objects []*unstructured.Unstructured, nodeName string, synced map[string]bool) (Result, bool) {
-	result := Result{Pods: []Pod{}, Budgets: []Budget{}, Partial: !synced["Pod"] || !synced["PodDisruptionBudget"]}
+	result := Result{Pods: []Pod{}, Budgets: []Budget{}, Partial: !synced["Pod"] || !synced["PodDisruptionBudget"] || !synced["Node"] || !synced["PersistentVolumeClaim"] || !synced["PersistentVolume"]}
 	result.Notice = "Read-only estimate from cached Pod and PDB status. It does not call the eviction API; PDB allowances can change during a drain, and Kubernetes admission remains authoritative."
 	var node *unstructured.Unstructured
 	pods := []*unstructured.Unstructured{}
@@ -189,9 +189,10 @@ func Build(objects []*unstructured.Unstructured, nodeName string, synced map[str
 			}
 			id := cluster.ID("PodDisruptionBudget", pdb.GetNamespace(), pdb.GetName())
 			preview.PDBs = append(preview.PDBs, pdb.GetName())
-			if preview.Disposition == "eviction candidate" {
-				matchingByPDB[id]++
-			}
+			// A PDB governs every matching Pod, not only the ones this preview
+			// considers evictable (DaemonSet, mirror and unmanaged Pods still
+			// count toward the disruption budget).
+			matchingByPDB[id]++
 		}
 		result.TotalPods++
 		if len(result.Pods) < maxPreviewPods {

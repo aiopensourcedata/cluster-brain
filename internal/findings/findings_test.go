@@ -356,6 +356,36 @@ func TestImageHygieneFindingsAreBoundedToActivePods(t *testing.T) {
 	}
 }
 
+func TestNodeRequestFindingsCountNativeSidecars(t *testing.T) {
+	node := object("Node", "worker-a", map[string]interface{}{"allocatable": map[string]interface{}{"cpu": "1", "memory": "1Gi"}})
+	node.SetNamespace("")
+	pod := object("Pod", "sidecar", map[string]interface{}{"phase": "Running"})
+	pod.Object["spec"] = map[string]interface{}{
+		"nodeName": "worker-a",
+		"containers": []interface{}{
+			map[string]interface{}{"resources": map[string]interface{}{"requests": map[string]interface{}{"cpu": "300m", "memory": "100Mi"}}},
+		},
+		"initContainers": []interface{}{
+			map[string]interface{}{"restartPolicy": "Always", "resources": map[string]interface{}{"requests": map[string]interface{}{"cpu": "600m", "memory": "100Mi"}}},
+			map[string]interface{}{"resources": map[string]interface{}{"requests": map[string]interface{}{"cpu": "400m", "memory": "100Mi"}}},
+		},
+		"overhead": map[string]interface{}{"cpu": "100m", "memory": "50Mi"},
+	}
+	items := Scan([]*unstructured.Unstructured{node, pod}, nil, time.Now())
+	if len(items) != 1 || items[0].Code != "node_capacity_pressure" {
+		t.Fatalf("native sidecar request was not counted: %+v", items)
+	}
+	if len(items[0].Details) != 1 || !strings.Contains(items[0].Details[0].Value, "100%") {
+		t.Fatalf("unexpected CPU pressure detail: %+v", items[0].Details)
+	}
+}
+
+func TestAntiAffinitySchedulerMessageIsExplained(t *testing.T) {
+	if !matchesBlocker("node_affinity", "0/1 nodes are available: 1 node(s) didn't match pod anti-affinity rules.") {
+		t.Fatal("anti-affinity scheduler message was not recognized")
+	}
+}
+
 func TestNodeRequestFindingsCountEffectiveScheduledPodRequests(t *testing.T) {
 	node := object("Node", "worker-a", map[string]interface{}{"allocatable": map[string]interface{}{"cpu": "1", "memory": "1Gi"}})
 	node.SetNamespace("")

@@ -270,8 +270,11 @@ func (p *directProvider) Models(ctx context.Context) ([]string, error) {
 		if len(m.ID) > 200 || strings.ContainsAny(m.ID, "\r\n") {
 			continue
 		}
-		if p.settings.Provider == "deepseek" && strings.HasPrefix(m.ID, "deepseek-") || p.settings.Provider == "openai" && chatGPTModel(m.ID) || p.settings.Provider == "gemini" && strings.HasPrefix(m.ID, "gemini-") {
-			ids = append(ids, m.ID)
+		// Gemini's OpenAI-compatible catalog may return "models/<id>"; the
+		// chat endpoint expects the bare model ID.
+		id := strings.TrimPrefix(m.ID, "models/")
+		if p.settings.Provider == "deepseek" && strings.HasPrefix(id, "deepseek-") || p.settings.Provider == "openai" && chatGPTModel(id) || p.settings.Provider == "gemini" && strings.HasPrefix(id, "gemini-") {
+			ids = append(ids, id)
 		}
 	}
 	sort.Strings(ids)
