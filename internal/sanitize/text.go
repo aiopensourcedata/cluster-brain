@@ -18,6 +18,16 @@ var patterns = []*regexp.Regexp{
 // Text is best-effort redaction, not a general secret detector. Known credentials
 // must be supplied at the model/output boundary; no raw secrets are fetched to find them.
 func Text(s string, known ...string) string {
+	// Strip control characters before matching. Otherwise a credential split by
+	// a control character evades both known-secret replacement and the patterns,
+	// then is reconstructed when the control character is removed.
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' && r != '\t' {
+			return -1
+		}
+		return r
+	}, s)
+	s = strings.ToValidUTF8(s, "�")
 	for _, secret := range known {
 		if secret != "" {
 			s = strings.ReplaceAll(s, secret, "[REDACTED]")
@@ -26,13 +36,7 @@ func Text(s string, known ...string) string {
 	for _, p := range patterns {
 		s = p.ReplaceAllString(s, "[REDACTED]")
 	}
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) && r != '\n' && r != '\t' {
-			return -1
-		}
-		return r
-	}, s)
-	return strings.ToValidUTF8(s, "�")
+	return s
 }
 
 func Bound(s string, n int) string {

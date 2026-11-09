@@ -97,6 +97,15 @@ func TestEventsSupportsCurrentEventsAPIShape(t *testing.T) {
 	}
 }
 
+func TestUpsertClearsHistoricalWatchError(t *testing.T) {
+	s := New()
+	s.watchErrors["Pod"] = time.Now().UTC().Format(time.RFC3339)
+	s.Upsert("Pod", &unstructured.Unstructured{Object: map[string]interface{}{"metadata": map[string]interface{}{"name": "app", "namespace": "team", "uid": "uid-1"}}})
+	if _, _, warnings := s.SyncStatus(); warnings["Pod"] != "" {
+		t.Fatalf("historical watch error survived a delivered event: %+v", warnings)
+	}
+}
+
 func TestForbiddenInformerRemainsUnsynced(t *testing.T) {
 	lists := map[schema.GroupVersionResource]string{}
 	for _, d := range Definitions {

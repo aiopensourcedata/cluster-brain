@@ -56,6 +56,23 @@ func collect(t *testing.T, s *Service, r Investigation, scope tools.Scope, plan 
 	return out, report
 }
 
+func TestSingleTargetPlanExcludesRelatedResources(t *testing.T) {
+	r := request()
+	r.IncludeRelated = false
+	calls := planCalls(r, tools.Scope{}, []string{"resource_status", "events", "related_resources"})
+	if len(calls) != 2 {
+		t.Fatalf("unexpected single-target plan: %+v", calls)
+	}
+	for _, call := range calls {
+		if call.name == "related_resources" {
+			t.Fatal("related_resources escaped a single-target investigation")
+		}
+		if call.target != r.Target {
+			t.Fatalf("single-target plan escaped the root: %+v", call)
+		}
+	}
+}
+
 func TestRetrievalStrategiesPreserveBaselineAndPrioritizeWithinScope(t *testing.T) {
 	_, r, scope := retrievalFixture(t)
 	plan := []string{"resource_status", "events", "metrics", "logs", "delete_pod"}

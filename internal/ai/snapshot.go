@@ -39,6 +39,25 @@ func (o SnapshotOptions) outputTokens() (int, error) {
 	return o.MaxOutputTokens, nil
 }
 
+// snapshotInputBudget converts the configured token window into a conservative
+// byte allowance for the projected snapshot. It reserves the requested output
+// and prompt overhead, and rejects combinations that cannot hold a bounded
+// snapshot instead of silently producing a zero or negative allowance.
+func snapshotInputBudget(contextTokens, maxOutputTokens int) (int, error) {
+	if contextTokens < 2048 || contextTokens > 16384 {
+		return 0, errors.New("contextTokens must be 2048–16384")
+	}
+	if maxOutputTokens < 256 || maxOutputTokens > MaxSnapshotOutputTokens {
+		return 0, errors.New("max-output-tokens must be 256–4096")
+	}
+	reserve := (maxOutputTokens + 1024) * 2
+	budget := min(32768, contextTokens*2-reserve)
+	if budget < 512 {
+		return 0, fmt.Errorf("context of %d tokens cannot hold a %d-token output and a bounded snapshot; use a larger context or smaller output", contextTokens, maxOutputTokens)
+	}
+	return budget, nil
+}
+
 // SnapshotResult is a separate interpretation of historical data. It must not
 // turn an evidence-only capture into a purported live investigation.
 type SnapshotResult struct {
@@ -150,10 +169,15 @@ func prepareSnapshot(b evidence.Bundle, cfg Settings, key string, share bool, op
 		return result, cfg, errors.New("could not read snapshot input")
 	}
 	raw, err = json.Marshal(redactSnapshot(value, key))
-	// Keep the original input allowance at the default output budget. Explicitly
-	// larger answers reserve more context; do not silently omit any evidence.
-	inputBudget := min(32768, cfg.ContextTokens*2-max(4096, (maxOutputTokens+1024)*2))
-	if err != nil || len(raw) > inputBudget {
+	if err != nil {
+		return result, cfg, errors.New("could not sanitize snapshot input")
+	}
+	// Larger answers reserve more context; do not silently omit any evidence.
+	inputBudget, err := snapshotInputBudget(cfg.ContextTokens, maxOutputTokens)
+	if err != nil {
+		return result, cfg, err
+	}
+	if len(raw) > inputBudget {
 		return result, cfg, errors.New("snapshot exceeds context byte budget; choose a larger context or a smaller capture (no evidence is silently dropped)")
 	}
 	var input snapshotInput

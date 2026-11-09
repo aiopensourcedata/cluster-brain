@@ -100,12 +100,13 @@ The effective choice is saved as `maxOutputTokens`. The response must still fit
 no automatic retry or budget increase after a truncated response.
 
 Projected evidence must fit
-`min(32768, contextTokens*2 - max(4096, (maxOutputTokens+1024)*2))` serialized
-bytes. This retains the original allowance at the default output budget and
-reserves extra context for larger answers. Context size is 2048–16384; byte
-allowances are heuristics, not token counts. An oversized capture fails before
-inference; nothing is silently dropped. One inference request has a 120-second
-deadline with cancellation and no repair/fallback call.
+`min(32768, contextTokens*2 - (maxOutputTokens+1024)*2)` serialized bytes.
+Context size is 2048–16384. Combinations that leave less than 512 bytes are
+rejected before inference with a clear error; for example, a 2048-token context
+with the default 1024-token output is not usable. Byte allowances are
+heuristics, not token counts. An oversized capture fails before inference;
+nothing is silently dropped. One inference request has a 120-second deadline
+with cancellation and no repair/fallback call.
 
 Results use `cluster-brain/snapshot-diagnosis/v1`, separate from evidence bundles:
 

@@ -105,8 +105,33 @@ func TestSnapshotProjectsOnlyEvidenceAndValidatesInterpretation(t *testing.T) {
 	}
 }
 
+func TestSnapshotInputBudgetRejectsImpossibleCombinations(t *testing.T) {
+	cases := []struct {
+		context, output, want int
+		wantErr               bool
+	}{
+		{2048, 1024, 0, true},
+		{2048, 256, 1536, false},
+		{4096, 1024, 4096, false},
+		{4096, 4096, 0, true},
+		{16384, 1024, 28672, false},
+		{16384, 4096, 22528, false},
+		{1024, 1024, 0, true},
+		{16384, 8192, 0, true},
+	}
+	for _, tc := range cases {
+		got, err := snapshotInputBudget(tc.context, tc.output)
+		if (err != nil) != tc.wantErr {
+			t.Fatalf("context=%d output=%d: unexpected error state: %v", tc.context, tc.output, err)
+		}
+		if !tc.wantErr && got != tc.want {
+			t.Fatalf("context=%d output=%d: got %d, want %d", tc.context, tc.output, got, tc.want)
+		}
+	}
+}
+
 func TestSnapshotRejectsInputsBeforeProviderCreation(t *testing.T) {
-	for _, name := range []string{"no consent", "investigation", "failed capture", "empty", "logs consent", "log tool", "secret", "budget", "cloud alias", "paid model", "key missing", "remote HTTP"} {
+	for _, name := range []string{"no consent", "investigation", "failed capture", "empty", "logs consent", "log tool", "secret", "budget", "context too small", "cloud alias", "paid model", "key missing", "remote HTTP"} {
 		t.Run(name, func(t *testing.T) {
 			b, cfg, share := snapshotFixture(), snapshotSettings(), true
 			switch name {
@@ -126,6 +151,8 @@ func TestSnapshotRejectsInputsBeforeProviderCreation(t *testing.T) {
 				b.Evidence[0].Target.Kind = "Secret"
 			case "budget":
 				b.Evidence[0].Data = json.RawMessage(`{"text":"` + strings.Repeat("x", 33000) + `"}`)
+			case "context too small":
+				cfg.ContextTokens = 2048
 			case "cloud alias":
 				cfg.Model = "test:cloud"
 			case "paid model":

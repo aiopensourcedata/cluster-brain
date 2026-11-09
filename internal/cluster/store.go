@@ -25,6 +25,20 @@ type Definition struct {
 	GVR  schema.GroupVersionResource
 }
 
+// clusterScopedKinds lists supported kinds that do not have a namespace.
+// Keep it next to Definitions so target validation and informers cannot drift.
+var clusterScopedKinds = map[string]bool{
+	"Node":                     true,
+	"Namespace":                true,
+	"PersistentVolume":         true,
+	"StorageClass":             true,
+	"VolumeAttachment":         true,
+	"CustomResourceDefinition": true,
+}
+
+// ClusterScoped reports whether a supported kind is cluster-scoped.
+func ClusterScoped(kind string) bool { return clusterScopedKinds[kind] }
+
 var Definitions = []Definition{
 	{"Node", schema.GroupVersionResource{Version: "v1", Resource: "nodes"}},
 	{"Namespace", schema.GroupVersionResource{Version: "v1", Resource: "namespaces"}},
@@ -88,6 +102,7 @@ func (s *Store) Upsert(kind string, u *unstructured.Unstructured) {
 		if !ok {
 			s.mu.Lock()
 			delete(s.objects, ID(kind, c.GetNamespace(), c.GetName()))
+			delete(s.watchErrors, kind)
 			s.mu.Unlock()
 			return
 		}
@@ -97,6 +112,9 @@ func (s *Store) Upsert(kind string, u *unstructured.Unstructured) {
 	c.SetKind(kind)
 	s.mu.Lock()
 	s.objects[ID(kind, c.GetNamespace(), c.GetName())] = c
+	// A delivered event proves the informer is progressing. Clear historical
+	// warnings so a recovered watch does not suppress notifications forever.
+	delete(s.watchErrors, kind)
 	s.mu.Unlock()
 }
 func (s *Store) remove(kind string, obj interface{}) {
@@ -106,6 +124,8 @@ func (s *Store) remove(kind string, obj interface{}) {
 	if u, ok := obj.(*unstructured.Unstructured); ok {
 		s.mu.Lock()
 		delete(s.objects, ID(kind, u.GetNamespace(), u.GetName()))
+		// A delete event also proves the watch is progressing.
+		delete(s.watchErrors, kind)
 		s.mu.Unlock()
 	}
 }

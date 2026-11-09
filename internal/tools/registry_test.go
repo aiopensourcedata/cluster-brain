@@ -30,6 +30,25 @@ func fixture() *Registry {
 	}
 	return &Registry{Store: s, Logs: &fakeLogs{}, LogsEnabled: true}
 }
+func TestTargetValidationSupportsClusterScopedKinds(t *testing.T) {
+	for _, kind := range []string{"Node", "Namespace", "PersistentVolume", "StorageClass", "VolumeAttachment", "CustomResourceDefinition"} {
+		if err := (Target{Kind: kind, Name: "example"}).Validate(); err != nil {
+			t.Errorf("cluster-scoped %s rejected: %v", kind, err)
+		}
+		if err := (Target{Kind: kind, Namespace: "team", Name: "example"}).Validate(); err == nil {
+			t.Errorf("cluster-scoped %s accepted a namespace", kind)
+		}
+	}
+	for _, kind := range []string{"Pod", "Service", "Deployment", "PersistentVolumeClaim"} {
+		if err := (Target{Kind: kind, Namespace: "team", Name: "example"}).Validate(); err != nil {
+			t.Errorf("namespaced %s rejected: %v", kind, err)
+		}
+		if err := (Target{Kind: kind, Name: "example"}).Validate(); err == nil {
+			t.Errorf("namespaced %s accepted an empty namespace", kind)
+		}
+	}
+}
+
 func TestToolsRejectUnauthorizedAndUnknownCalls(t *testing.T) {
 	r := fixture()
 	target := Target{Kind: "Pod", Namespace: "team", Name: "app"}

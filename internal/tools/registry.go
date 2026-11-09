@@ -33,7 +33,7 @@ func (t Target) Validate() error {
 	if len(validation.IsDNS1123Subdomain(t.Name)) > 0 {
 		return errors.New("invalid resource name")
 	}
-	clusterScoped := t.Kind == "Node" || t.Kind == "Namespace"
+	clusterScoped := cluster.ClusterScoped(t.Kind)
 	if !clusterScoped && len(validation.IsDNS1123Label(t.Namespace)) > 0 {
 		return errors.New("namespace is required")
 	}

@@ -43,6 +43,12 @@ func planCalls(r Investigation, scope tools.Scope, plan []string) []toolCall {
 	}
 	if !r.IncludeRelated {
 		for _, name := range plan {
+			// The related_resources tool builds a namespace-wide topology and
+			// can return identities outside the single approved target. It is
+			// available only after the operator approves a related scope.
+			if name == "related_resources" {
+				continue
+			}
 			add(name, r.Target, "selected_tool")
 		}
 	} else {
