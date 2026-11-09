@@ -45,6 +45,27 @@ func TestHTTPAuthorizationAndBounds(t *testing.T) {
 	}
 }
 
+func TestDrainPreviewReturnsPartialForUnsyncedNode(t *testing.T) {
+	s := &Server{Store: cluster.New(), Token: strings.Repeat("x", 32)}
+	r := httptest.NewRequest("GET", "/api/v1/drain-preview?node=worker-a", nil)
+	r.Header.Set("Authorization", "Bearer "+s.Token)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 200 {
+		t.Fatalf("unsynced Node returned %d: %s", w.Code, w.Body.String())
+	}
+	var body struct {
+		Partial bool   `json:"partial"`
+		Notice  string `json:"notice"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if !body.Partial || !strings.Contains(body.Notice, "not synchronized") {
+		t.Fatalf("unsynced Node was not marked partial: %+v", body)
+	}
+}
+
 func TestTopologyEndpointMarksIncompleteInventory(t *testing.T) {
 	s := &Server{Store: cluster.New(), Token: strings.Repeat("x", 32)}
 	r := httptest.NewRequest("GET", "/api/v1/topology", nil)

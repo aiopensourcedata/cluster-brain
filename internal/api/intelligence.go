@@ -127,7 +127,7 @@ func (s *Server) intelligence(w http.ResponseWriter, r *http.Request) bool {
 		}
 		selected := r.URL.Query().Get("provider")
 		if selected != "" && !ai.SupportedProvider(selected) {
-			fail(w, 400, "invalid_provider", "supported providers: ollama, openrouter, openai, deepseek")
+			fail(w, 400, "invalid_provider", "supported providers: ollama, openrouter, openai, deepseek, gemini, anthropic, glm")
 			return true
 		}
 		models, err := s.AI.Catalog(r.Context(), principal, selected)

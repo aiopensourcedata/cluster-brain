@@ -38,6 +38,18 @@ func TestDecodeRejectsUnknownOrDuplicateEnvelopeFields(t *testing.T) {
 	if _, err := Decode(strings.NewReader(duplicate)); err == nil {
 		t.Fatal("duplicate top-level key accepted")
 	}
+
+	raw, _ = json.Marshal(fixture())
+	object = map[string]json.RawMessage{}
+	_ = json.Unmarshal(raw, &object)
+	run := map[string]json.RawMessage{}
+	_ = json.Unmarshal(object["run"], &run)
+	run["unknownRunField"] = json.RawMessage(`true`)
+	object["run"], _ = json.Marshal(run)
+	nested, _ := json.Marshal(object)
+	if _, err := Decode(strings.NewReader(string(nested))); err == nil {
+		t.Fatal("unknown nested run field accepted")
+	}
 }
 
 func frame(event string, value any) string {

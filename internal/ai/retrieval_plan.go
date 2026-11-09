@@ -62,7 +62,7 @@ func planCalls(r Investigation, scope tools.Scope, plan []string) []toolCall {
 			}
 			for _, resource := range scope.Resources {
 				target := targetOf(resource)
-				if name == "rollout" && target.Kind != "Deployment" || name == "logs" && target.Kind != "Pod" || name == "metrics" && target.Kind != "Pod" && target.Kind != "Node" || name == "recent_changes" && target != r.Target {
+				if name == "rollout" && target.Kind != "Deployment" || name == "logs" && target.Kind != "Pod" || name == "metrics" && target.Kind != "Pod" && target.Kind != "Node" {
 					continue
 				}
 				add(name, target, "selected_tool")

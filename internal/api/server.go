@@ -162,6 +162,12 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		_, synced, _ := s.Store.SyncStatus()
 		result, found := drainpreview.Build(objects, nodeName, synced)
 		if !found {
+			if !synced["Node"] {
+				result.Partial = true
+				result.Notice = strings.TrimSpace(result.Notice + " Node inventory is not synchronized; the node may exist but is not visible yet.")
+				write(w, 200, result)
+				return
+			}
 			fail(w, 404, "not_found", "Node is absent from the synchronized inventory")
 			return
 		}

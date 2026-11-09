@@ -20,7 +20,7 @@ import (
 
 var ErrForbidden = errors.New("investigation access denied")
 var ErrNotFound = errors.New("target is not in the inventory")
-var Names = []string{"resource_status", "health_findings", "related_resources", "events", "rollout", "logs", "metrics", "recent_changes"}
+var Names = []string{"resource_status", "health_findings", "related_resources", "events", "rollout", "logs", "metrics"}
 
 type Target struct {
 	Kind      string `json:"kind"`
@@ -286,9 +286,6 @@ func (r *Registry) execute(ctx context.Context, p policy.Principal, name string,
 				e.Observation = &ObservationTime{ObservedAt: sample.Timestamp, WindowSeconds: sample.WindowSeconds, Basis: "metrics-sample"}
 			}
 		}
-	case "recent_changes":
-		e.Source = "unavailable"
-		data = map[string]string{"status": "unavailable", "reason": "Durable history is not enabled"}
 	default:
 		return Evidence{}, errors.New("unknown investigation tool")
 	}

@@ -3,6 +3,7 @@
 package evidence
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -119,7 +120,9 @@ func Decode(r io.Reader) (Bundle, error) {
 	if jsoncheck.Unique(raw, 32) != nil || !jsoncheck.Fields(raw, reflect.TypeOf(b)) {
 		return b, errors.New("invalid or ambiguous evidence bundle JSON")
 	}
-	if err := json.Unmarshal(raw, &b); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&b); err != nil {
 		return b, errors.New("invalid evidence bundle JSON")
 	}
 	var envelope struct {

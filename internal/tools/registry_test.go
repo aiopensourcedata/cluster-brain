@@ -58,6 +58,9 @@ func TestToolsRejectUnauthorizedAndUnknownCalls(t *testing.T) {
 	if _, err := r.Execute(context.Background(), policy.Operator(), "delete_pod", target, false); err == nil {
 		t.Fatal("unknown tool accepted")
 	}
+	if _, err := r.Execute(context.Background(), policy.Operator(), "recent_changes", target, false); err == nil {
+		t.Fatal("removed tool accepted")
+	}
 	if _, err := r.Execute(context.Background(), policy.Operator(), "logs", target, false); !errors.Is(err, ErrForbidden) {
 		t.Fatal("log sharing bypassed")
 	}
