@@ -183,41 +183,72 @@ export function Assistant({
         },
         c.signal,
         (event, data) => {
-          const payload = data as Record<string, unknown>;
-          if (event === "scope")
-            patch(index, (t) => ({ ...t, scope: data as InvestigationScope }));
+          const payload =
+            data && typeof data === "object"
+              ? (data as Record<string, unknown>)
+              : {};
+          if (
+            event === "scope" &&
+            typeof payload.version === "string" &&
+            Array.isArray(payload.resources)
+          )
+            patch(index, (t) => ({
+              ...t,
+              scope: data as InvestigationScope,
+            }));
           if (event === "progress")
-            patch(index, (t) => ({ ...t, progress: String(payload.message) }));
-          if (event === "evidence")
+            patch(index, (t) => ({
+              ...t,
+              progress:
+                typeof payload.message === "string"
+                  ? payload.message
+                  : "Working",
+            }));
+          if (event === "evidence" && typeof payload.id === "string")
             patch(index, (t) => ({
               ...t,
               evidence: [...t.evidence, data as Evidence],
             }));
-          if (event === "observation")
+          if (
+            event === "observation" &&
+            typeof payload.text === "string" &&
+            typeof payload.evidenceId === "string"
+          )
             patch(index, (t) => ({
               ...t,
               observations: [...t.observations, data as ToolObservation],
             }));
-          if (event === "diagnosis")
+          if (event === "diagnosis" && typeof payload.disposition === "string")
             patch(index, (t) => ({
               ...t,
-              structuredDisposition: String(payload.disposition),
+              structuredDisposition: payload.disposition as string,
             }));
-          if (event === "token")
+          if (event === "token" && typeof payload.text === "string") {
+            const text = payload.text;
             patch(index, (t) => ({
               ...t,
-              answer: t.answer + String(payload.text),
+              answer: t.answer + text,
             }));
-          if (event === "done")
+          }
+          if (event === "done") {
+            const warnings = Array.isArray(payload.warnings)
+              ? payload.warnings.filter(
+                  (warning): warning is string => typeof warning === "string",
+                )
+              : [];
             patch(index, (t) => ({
               ...t,
               progress: undefined,
-              warnings: payload.warnings as string[],
+              warnings,
             }));
+          }
           if (event === "error")
             patch(index, (t) => ({
               ...t,
-              error: String(payload.message),
+              error:
+                typeof payload.message === "string"
+                  ? payload.message
+                  : "Investigation failed",
               progress: undefined,
             }));
         },

@@ -75,6 +75,17 @@ const kinds = [
   "Job",
   "CronJob",
 ];
+function isAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
+function isUnauthorized(error: unknown): boolean {
+  return error instanceof APIError && error.status === 401;
+}
+function errorMessage(error: unknown): string {
+  return error instanceof Error && error.message
+    ? error.message
+    : "Request failed";
+}
 function App({
   appearance,
   onToggle,
@@ -112,11 +123,15 @@ function App({
     if (!token) return;
     const controller = new AbortController();
     let active = true;
+    let inFlight = false;
     const load = async () => {
+      if (!active || inFlight || document.hidden) return;
+      inFlight = true;
       setLoading(true);
+      const failures: unknown[] = [];
       try {
         const q = new URLSearchParams({ namespace });
-        const [s, o, n] = await Promise.all([
+        const results = await Promise.allSettled([
           request<Status>("status", token, controller.signal),
           request<Overview>("overview?" + q, token, controller.signal),
           request<{ items: Resource[] }>(
@@ -126,16 +141,34 @@ function App({
           ),
         ]);
         if (!active) return;
-        setStatus(s);
-        setOverview(o);
-        setNamespaces(n.items.map((x) => x.name));
-        if (page === "Services & topology") {
-          const g = await request<Graph>(
-            "topology?" + q,
-            token,
-            controller.signal,
+        const [statusResult, overviewResult, namespaceResult] = results;
+        if (statusResult.status === "fulfilled") setStatus(statusResult.value);
+        else failures.push(statusResult.reason);
+        if (overviewResult.status === "fulfilled")
+          setOverview(overviewResult.value);
+        else failures.push(overviewResult.reason);
+        if (namespaceResult.status === "fulfilled")
+          setNamespaces(
+            Array.isArray(namespaceResult.value.items)
+              ? namespaceResult.value.items.map((x) => x.name)
+              : [],
           );
-          if (active) setGraph(g);
+        else failures.push(namespaceResult.reason);
+        if (failures.some(isUnauthorized)) {
+          disconnect("Your access token is no longer valid. Sign in again.");
+          return;
+        }
+        if (page === "Services & topology") {
+          try {
+            const g = await request<Graph>(
+              "topology?" + q,
+              token,
+              controller.signal,
+            );
+            if (active) setGraph(g);
+          } catch (e) {
+            failures.push(e);
+          }
         }
         if (page === "Workloads" || page === "Resource explorer") {
           q.set("limit", "50");
@@ -143,28 +176,35 @@ function App({
           if (kind) q.set("kind", kind);
           q.set("search", search);
           q.set("status", statusFilter);
-          const r = await request<{ items: Resource[]; total: number }>(
-            "resources?" + q,
-            token,
-            controller.signal,
-          );
-          if (active) {
-            setResources(r.items);
-            setTotal(r.total);
+          try {
+            const r = await request<{ items: Resource[]; total: number }>(
+              "resources?" + q,
+              token,
+              controller.signal,
+            );
+            if (active) {
+              setResources(Array.isArray(r.items) ? r.items : []);
+              setTotal(typeof r.total === "number" ? r.total : 0);
+            }
+          } catch (e) {
+            failures.push(e);
           }
         }
         if (active) {
-          setError("");
-          setLastUpdate(new Date().toLocaleTimeString());
+          if (failures.length) setError(errorMessage(failures[0]));
+          else {
+            setError("");
+            setLastUpdate(new Date().toLocaleTimeString());
+          }
         }
       } catch (e) {
-        if (active && e instanceof APIError && e.status === 401) {
+        if (active && isUnauthorized(e)) {
           disconnect("Your access token is no longer valid. Sign in again.");
           return;
         }
-        if (active && !(e instanceof DOMException && e.name === "AbortError"))
-          setError((e as Error).message);
+        if (active && !isAbort(e)) setError(errorMessage(e));
       } finally {
+        inFlight = false;
         if (active) setLoading(false);
       }
     };
@@ -442,11 +482,11 @@ function App({
               incomplete. Data may be missing; check Kubernetes permissions.
             </div>
           )}
-          {status && Object.keys(status.watchErrorAt).length > 0 && (
+          {status && Object.keys(status.watchErrorAt ?? {}).length > 0 && (
             <div className="notice">
               Watch interruptions have occurred for{" "}
-              {Object.keys(status.watchErrorAt).join(", ")}. The cache may be
-              stale; client-go retries automatically. See Settings for
+              {Object.keys(status.watchErrorAt ?? {}).join(", ")}. The cache may
+              be stale; client-go retries automatically. See Settings for
               timestamps.
             </div>
           )}

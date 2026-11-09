@@ -102,6 +102,8 @@ export class APIError extends Error {
     this.name = "APIError";
   }
 }
+const requestTimeoutMs = 15_000;
+
 export async function request<T>(
   path: string,
   token: string,
@@ -109,24 +111,40 @@ export async function request<T>(
   body?: unknown,
   method?: "POST" | "PUT",
 ): Promise<T> {
-  const response = await fetch("/api/v1/" + path, {
-    headers: {
-      Authorization: "Bearer " + token,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    method: method ?? (body ? "PUT" : "GET"),
-    body: body ? JSON.stringify(body) : undefined,
-    signal,
-  });
-  const result = await response.json().catch(() => undefined);
-  if (!response.ok)
-    throw new APIError(
-      response.status,
-      result?.error?.message ?? "Request failed",
-    );
-  if (result === undefined)
-    throw new Error("The server returned an invalid response");
-  return result as T;
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () =>
+      controller.abort(new DOMException("Request timed out", "TimeoutError")),
+    requestTimeoutMs,
+  );
+  const forwardAbort = () => controller.abort(signal?.reason);
+  if (signal) {
+    if (signal.aborted) controller.abort(signal.reason);
+    else signal.addEventListener("abort", forwardAbort, { once: true });
+  }
+  try {
+    const response = await fetch("/api/v1/" + path, {
+      headers: {
+        Authorization: "Bearer " + token,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      method: method ?? (body ? "PUT" : "GET"),
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+    const result = await response.json().catch(() => undefined);
+    if (!response.ok)
+      throw new APIError(
+        response.status,
+        result?.error?.message ?? "Request failed",
+      );
+    if (result === undefined)
+      throw new Error("The server returned an invalid response");
+    return result as T;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", forwardAbort);
+  }
 }
 
 export type AIModel = {
@@ -186,6 +204,23 @@ export type ChatTurn = {
   progress?: string;
   cancelled?: boolean;
 };
+function parseSSEFrame(
+  frame: string,
+): { event: string; data: string } | undefined {
+  let event = "message";
+  const data: string[] = [];
+  for (const line of frame.split(/\r?\n/)) {
+    if (line === "" || line.startsWith(":")) continue;
+    const separator = line.indexOf(":");
+    const field = separator === -1 ? line : line.slice(0, separator);
+    let value = separator === -1 ? "" : line.slice(separator + 1);
+    if (value.startsWith(" ")) value = value.slice(1);
+    if (field === "event") event = value;
+    else if (field === "data") data.push(value);
+  }
+  return data.length ? { event, data: data.join("\n") } : undefined;
+}
+
 export async function streamInvestigation(
   token: string,
   body: unknown,
@@ -202,38 +237,52 @@ export async function streamInvestigation(
     signal,
   });
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error?.message ?? "Investigation failed");
+    const text = await response.text().catch(() => "");
+    let message = `Investigation failed (HTTP ${response.status})`;
+    try {
+      message = JSON.parse(text)?.error?.message ?? message;
+    } catch {
+      // Keep the status-based message for a non-JSON proxy response.
+    }
+    throw new Error(message);
   }
   if (!response.body) throw new Error("Streaming is unavailable");
   const reader = response.body.getReader(),
     decoder = new TextDecoder();
   let pending = "",
     complete = false;
+  const dispatch = (frame: string) => {
+    const parsed = parseSSEFrame(frame);
+    if (!parsed || !parsed.data) return;
+    let data: unknown;
+    try {
+      data = JSON.parse(parsed.data);
+    } catch {
+      throw new Error("The server sent an invalid stream event");
+    }
+    onEvent(parsed.event, data);
+    if (parsed.event === "done" || parsed.event === "error") complete = true;
+  };
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
       pending += decoder.decode(value, { stream: true });
+      // Normalize line endings, including CRLF split across chunks, so the
+      // frame delimiter is always \n\n.
+      pending = pending.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
       if (pending.length > 256 * 1024)
         throw new Error("Stream event exceeded its limit");
       let end;
       while ((end = pending.indexOf("\n\n")) >= 0) {
         const frame = pending.slice(0, end);
         pending = pending.slice(end + 2);
-        let event = "message",
-          data = "";
-        for (const line of frame.split("\n")) {
-          if (line.startsWith("event: ")) event = line.slice(7);
-          if (line.startsWith("data: ")) data += line.slice(6);
-        }
-        if (data) {
-          const parsed = JSON.parse(data);
-          onEvent(event, parsed);
-          if (event === "done" || event === "error") complete = true;
-        }
+        dispatch(frame);
       }
     }
+    pending += decoder.decode();
+    pending = pending.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    if (pending.trim()) dispatch(pending);
     if (!complete)
       throw new Error("The stream ended before the investigation completed");
   } finally {

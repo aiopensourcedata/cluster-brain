@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-async function reviewScope(page: Page, structured: boolean) {
+async function reviewScope(page: Page, structured: boolean, newline = "\n") {
   const root = {
     id: "Deployment/team/web",
     kind: "Deployment",
@@ -143,7 +143,7 @@ async function reviewScope(page: Page, structured: boolean) {
         body: events
           .map(
             ([event, data]) =>
-              `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
+              `event: ${event}${newline}data: ${JSON.stringify(data)}${newline}${newline}`,
           )
           .join(""),
       });
@@ -289,4 +289,9 @@ test("structured interpretation preserves scope, evidence and uncertainty", asyn
   page,
 }) => {
   await reviewScope(page, true);
+});
+test("CRLF stream frames are parsed without losing events", async ({
+  page,
+}) => {
+  await reviewScope(page, false, "\r\n");
 });
