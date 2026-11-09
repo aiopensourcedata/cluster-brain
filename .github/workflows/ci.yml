@@ -16,8 +16,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Test
-        run: go test -race ./...
+      - name: Test with coverage
+        run: go test -race -coverprofile=coverage.out ./...
+      - name: Coverage summary
+        run: go tool cover -func=coverage.out | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-coverage
+          path: coverage.out
       - name: Vet
         run: go vet ./...
       - name: Build
@@ -76,6 +82,58 @@ jobs:
       - name: Stop Vite
         if: always()
         run: kill "$(cat /tmp/vite.pid)" || true
+
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Build web
+        working-directory: apps/web
+        run: npm ci && npm run build
+      - name: Build backend
+        run: go build -o /tmp/cluster-brain ./cmd/api
+      - name: Smoke real binary
+        run: |
+          cat > /tmp/kubeconfig <<'EOF'
+          apiVersion: v1
+          kind: Config
+          clusters:
+          - cluster:
+              server: https://127.0.0.1:1
+              insecure-skip-tls-verify: true
+            name: test
+          contexts:
+          - context:
+              cluster: test
+              user: test
+            name: test
+          current-context: test
+          users:
+          - name: test
+            user:
+              token: test
+          EOF
+          export CB_AUTH_TOKEN="$(printf 'x%.0s' {1..32})"
+          KUBECONFIG=/tmp/kubeconfig CB_LISTEN=127.0.0.1:18181 CB_WEB_DIR=apps/web/dist /tmp/cluster-brain >/tmp/cluster-brain.log 2>&1 &
+          echo $! > /tmp/cluster-brain.pid
+          trap 'kill "$(cat /tmp/cluster-brain.pid)" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:18181/healthz >/dev/null && break
+            sleep 1
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18181/readyz)" = "503"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18181/api/v1/status)" = "401"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CB_AUTH_TOKEN" http://127.0.0.1:18181/api/v1/status)" = "200"
+          kill "$(cat /tmp/cluster-brain.pid)"
 
   helm:
     runs-on: ubuntu-latest
