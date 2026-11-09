@@ -59,6 +59,21 @@ func build(objects []*unstructured.Unstructured, nodeLimit, edgeLimit int, confi
 		g.Nodes = append(g.Nodes, r)
 		return true
 	}
+	var podsByNamespace map[string][]*unstructured.Unstructured
+	var podLabels map[*unstructured.Unstructured]labels.Set
+	indexPods := func() {
+		if podsByNamespace != nil {
+			return
+		}
+		podsByNamespace = map[string][]*unstructured.Unstructured{}
+		podLabels = map[*unstructured.Unstructured]labels.Set{}
+		for _, u := range objects {
+			if u.GetKind() == "Pod" {
+				podsByNamespace[u.GetNamespace()] = append(podsByNamespace[u.GetNamespace()], u)
+				podLabels[u] = labels.Set(u.GetLabels())
+			}
+		}
+	}
 	for _, u := range objects {
 		if u.GetKind() == "Event" {
 			continue
@@ -98,8 +113,12 @@ func build(objects []*unstructured.Unstructured, nodeLimit, edgeLimit int, confi
 		if kind == "Service" && !confirmedOnly {
 			selector, _, _ := unstructured.NestedStringMap(u.Object, "spec", "selector")
 			if len(selector) > 0 {
-				for _, p := range objects {
-					if p.GetKind() == "Pod" && p.GetNamespace() == ns && labels.SelectorFromSet(selector).Matches(labels.Set(p.GetLabels())) {
+				// Build the selector and label sets once per Service/Pod rather
+				// than once per Service-Pod pair.
+				indexPods()
+				matcher := labels.SelectorFromSet(selector)
+				for _, p := range podsByNamespace[ns] {
+					if matcher.Matches(podLabels[p]) {
 						add(id, cluster.ID("Pod", ns, p.GetName()), "spec.selector matches metadata.labels", "inferred")
 					}
 				}

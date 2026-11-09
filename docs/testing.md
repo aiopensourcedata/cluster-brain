@@ -221,3 +221,27 @@ settings and authentication. These checks do not establish real Telegram or
 Teams delivery, tenant-policy compatibility, or live Kubernetes notification
 behavior. No messages were sent to an external chat or channel and no new
 container image was built/deployed for this feature.
+
+## Benchmarks and optional integration
+
+Run the local microbenchmarks for store snapshots, topology construction,
+deterministic findings and related-scope resolution:
+
+```sh
+make bench
+```
+
+To compare the current checkout with a base ref using `benchstat`:
+
+```sh
+bash scripts/benchstat.sh main
+```
+
+The script installs `benchstat` when it is missing, creates a temporary
+worktree for the base revision, runs the benchmarks on both revisions and
+prints the comparison. Set `BENCH_COUNT` to change the repetition count.
+
+The `integration` GitHub Actions workflow is manual (`workflow_dispatch`). It
+creates a kind cluster, builds and loads the image, installs the Helm chart and
+runs `tests/installation.sh`. It is intentionally not part of the default push
+or pull-request workflow.

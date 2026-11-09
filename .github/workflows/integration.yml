@@ -1,0 +1,46 @@
+name: integration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: cluster-brain-ci
+      - uses: azure/setup-helm@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Export kubeconfig
+        run: |
+          kind get kubeconfig --name cluster-brain-ci > "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+      - name: Build and load image
+        run: |
+          tag="ci-${GITHUB_SHA::7}"
+          docker build -t "cluster-brain:$tag" .
+          kind load docker-image "cluster-brain:$tag" --name cluster-brain-ci
+          echo "IMAGE_TAG=$tag" >> "$GITHUB_ENV"
+      - name: Install chart
+        run: |
+          kubectl create namespace cluster-brain
+          umask 077
+          openssl rand -hex 32 > "$RUNNER_TEMP/cluster-brain-token"
+          kubectl -n cluster-brain create secret generic cluster-brain-auth \
+            --from-file=token="$RUNNER_TEMP/cluster-brain-token"
+          helm install cluster-brain deploy/helm/cluster-brain \
+            -n cluster-brain \
+            --set auth.existingSecret=cluster-brain-auth \
+            --set-string image.tag="$IMAGE_TAG" \
+            --wait --timeout 3m
+      - name: Installation smoke
+        env:
+          CB_TEST_TOKEN_FILE: ${{ runner.temp }}/cluster-brain-token
+        run: bash tests/installation.sh
