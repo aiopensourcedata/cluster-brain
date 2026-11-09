@@ -1,6 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
 
-async function reviewScope(page: Page, structured: boolean, newline = "\n") {
+async function reviewScope(
+  page: Page,
+  structured: boolean,
+  newline = "\n",
+  failure = "",
+  malformed = false,
+) {
   const root = {
     id: "Deployment/team/web",
     kind: "Deployment",
@@ -43,6 +49,20 @@ async function reviewScope(page: Page, structured: boolean, newline = "\n") {
         includeLogs: false,
         responseFormat: structured ? "structured-v1" : "text",
       });
+      if (malformed) {
+        await route.fulfill({
+          contentType: "text/event-stream",
+          body: `event: done${newline}data: not-json${newline}${newline}`,
+        });
+        return;
+      }
+      if (failure) {
+        await route.fulfill({
+          contentType: "text/event-stream",
+          body: `event: error${newline}data: ${JSON.stringify({ message: failure })}${newline}${newline}`,
+        });
+        return;
+      }
       const evidence = {
         id: "E2",
         tool: "resource_status",
@@ -246,6 +266,18 @@ async function reviewScope(page: Page, structured: boolean, newline = "\n") {
     })
     .check();
   await investigate.click();
+  if (malformed) {
+    await expect(
+      page.getByText("The server sent an invalid stream event"),
+    ).toBeVisible();
+    expect(chats).toBe(1);
+    return;
+  }
+  if (failure) {
+    await expect(page.getByText(failure)).toBeVisible();
+    expect(chats).toBe(1);
+    return;
+  }
   await expect(page.locator(".model-answer")).toContainText(
     "The related Pod is crashing [E2]",
   );
@@ -294,4 +326,10 @@ test("CRLF stream frames are parsed without losing events", async ({
   page,
 }) => {
   await reviewScope(page, false, "\r\n");
+});
+test("stream error events surface safely", async ({ page }) => {
+  await reviewScope(page, false, "\n", "Provider failed");
+});
+test("malformed stream frames surface an error", async ({ page }) => {
+  await reviewScope(page, false, "\n", "", true);
 });

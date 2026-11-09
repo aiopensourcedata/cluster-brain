@@ -6,7 +6,9 @@ export default defineConfig({
     baseURL: process.env.CB_TEST_URL ?? "http://127.0.0.1:18080",
     viewport: { width: 1440, height: 1000 },
     launchOptions: {
-      executablePath: process.env.CB_TEST_CHROME ?? "/usr/bin/google-chrome",
+      ...(process.env.CB_TEST_CHROME
+        ? { executablePath: process.env.CB_TEST_CHROME }
+        : {}),
       args: ["--no-sandbox"],
     },
   },

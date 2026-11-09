@@ -485,7 +485,7 @@ export function Assistant({
           </Button>
         </div>
       </article>
-      <div className="conversation" aria-live="polite">
+      <div className="conversation">
         {turns.map((turn, i) => (
           <article className="panel chat-turn" key={i}>
             <h3>{turn.question}</h3>
@@ -538,7 +538,11 @@ export function Assistant({
                   ? "No model answer returned."
                   : "")}
             </div>
-            {turn.progress && <p className="muted">{turn.progress}…</p>}
+            {turn.progress && (
+              <p className="muted" role="status">
+                {turn.progress}…
+              </p>
+            )}
             {turn.cancelled && (
               <p className="notice">
                 Investigation cancelled. Partial text is incomplete.

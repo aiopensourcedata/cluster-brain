@@ -72,7 +72,7 @@ export function SettingsPage({
               <dd>Read-only operator token</dd>
               <dt>AI provider</dt>
               <dd>
-                {status?.ai.enabled
+                {status?.ai?.enabled
                   ? `${status.ai.provider} · ${status.ai.model}`
                   : "Disabled"}
               </dd>

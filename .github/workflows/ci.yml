@@ -42,6 +42,41 @@ jobs:
       - name: Format check
         run: npm run format:check
 
+  e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start Vite
+        run: |
+          npm run dev -- --port 18080 --host 127.0.0.1 &
+          echo $! > /tmp/vite.pid
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:18080 >/dev/null && break
+            sleep 1
+          done
+      - name: Mocked browser tests
+        run: >-
+          npx playwright test
+          e2e/auth.spec.ts e2e/health.spec.ts e2e/interface.spec.ts
+          e2e/metrics.spec.ts e2e/notifications.spec.ts
+          e2e/provider-settings.spec.ts e2e/related-investigation.spec.ts
+          --reporter=line
+      - name: Stop Vite
+        if: always()
+        run: kill "$(cat /tmp/vite.pid)" || true
+
   helm:
     runs-on: ubuntu-latest
     steps:

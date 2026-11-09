@@ -28,19 +28,27 @@ export function OverviewPage({
   namespace: string;
 }) {
   const warningGroups = overview.warningGroups ?? [];
+  const counts = overview.counts ?? {};
+  const podStates = overview.podStates ?? {};
+  const nodeStates = overview.nodeStates ?? {};
+  const workloads = Array.isArray(overview.workloads) ? overview.workloads : [];
+  const findings =
+    overview.findings && Array.isArray(overview.findings.items)
+      ? overview.findings
+      : { items: [], total: 0, partial: false, notice: "" };
   return (
     <>
       <div className="stats">
         {[
           {
             label: "Nodes",
-            value: overview.counts.Node ?? 0,
-            sub: `${overview.nodeStates.Ready ?? 0} ready`,
+            value: counts.Node ?? 0,
+            sub: `${nodeStates.Ready ?? 0} ready`,
             icon: Server,
           },
           {
             label: "Namespaces",
-            value: overview.counts.Namespace ?? 0,
+            value: counts.Namespace ?? 0,
             sub: "Observed in inventory",
             icon: Layers,
           },
@@ -48,14 +56,14 @@ export function OverviewPage({
             label: "Workloads",
             value: kinds
               .filter((k) => k !== "Pod")
-              .reduce((n, k) => n + (overview.counts[k] ?? 0), 0),
+              .reduce((n, k) => n + (counts[k] ?? 0), 0),
             sub: "Controllers and jobs",
             icon: Boxes,
           },
           {
             label: "Pods",
-            value: overview.counts.Pod ?? 0,
-            sub: `${overview.podStates.Ready ?? 0} ready · ${overview.podStates.Pending ?? 0} pending · ${overview.podStates.Failed ?? 0} failed`,
+            value: counts.Pod ?? 0,
+            sub: `${podStates.Ready ?? 0} ready · ${podStates.Pending ?? 0} pending · ${podStates.Failed ?? 0} failed`,
             icon: Box,
           },
         ].map((s) => (
@@ -69,7 +77,7 @@ export function OverviewPage({
           </article>
         ))}
       </div>
-      <HealthFindings result={overview.findings} select={select} />
+      <HealthFindings result={findings} select={select} />
       <div className="overview-grid">
         <article className="panel">
           <div className="panel-heading">
@@ -80,7 +88,7 @@ export function OverviewPage({
               View workloads <ArrowUpRight size={15} />
             </Button>
           </div>
-          <ResourceTable rows={overview.workloads} select={select} />
+          <ResourceTable rows={workloads} select={select} />
           {overview.workloadsTruncated && (
             <p className="muted">
               Showing the first 100 workloads. Use Workloads to browse all
