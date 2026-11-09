@@ -48,6 +48,18 @@ func TestEvidenceAndNamespaceIsolation(t *testing.T) {
 		}
 	}
 }
+func TestGraphMarksIncompleteSync(t *testing.T) {
+	if g := Build(nil).WithSyncStatus(true, nil); g.Partial {
+		t.Fatal("synchronized graph marked partial")
+	}
+	if g := Build(nil).WithSyncStatus(false, nil); !g.Partial || !strings.Contains(g.Notice, "synchronization") {
+		t.Fatal("unsynchronized graph not marked partial")
+	}
+	if g := Build(nil).WithSyncStatus(true, map[string]string{"Pod": "2026-10-28T12:00:00Z"}); !g.Partial {
+		t.Fatal("watch warning did not mark graph partial")
+	}
+}
+
 func TestRejectStaleOwnerUIDAndEmptyServiceSelector(t *testing.T) {
 	g := Build([]*unstructured.Unstructured{object(`{"kind":"Deployment","metadata":{"name":"app","namespace":"a","uid":"new"}}`), object(`{"kind":"Pod","metadata":{"name":"app","namespace":"a","uid":"pod","ownerReferences":[{"kind":"Deployment","name":"app","uid":"old"}]}}`), object(`{"kind":"Service","metadata":{"name":"empty","namespace":"a"},"spec":{"selector":{}}}`)})
 	if len(g.Edges) != 0 {

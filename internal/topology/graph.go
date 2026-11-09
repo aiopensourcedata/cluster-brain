@@ -20,7 +20,18 @@ type Graph struct {
 	Nodes     []inventory.Resource `json:"nodes"`
 	Edges     []Edge               `json:"edges"`
 	Truncated bool                 `json:"truncated"`
+	Partial   bool                 `json:"partial"`
 	Notice    string               `json:"notice"`
+}
+
+// WithSyncStatus marks a graph as incomplete when the inventory has not
+// synchronized or a watch warning is recorded. Missing edges may be temporary.
+func (g Graph) WithSyncStatus(ready bool, warnings map[string]string) Graph {
+	g.Partial = !ready || len(warnings) > 0
+	if g.Partial {
+		g.Notice += " Inventory synchronization is incomplete or has a recorded watch warning; missing relationships may be temporary."
+	}
+	return g
 }
 
 // Build derives relationships only within the supplied authorized snapshot.

@@ -128,18 +128,22 @@ func Scan(objects []*unstructured.Unstructured, synced map[string]bool, now time
 				add(u, "pod_failed", "critical", "Pod has failed", "status.phase", phase, "", "Inspect termination status and Pod events.")
 			}
 			if phase == "Pending" {
-				scheduled := false
+				unschedulable := false
 				conditions, _, _ := unstructured.NestedSlice(u.Object, "status", "conditions")
 				for _, raw := range conditions {
 					c, ok := raw.(map[string]interface{})
 					if ok && c["type"] == "PodScheduled" && c["status"] == "False" && c["reason"] == "Unschedulable" {
-						scheduled = true
+						unschedulable = true
 					}
 				}
+				// FailedScheduling events persist for about an hour. If the Pod
+				// already has a node, those events are historical and must not
+				// turn an image/volume/other pending state into unschedulable.
+				nodeName, _, _ := unstructured.NestedString(u.Object, "spec", "nodeName")
 				blockers := blockersForPod(u, pendingEvents)
-				if scheduled || len(blockers) > 0 {
+				if unschedulable || (nodeName == "" && len(blockers) > 0) {
 					field, value := "events.reason", "Warning FailedScheduling events"
-					if scheduled {
+					if unschedulable {
 						field, value = "status.conditions.PodScheduled", "False: Unschedulable"
 					}
 					index := len(out)

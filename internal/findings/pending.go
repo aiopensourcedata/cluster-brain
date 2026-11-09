@@ -70,7 +70,9 @@ func eventIndex(objects []*unstructured.Unstructured) map[string][]pendingEvent 
 		if uid != "" {
 			key = eventUIDKey(ns, uid)
 		}
-		lastSeen := eventText(u, "series.lastObservedTime", "deprecatedLastTimestamp", "eventTime", "lastTimestamp")
+		// lastTimestamp is the latest core/v1 observation. eventTime is the
+		// first observation and must not hide a later occurrence.
+		lastSeen := eventText(u, "series.lastObservedTime", "lastTimestamp", "deprecatedLastTimestamp", "eventTime")
 		if lastSeen == "" {
 			created := u.GetCreationTimestamp()
 			if !created.IsZero() {
@@ -101,6 +103,9 @@ func schedulingEventKey(pod *unstructured.Unstructured) string {
 
 func eventCount(u *unstructured.Unstructured) int64 {
 	if count, found, _ := unstructured.NestedInt64(u.Object, "series", "count"); found && count > 0 {
+		return count
+	}
+	if count, found, _ := unstructured.NestedInt64(u.Object, "count"); found && count > 0 {
 		return count
 	}
 	if count, found, _ := unstructured.NestedInt64(u.Object, "deprecatedCount"); found && count > 0 {

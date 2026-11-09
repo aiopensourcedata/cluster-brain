@@ -244,7 +244,8 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	case "/api/v1/events":
 		write(w, 200, map[string]interface{}{"items": cluster.Events(scoped, ns, "")})
 	case "/api/v1/topology":
-		write(w, 200, topology.Build(scoped))
+		ready, _, warnings := s.Store.SyncStatus()
+		write(w, 200, topology.Build(scoped).WithSyncStatus(ready, warnings))
 	case "/api/v1/findings":
 		s.serveFindings(w, r, scoped)
 	case "/api/v1/overview":

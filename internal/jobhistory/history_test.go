@@ -20,7 +20,7 @@ func object(raw string) *unstructured.Unstructured {
 func TestBuildShowsRecentJobStatusAndVerifiesCronJobOwner(t *testing.T) {
 	now := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
 	cron := object(`{"kind":"CronJob","metadata":{"name":"nightly","namespace":"apps","uid":"cron-uid"}}`)
-	job := object(`{"kind":"Job","metadata":{"name":"nightly-1","namespace":"apps","uid":"job-uid","ownerReferences":[{"kind":"CronJob","name":"nightly","uid":"cron-uid"}]},"spec":{"backoffLimit":2},"status":{"failed":2,"active":1,"startTime":"2026-10-28T11:00:00Z"}}`)
+	job := object(`{"kind":"Job","metadata":{"name":"nightly-1","namespace":"apps","uid":"job-uid","ownerReferences":[{"kind":"CronJob","name":"nightly","uid":"cron-uid"}]},"spec":{"backoffLimit":2},"status":{"failed":3,"active":1,"startTime":"2026-10-28T11:00:00Z"}}`)
 	job.SetCreationTimestamp(metav1.NewTime(now))
 	stale := object(`{"kind":"Job","metadata":{"name":"stale","namespace":"apps","ownerReferences":[{"kind":"CronJob","name":"nightly","uid":"old-uid"}]},"status":{"failed":1}}`)
 	stale.SetCreationTimestamp(metav1.NewTime(now.Add(-time.Minute)))
@@ -28,11 +28,31 @@ func TestBuildShowsRecentJobStatusAndVerifiesCronJobOwner(t *testing.T) {
 	if result.Partial || result.Total != 2 || len(result.Items) != 2 || result.Items[0].Resource.Name != "nightly-1" {
 		t.Fatalf("unexpected Job history result: %+v", result)
 	}
-	if result.Items[0].CronJob != "nightly" || !result.Items[0].BackoffLimitReached || result.Items[0].BackoffLimitDefault || result.Items[0].Failed != 2 || result.Items[0].StartedAt != "2026-10-28T11:00:00Z" {
+	if result.Items[0].CronJob != "nightly" || !result.Items[0].BackoffLimitReached || result.Items[0].BackoffLimitDefault || result.Items[0].Failed != 3 || result.Items[0].StartedAt != "2026-10-28T11:00:00Z" {
 		t.Fatalf("Job status or CronJob owner was not represented: %+v", result.Items[0])
 	}
 	if result.Items[1].CronJob != "" || result.Items[1].BackoffLimit != 6 || !result.Items[1].BackoffLimitDefault || result.Items[1].BackoffLimitReached {
 		t.Fatalf("stale owner UID or default backoff limit handled incorrectly: %+v", result.Items[1])
+	}
+}
+
+func TestBackoffLimitBoundary(t *testing.T) {
+	for _, tc := range []struct {
+		failed, limit int64
+		reached       bool
+	}{
+		{0, 0, false},
+		{1, 0, true},
+		{1, 1, false},
+		{2, 1, true},
+		{2, 2, false},
+		{3, 2, true},
+	} {
+		job := object(fmt.Sprintf(`{"kind":"Job","metadata":{"name":"job","namespace":"apps"},"spec":{"backoffLimit":%d},"status":{"failed":%d}}`, tc.limit, tc.failed))
+		result := Build([]*unstructured.Unstructured{job}, map[string]bool{"Job": true, "CronJob": true})
+		if result.Items[0].BackoffLimitReached != tc.reached {
+			t.Fatalf("failed=%d limit=%d: got reached=%t want %t", tc.failed, tc.limit, result.Items[0].BackoffLimitReached, tc.reached)
+		}
 	}
 }
 

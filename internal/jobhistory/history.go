@@ -73,7 +73,9 @@ func Build(objects []*unstructured.Unstructured, synced map[string]bool) Result 
 		if limit, found, _ := unstructured.NestedInt64(job.Object, "spec", "backoffLimit"); found {
 			entry.BackoffLimit, entry.BackoffLimitDefault = limit, false
 		}
-		entry.BackoffLimitReached = entry.Failed > 0 && entry.Failed >= entry.BackoffLimit
+		// Kubernetes marks a Job failed only when failures exceed the retry
+		// limit. At failed == backoffLimit one retry still remains.
+		entry.BackoffLimitReached = entry.Failed > entry.BackoffLimit
 		for _, owner := range job.GetOwnerReferences() {
 			if owner.Kind != "CronJob" {
 				continue

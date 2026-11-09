@@ -45,6 +45,27 @@ func TestHTTPAuthorizationAndBounds(t *testing.T) {
 	}
 }
 
+func TestTopologyEndpointMarksIncompleteInventory(t *testing.T) {
+	s := &Server{Store: cluster.New(), Token: strings.Repeat("x", 32)}
+	r := httptest.NewRequest("GET", "/api/v1/topology", nil)
+	r.Header.Set("Authorization", "Bearer "+s.Token)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 200 {
+		t.Fatalf("topology returned %d: %s", w.Code, w.Body.String())
+	}
+	var body struct {
+		Partial bool   `json:"partial"`
+		Notice  string `json:"notice"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if !body.Partial || !strings.Contains(body.Notice, "synchronization") {
+		t.Fatalf("topology did not mark unsynchronized inventory: %+v", body)
+	}
+}
+
 func TestSelectorEndpointValidatesAndScopesCachedPodMatches(t *testing.T) {
 	s := &Server{Store: cluster.New(), Token: strings.Repeat("x", 32)}
 	for _, item := range []struct{ name, namespace, app, tier string }{

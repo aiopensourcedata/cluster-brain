@@ -85,6 +85,58 @@ func TestPendingReasonUsesCurrentPodSchedulerEvents(t *testing.T) {
 	}
 }
 
+func TestPendingPodWithNodeNameIgnoresHistoricalSchedulingEvents(t *testing.T) {
+	now := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
+	pod := object("Pod", "waiting", map[string]interface{}{"phase": "Pending"})
+	pod.SetUID("pod-uid")
+	pod.Object["spec"] = map[string]interface{}{"nodeName": "worker-a"}
+	pod.SetCreationTimestamp(metav1.NewTime(now.Add(-3 * time.Minute)))
+	event := object("Event", "scheduled", nil)
+	event.Object["regarding"] = map[string]interface{}{"kind": "Pod", "name": "waiting", "namespace": "team", "uid": "pod-uid"}
+	event.Object["type"] = "Warning"
+	event.Object["reason"] = "FailedScheduling"
+	event.Object["note"] = "0/1 nodes are available: Insufficient cpu"
+	items := Scan([]*unstructured.Unstructured{pod, event}, nil, now)
+	if len(items) != 1 || items[0].Code != "pod_pending" || len(items[0].PendingBlockers) != 0 {
+		t.Fatalf("scheduled-but-pending Pod reused a historical scheduling event: %+v", items)
+	}
+}
+
+func TestEventCountPrefersCoreCount(t *testing.T) {
+	event := object("Event", "scheduled", nil)
+	event.Object["count"] = int64(3)
+	if got := eventCount(event); got != 3 {
+		t.Fatalf("core count ignored: %d", got)
+	}
+	event.Object["deprecatedCount"] = int64(9)
+	if got := eventCount(event); got != 3 {
+		t.Fatalf("deprecated count overrode core count: %d", got)
+	}
+	event.Object["series"] = map[string]interface{}{"count": int64(12)}
+	if got := eventCount(event); got != 12 {
+		t.Fatalf("series count did not take precedence: %d", got)
+	}
+}
+
+func TestPendingEventUsesLatestTimestamp(t *testing.T) {
+	early, late := "2026-10-28T10:00:00Z", "2026-10-28T12:00:00Z"
+	event := object("Event", "scheduled", nil)
+	event.Object["regarding"] = map[string]interface{}{"kind": "Pod", "name": "waiting", "namespace": "team", "uid": "pod-uid"}
+	event.Object["type"] = "Warning"
+	event.Object["reason"] = "FailedScheduling"
+	event.Object["eventTime"] = early
+	event.Object["lastTimestamp"] = late
+	index := eventIndex([]*unstructured.Unstructured{event})
+	if len(index) != 1 {
+		t.Fatalf("event not indexed: %+v", index)
+	}
+	for _, events := range index {
+		if len(events) != 1 || events[0].whenRaw != late {
+			t.Fatalf("first-observation time hid the latest occurrence: %+v", events)
+		}
+	}
+}
+
 func TestPendingReasonAcceptsLegacyEventsAndKeepsGenericFallback(t *testing.T) {
 	now := time.Now()
 	pod := object("Pod", "waiting", map[string]interface{}{"phase": "Pending"})

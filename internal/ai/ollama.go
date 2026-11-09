@@ -81,12 +81,20 @@ func (p *ollamaProvider) Stream(ctx context.Context, request Generation, emit fu
 	}
 	stream := true
 	done := false
+	doneReason := ""
+	toolCalls := false
 	var format json.RawMessage
 	if request.JSON {
 		format = json.RawMessage(`"json"`)
 	}
 	err := p.client.Chat(ctx, &ollama.ChatRequest{Model: p.model, Messages: ms, Stream: &stream, Format: format, Think: &ollama.ThinkValue{Value: false}, Options: map[string]interface{}{"num_predict": request.MaxTokens, "num_ctx": p.contextTokens, "temperature": 0}}, func(r ollama.ChatResponse) error {
 		done = r.Done
+		if len(r.Message.ToolCalls) > 0 {
+			toolCalls = true
+		}
+		if r.Done {
+			doneReason = r.DoneReason
+		}
 		if request.ReportMetadata != nil {
 			m := ProviderMetadata{Model: r.Model}
 			if r.Done {
@@ -112,8 +120,17 @@ func (p *ollamaProvider) Stream(ctx context.Context, request Generation, emit fu
 		}
 		return errors.New("Ollama request failed; check the endpoint, model availability and credentials")
 	}
+	if toolCalls {
+		return finishProblem("tool_calls")
+	}
+	if doneReason == "length" {
+		return finishProblem("length")
+	}
 	if !done {
 		return errors.New("Ollama stream ended before completion")
+	}
+	if doneReason != "" && doneReason != "stop" {
+		return finishProblem(doneReason)
 	}
 	return nil
 }

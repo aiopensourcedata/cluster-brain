@@ -54,6 +54,30 @@ func TestOllamaDoesNotFollowRedirectsOrReturnProviderErrorBodies(t *testing.T) {
 	}
 }
 
+func TestOllamaRejectsLengthTruncationAndToolCalls(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, code string
+	}{
+		{"length", `{"message":{"content":"partial"},"done":true,"done_reason":"length"}`, "response_token_limit"},
+		{"tool_calls", `{"message":{"content":"","tool_calls":[{"function":{"name":"delete_pod","arguments":{}}}]},"done":true}`, "response_tool_call_refused"},
+		{"unknown_reason", `{"message":{"content":"partial"},"done":true,"done_reason":"load"}`, "response_incomplete"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("OLLAMA_AUTH", "false")
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+			p, _ := NewOllama(Settings{Endpoint: server.URL}, "")
+			defer p.Close()
+			err := p.Stream(context.Background(), Generation{MaxTokens: 10}, func(string) error { return nil })
+			if code, _ := describeFailure(err); code != tc.code {
+				t.Fatalf("got failure code %q, want %q (err=%v)", code, tc.code, err)
+			}
+		})
+	}
+}
+
 func TestOllamaRejectsIncompleteStreams(t *testing.T) {
 	t.Setenv("OLLAMA_AUTH", "false")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

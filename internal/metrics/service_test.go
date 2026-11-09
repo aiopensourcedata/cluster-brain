@@ -76,6 +76,24 @@ func TestMetricsCollectionQuantitiesScopesAndBudgets(t *testing.T) {
 		t.Fatal(empty)
 	}
 }
+func TestInvalidMetricsSampleIsSkippedAndReported(t *testing.T) {
+	service, client := fixture()
+	bad := sampleObject("Pod", "c", "bad")
+	bad.Object["timestamp"] = "not-a-time"
+	gvr := schema.GroupVersionResource{Group: "metrics.k8s.io", Version: "v1beta1", Resource: "pods"}
+	if err := client.Tracker().Create(gvr, bad, "c"); err != nil {
+		t.Fatal(err)
+	}
+	service.refresh(context.Background())
+	result := service.Snapshot("Pod", "", "", 100, 0)
+	if result.Status != "partial" || result.Total != 2 {
+		t.Fatalf("invalid sample should not hide valid samples: %+v", result)
+	}
+	if !result.Kinds["Pod"].Truncated || result.Kinds["Pod"].Reason == "" {
+		t.Fatalf("invalid sample was not reported as incomplete: %+v", result.Kinds["Pod"])
+	}
+}
+
 func TestForbiddenMetricsDropCachedSamplesAndRecover(t *testing.T) {
 	service, client := fixture()
 	service.refresh(context.Background())

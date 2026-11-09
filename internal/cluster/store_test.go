@@ -97,6 +97,25 @@ func TestEventsSupportsCurrentEventsAPIShape(t *testing.T) {
 	}
 }
 
+func TestEventsSanitizeUntrustedMessages(t *testing.T) {
+	event := &unstructured.Unstructured{Object: map[string]interface{}{
+		"kind":          "Event",
+		"metadata":      map[string]interface{}{"name": "scheduled", "namespace": "team", "uid": "event-uid"},
+		"regarding":     map[string]interface{}{"kind": "Pod", "name": "web", "namespace": "team", "uid": "pod-uid"},
+		"type":          "Warning",
+		"reason":        "FailedScheduling",
+		"note":          "password=secret\x00value",
+		"lastTimestamp": "2026-10-28T12:00:00Z",
+	}}
+	items := Events([]*unstructured.Unstructured{event}, "team", "pod-uid")
+	if len(items) != 1 {
+		t.Fatalf("event not normalized: %+v", items)
+	}
+	if strings.Contains(items[0].Message, "secret") || strings.Contains(items[0].Message, "\x00") {
+		t.Fatalf("untrusted event message was not sanitized: %q", items[0].Message)
+	}
+}
+
 func TestUpsertClearsHistoricalWatchError(t *testing.T) {
 	s := New()
 	s.watchErrors["Pod"] = time.Now().UTC().Format(time.RFC3339)

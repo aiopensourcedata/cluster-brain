@@ -29,9 +29,9 @@ func TestCollectorUsesBoundedReadOnlyMetricsAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := New(client, cluster.New())
-	samples, truncated, err := service.collect(context.Background(), "Pod")
-	if err != nil || truncated || len(samples) != 1 || calls != 1 {
-		t.Fatal(samples, truncated, err, calls)
+	samples, truncated, invalid, err := service.collect(context.Background(), "Pod")
+	if err != nil || truncated || invalid != 0 || len(samples) != 1 || calls != 1 {
+		t.Fatal(samples, truncated, invalid, err, calls)
 	}
 }
 func TestCollectorCancelsActiveRequest(t *testing.T) {

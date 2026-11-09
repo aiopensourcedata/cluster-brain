@@ -93,7 +93,7 @@ func (s *Service) refresh(ctx context.Context) {
 			return
 		}
 		bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
-		items, truncated, err := s.collect(bounded, kind)
+		items, truncated, invalid, err := s.collect(bounded, kind)
 		cancel()
 		if ctx.Err() != nil {
 			return
@@ -102,9 +102,15 @@ func (s *Service) refresh(ctx context.Context) {
 		if err != nil {
 			// Do not serve old data after permission loss or an upstream failure.
 			s.data[kind] = dataset{availability: Availability{Status: "unavailable", Reason: failureReason(err)}}
+		} else if len(items) == 0 && invalid > 0 {
+			s.data[kind] = dataset{availability: Availability{Status: "unavailable", Reason: "Metrics API returned only invalid samples", Truncated: true}}
 		} else {
 			at := time.Now().UTC()
-			s.data[kind] = dataset{items: items, availability: Availability{Status: "available", CollectedAt: &at, Truncated: truncated}}
+			reason := ""
+			if invalid > 0 {
+				reason = "Some metrics samples were invalid and omitted"
+			}
+			s.data[kind] = dataset{items: items, availability: Availability{Status: "available", Reason: reason, CollectedAt: &at, Truncated: truncated || invalid > 0}}
 		}
 		s.mu.Unlock()
 	}
@@ -121,36 +127,39 @@ func failureReason(err error) string {
 		return "Kubernetes Metrics API is unavailable or returned invalid samples"
 	}
 }
-func (s *Service) collect(ctx context.Context, kind string) ([]Sample, bool, error) {
+func (s *Service) collect(ctx context.Context, kind string) ([]Sample, bool, int, error) {
 	resource := "pods"
 	if kind == "Node" {
 		resource = "nodes"
 	}
 	client := s.client.Resource(schema.GroupVersionResource{Group: "metrics.k8s.io", Version: "v1beta1", Resource: resource})
 	out := []Sample{}
+	invalid := 0
 	token := ""
 	// API servers may ignore limit, so enforce a local count as well.
 	for pages := 0; pages < 10; pages++ {
 		list, err := client.List(ctx, metav1.ListOptions{Limit: 500, Continue: token})
 		if err != nil {
-			return nil, false, err
+			return nil, false, 0, err
 		}
 		for i := range list.Items {
 			if len(out) >= maxSamples {
-				return out, true, nil
+				return out, true, invalid, nil
 			}
 			sample, err := decode(&list.Items[i], kind)
 			if err != nil {
-				return nil, false, err
+				// One malformed object must not hide every valid sample.
+				invalid++
+				continue
 			}
 			out = append(out, sample)
 		}
 		token = list.GetContinue()
 		if token == "" {
-			return out, false, nil
+			return out, false, invalid, nil
 		}
 	}
-	return out, true, nil
+	return out, true, invalid, nil
 }
 func Disabled() Result {
 	return Result{Status: "disabled", Reason: "Enable features.metrics / CB_METRICS_ENABLED and install a compatible Kubernetes Metrics API", Items: []Sample{}, Kinds: map[string]Availability{}, Notice: "No metrics are fabricated. Metrics are optional; inventory remains available."}
@@ -175,7 +184,7 @@ func (s *Service) Snapshot(kind, namespace, name string, limit, offset int) Resu
 	}
 	result := Result{Status: "unavailable", Reason: "Waiting for current metrics samples", Items: []Sample{}, Kinds: map[string]Availability{}, Notice: "CPU is average usage over the sample window; memory is working set. Samples older than two minutes are stale. Requests/limits are configuration, not utilization or throttling evidence. No historical charts are stored."}
 	selected := []Sample{}
-	successful, unavailable, stale := 0, 0, false
+	successful, unavailable, stale, incomplete := 0, 0, false, false
 	for _, k := range []string{"Node", "Pod"} {
 		if kind != "" && kind != k || namespace != "" && k == "Node" {
 			continue
@@ -185,6 +194,9 @@ func (s *Service) Snapshot(kind, namespace, name string, limit, offset int) Resu
 			d.availability = Availability{Status: "unavailable", Reason: "Waiting for first metrics sample"}
 		}
 		a := d.availability
+		if a.Truncated {
+			incomplete = true
+		}
 		if a.Status == "available" {
 			successful++
 			if a.CollectedAt == nil || now.Sub(*a.CollectedAt) > MaxAge {
@@ -220,9 +232,9 @@ func (s *Service) Snapshot(kind, namespace, name string, limit, offset int) Resu
 	if successful > 0 {
 		result.Status = "available"
 		result.Reason = "Current resource metrics"
-		if unavailable > 0 {
+		if unavailable > 0 || incomplete {
 			result.Status = "partial"
-			result.Reason = "Some resource metrics are unavailable"
+			result.Reason = "Some resource metrics are unavailable or incomplete"
 		}
 		if stale {
 			result.Status = "stale"

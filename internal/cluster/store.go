@@ -11,6 +11,7 @@ import (
 
 	"github.com/aiopensourcedata/cluster-brain/internal/certificates"
 	"github.com/aiopensourcedata/cluster-brain/internal/inventory"
+	"github.com/aiopensourcedata/cluster-brain/internal/sanitize"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -429,6 +430,8 @@ func Events(objects []*unstructured.Unstructured, ns, uid string) []inventory.Ev
 		if msg == "" {
 			msg = Text(u, "note")
 		}
+		// Event text is untrusted free text and may contain credentials.
+		msg = sanitize.Text(msg)
 		if len(msg) > 2048 {
 			msg = msg[:2048]
 		}
