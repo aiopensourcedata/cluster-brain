@@ -4,6 +4,9 @@ import { BrainCircuit, Square, Send } from "lucide-react";
 import {
   request,
   streamInvestigation,
+  normalizeAIConfig,
+  normalizeResourceList,
+  normalizeScope,
   type AIConfig,
   type InvestigationScope,
   type ChatTurn,
@@ -43,6 +46,7 @@ export function Assistant({
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const controller = useRef<AbortController | undefined>(undefined);
+  const turnCounter = useRef(0);
   const previousNamespace = useRef(namespace);
   useEffect(() => {
     if (previousNamespace.current !== namespace) {
@@ -69,8 +73,8 @@ export function Assistant({
       ),
     ])
       .then(([cfg, list]) => {
-        setConfig(cfg);
-        setResources(list.items);
+        setConfig(normalizeAIConfig(cfg));
+        setResources(normalizeResourceList(list).items);
         setConsent(false);
         setLogs(false);
       })
@@ -112,7 +116,7 @@ export function Assistant({
     )
       .then((value) => {
         if (!c.signal.aborted) {
-          setScope(value);
+          setScope(normalizeScope(value));
           setTurns([]);
         }
       })
@@ -124,9 +128,9 @@ export function Assistant({
       });
     return () => c.abort();
   }, [active, related, target?.id, token, scopeRefresh]);
-  const patch = (index: number, change: (turn: ChatTurn) => ChatTurn) =>
+  const patch = (id: string, change: (turn: ChatTurn) => ChatTurn) =>
     setTurns((old) =>
-      old.map((turn, i) => (i === index ? change(turn) : turn)),
+      old.map((turn) => (turn.id === id ? change(turn) : turn)),
     );
   async function send() {
     if (
@@ -140,12 +144,13 @@ export function Assistant({
       return;
     const c = new AbortController();
     controller.current = c;
-    const index = turns.length;
     const prompt = question.trim();
     if (!prompt) return;
-    setTurns([
-      ...turns,
+    const turnID = `turn-${++turnCounter.current}`;
+    setTurns((old) => [
+      ...old,
       {
+        id: turnID,
         question: prompt,
         answer: "",
         evidence: [],
@@ -192,12 +197,12 @@ export function Assistant({
             typeof payload.version === "string" &&
             Array.isArray(payload.resources)
           )
-            patch(index, (t) => ({
+            patch(turnID, (t) => ({
               ...t,
               scope: data as InvestigationScope,
             }));
           if (event === "progress")
-            patch(index, (t) => ({
+            patch(turnID, (t) => ({
               ...t,
               progress:
                 typeof payload.message === "string"
@@ -205,7 +210,7 @@ export function Assistant({
                   : "Working",
             }));
           if (event === "evidence" && typeof payload.id === "string")
-            patch(index, (t) => ({
+            patch(turnID, (t) => ({
               ...t,
               evidence: [...t.evidence, data as Evidence],
             }));
@@ -214,18 +219,18 @@ export function Assistant({
             typeof payload.text === "string" &&
             typeof payload.evidenceId === "string"
           )
-            patch(index, (t) => ({
+            patch(turnID, (t) => ({
               ...t,
               observations: [...t.observations, data as ToolObservation],
             }));
           if (event === "diagnosis" && typeof payload.disposition === "string")
-            patch(index, (t) => ({
+            patch(turnID, (t) => ({
               ...t,
               structuredDisposition: payload.disposition as string,
             }));
           if (event === "token" && typeof payload.text === "string") {
             const text = payload.text;
-            patch(index, (t) => ({
+            patch(turnID, (t) => ({
               ...t,
               answer: t.answer + text,
             }));
@@ -236,14 +241,14 @@ export function Assistant({
                   (warning): warning is string => typeof warning === "string",
                 )
               : [];
-            patch(index, (t) => ({
+            patch(turnID, (t) => ({
               ...t,
               progress: undefined,
               warnings,
             }));
           }
           if (event === "error")
-            patch(index, (t) => ({
+            patch(turnID, (t) => ({
               ...t,
               error:
                 typeof payload.message === "string"
@@ -254,7 +259,7 @@ export function Assistant({
         },
       );
     } catch (e) {
-      patch(index, (t) => ({
+      patch(turnID, (t) => ({
         ...t,
         progress: undefined,
         ...(c.signal.aborted
@@ -485,15 +490,19 @@ export function Assistant({
           </Button>
         </div>
       </article>
-      <div className="conversation">
-        {turns.map((turn, i) => (
-          <article className="panel chat-turn" key={i}>
+      <div
+        className="conversation"
+        role="region"
+        aria-label="Investigation conversation"
+      >
+        {turns.map((turn) => (
+          <article className="panel chat-turn" key={turn.id}>
             <h3>{turn.question}</h3>
             {turn.observations.length > 0 && (
               <div className="tool-observations">
                 <h4>Tool observations</h4>
                 {turn.observations.map((o, n) => (
-                  <p key={n}>
+                  <p key={`${o.evidenceId}-${n}`}>
                     <Badge color="teal">[{o.evidenceId}]</Badge> {o.text}
                   </p>
                 ))}
@@ -553,8 +562,8 @@ export function Assistant({
                 {turn.error}
               </p>
             )}
-            {turn.warnings.map((w) => (
-              <p className="notice" key={w}>
+            {turn.warnings.map((w, n) => (
+              <p className="notice" key={`${turn.id}-warning-${n}`}>
                 {w}
               </p>
             ))}
@@ -563,7 +572,7 @@ export function Assistant({
                 <h4>Evidence examined</h4>
                 <div className="evidence-list">
                   {turn.evidence.map((e) => (
-                    <details key={e.id} id={"turn-" + i + "-" + e.id}>
+                    <details key={e.id} id={`${turn.id}-${e.id}`}>
                       <summary>
                         <Badge color="teal">{e.id}</Badge> {e.tool} ·{" "}
                         {e.target.kind}/{e.target.name}

@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, Checkbox, Select, TextField } from "@radix-ui/themes";
-import { request, type AIModel, type AIConfig } from "../api";
+import {
+  request,
+  normalizeAIConfig,
+  normalizeModels,
+  type AIModel,
+  type AIConfig,
+} from "../api";
 import { aiProviders, providerEndpoints } from "../aiProviders";
 
 export function ProviderSettings({ token }: { token: string }) {
@@ -19,7 +25,8 @@ export function ProviderSettings({ token }: { token: string }) {
   useEffect(() => {
     const c = new AbortController();
     request<AIConfig>("ai/config", token, c.signal)
-      .then((cfg) => {
+      .then((value) => {
+        const cfg = normalizeAIConfig(value);
         setConfig(cfg);
         setEnabled(cfg.enabled);
         setProvider(cfg.provider);
@@ -47,7 +54,7 @@ export function ProviderSettings({ token }: { token: string }) {
         apiKey: key,
         contextTokens,
       });
-      setConfig(cfg);
+      setConfig(normalizeAIConfig(cfg));
       setKey("");
       setMessage(
         "Configuration saved for this process. Use deployment configuration to preserve it across restarts.",
@@ -66,13 +73,14 @@ export function ProviderSettings({ token }: { token: string }) {
         `ai/models?provider=${provider}`,
         token,
       );
-      setModels(result.models);
+      const items = Array.isArray(result.items) ? result.items : [];
+      setModels(normalizeModels(result));
       setMessage(
         provider === "openrouter"
           ? "OpenRouter catalog loaded. Free models are shown first; availability and quotas depend on your account."
           : provider !== "ollama"
             ? "Available models loaded from the saved provider. Access depends on your account."
-            : result.items.length
+            : items.length
               ? "Installed models loaded from the saved endpoint."
               : "No installed models returned. Cluster Brain never downloads models automatically.",
       );

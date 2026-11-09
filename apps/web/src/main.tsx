@@ -30,6 +30,10 @@ import {
 import {
   request,
   APIError,
+  normalizeStatus,
+  normalizeOverview,
+  normalizeResourceList,
+  normalizeGraph,
   type Resource,
   type Status,
   type Overview,
@@ -142,16 +146,17 @@ function App({
         ]);
         if (!active) return;
         const [statusResult, overviewResult, namespaceResult] = results;
-        if (statusResult.status === "fulfilled") setStatus(statusResult.value);
+        if (statusResult.status === "fulfilled")
+          setStatus(normalizeStatus(statusResult.value));
         else failures.push(statusResult.reason);
         if (overviewResult.status === "fulfilled")
-          setOverview(overviewResult.value);
+          setOverview(normalizeOverview(overviewResult.value));
         else failures.push(overviewResult.reason);
         if (namespaceResult.status === "fulfilled")
           setNamespaces(
-            Array.isArray(namespaceResult.value.items)
-              ? namespaceResult.value.items.map((x) => x.name)
-              : [],
+            normalizeResourceList(namespaceResult.value).items.map(
+              (x) => x.name,
+            ),
           );
         else failures.push(namespaceResult.reason);
         if (failures.some(isUnauthorized)) {
@@ -165,7 +170,7 @@ function App({
               token,
               controller.signal,
             );
-            if (active) setGraph(g);
+            if (active) setGraph(normalizeGraph(g));
           } catch (e) {
             failures.push(e);
           }
@@ -177,14 +182,16 @@ function App({
           q.set("search", search);
           q.set("status", statusFilter);
           try {
-            const r = await request<{ items: Resource[]; total: number }>(
-              "resources?" + q,
-              token,
-              controller.signal,
+            const r = normalizeResourceList(
+              await request<{ items: Resource[]; total: number }>(
+                "resources?" + q,
+                token,
+                controller.signal,
+              ),
             );
             if (active) {
-              setResources(Array.isArray(r.items) ? r.items : []);
-              setTotal(typeof r.total === "number" ? r.total : 0);
+              setResources(r.items);
+              setTotal(r.total);
             }
           } catch (e) {
             failures.push(e);

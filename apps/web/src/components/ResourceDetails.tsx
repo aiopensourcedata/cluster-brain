@@ -81,7 +81,7 @@ export function ResourceDetails({
             <h3>Conditions</h3>
             {resource.conditions?.length ? (
               resource.conditions.map((c, i) => (
-                <p key={i}>
+                <p key={`${c.type}-${i}`}>
                   <Badge color="gray">{c.type}</Badge> {c.status}{" "}
                   {c.reason && "· " + c.reason}
                 </p>

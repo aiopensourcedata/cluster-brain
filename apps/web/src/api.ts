@@ -91,6 +91,7 @@ export type Graph = {
     confidence: string;
   }[];
   truncated: boolean;
+  partial?: boolean;
   notice: string;
 };
 export class APIError extends Error {
@@ -139,7 +140,7 @@ export async function request<T>(
         response.status,
         result?.error?.message ?? "Request failed",
       );
-    if (result === undefined)
+    if (result === undefined || result === null || typeof result !== "object")
       throw new Error("The server returned an invalid response");
     return result as T;
   } finally {
@@ -194,6 +195,7 @@ export type InvestigationScope = {
   notice: string;
 };
 export type ChatTurn = {
+  id: string;
   structuredDisposition?: string;
   scope?: InvestigationScope;
   observations: ToolObservation[];
@@ -345,3 +347,268 @@ export type MetricsResult = {
   >;
   notice: string;
 };
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+function text(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+function count(value: unknown, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+function flag(value: unknown): boolean {
+  return value === true;
+}
+function numberMap(value: unknown): Record<string, number> {
+  const source = record(value);
+  const out: Record<string, number> = {};
+  if (!source) return out;
+  for (const [key, item] of Object.entries(source))
+    if (typeof item === "number" && Number.isFinite(item)) out[key] = item;
+  return out;
+}
+function stringMap(value: unknown): Record<string, string> {
+  const source = record(value);
+  const out: Record<string, string> = {};
+  if (!source) return out;
+  for (const [key, item] of Object.entries(source))
+    if (typeof item === "string") out[key] = item;
+  return out;
+}
+function conditionList(value: unknown): Resource["conditions"] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const source = record(item);
+    if (!source || typeof source.type !== "string") return [];
+    return [
+      {
+        type: source.type,
+        status: text(source.status),
+        reason: typeof source.reason === "string" ? source.reason : undefined,
+      },
+    ];
+  });
+}
+function containerList(value: unknown): Resource["containers"] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const source = record(item);
+    if (!source || typeof source.name !== "string") return [];
+    return [{ name: source.name, image: text(source.image) }];
+  });
+}
+function asResource(value: unknown): Resource | undefined {
+  const source = record(value);
+  if (
+    !source ||
+    typeof source.id !== "string" ||
+    typeof source.kind !== "string" ||
+    typeof source.name !== "string"
+  )
+    return undefined;
+  return {
+    id: source.id,
+    kind: source.kind,
+    namespace: text(source.namespace),
+    name: source.name,
+    version: text(source.version),
+    status: text(source.status),
+    created: text(source.created),
+    conditions: conditionList(source.conditions),
+    containers: containerList(source.containers),
+    revision: typeof source.revision === "string" ? source.revision : undefined,
+  };
+}
+export function normalizeResources(value: unknown): Resource[] {
+  return Array.isArray(value)
+    ? value.flatMap((item) => {
+        const resource = asResource(item);
+        return resource ? [resource] : [];
+      })
+    : [];
+}
+export function normalizeStatus(value: unknown): Status {
+  const source = record(value) ?? {};
+  const ai = record(source.ai) ?? {};
+  const metrics = record(source.metrics);
+  return {
+    version: text(source.version),
+    synced: flag(source.synced),
+    resources: Object.fromEntries(
+      Object.entries(record(source.resources) ?? {}).map(([key, item]) => [
+        key,
+        flag(item),
+      ]),
+    ),
+    watchErrorAt: stringMap(source.watchErrorAt),
+    ai: {
+      enabled: flag(ai.enabled),
+      reason: typeof ai.reason === "string" ? ai.reason : undefined,
+      provider: typeof ai.provider === "string" ? ai.provider : undefined,
+      model: typeof ai.model === "string" ? ai.model : undefined,
+    },
+    logsEnabled: flag(source.logsEnabled),
+    metrics: metrics ? { enabled: flag(metrics.enabled) } : undefined,
+    access: text(source.access),
+  };
+}
+export function normalizeAIConfig(value: unknown): AIConfig {
+  const source = record(value) ?? {};
+  return {
+    allowPaidModels: flag(source.allowPaidModels),
+    contextTokens: count(source.contextTokens),
+    available: flag(source.available),
+    enabled: flag(source.enabled),
+    provider: text(source.provider),
+    model: text(source.model),
+    endpoint: text(source.endpoint),
+    credentialConfigured: flag(source.credentialConfigured),
+    allowedEndpoints: Array.isArray(source.allowedEndpoints)
+      ? source.allowedEndpoints.filter(
+          (item): item is string => typeof item === "string",
+        )
+      : [],
+    logsEnabled: flag(source.logsEnabled),
+    notice: text(source.notice),
+  };
+}
+export function normalizeOverview(value: unknown): Overview {
+  const source = record(value) ?? {};
+  const findings = record(source.findings);
+  return {
+    findings: findings ? normalizeFindingResult(findings) : undefined,
+    counts: numberMap(source.counts),
+    podStates: numberMap(source.podStates),
+    nodeStates: numberMap(source.nodeStates),
+    workloads: normalizeResources(source.workloads),
+    warnings: Array.isArray(source.warnings)
+      ? (source.warnings as Event[])
+      : [],
+    warningGroups: Array.isArray(source.warningGroups)
+      ? (source.warningGroups as EventGroup[])
+      : [],
+    workloadsTruncated: flag(source.workloadsTruncated),
+  };
+}
+export function normalizeFindingResult(value: unknown): FindingResult {
+  const source = record(value) ?? {};
+  const items = Array.isArray(source.items)
+    ? source.items.flatMap((item) => {
+        const finding = record(item);
+        const resource = asResource(finding?.resource);
+        if (
+          !finding ||
+          typeof finding.id !== "string" ||
+          typeof finding.code !== "string" ||
+          typeof finding.title !== "string" ||
+          !resource
+        )
+          return [];
+        const evidence = record(finding.evidence);
+        const severity: Finding["severity"] =
+          finding.severity === "critical" ? "critical" : "warning";
+        return [
+          {
+            id: finding.id,
+            code: finding.code,
+            severity,
+            title: finding.title,
+            resource,
+            evidence: {
+              field: text(evidence?.field),
+              value: text(evidence?.value),
+              container:
+                typeof evidence?.container === "string"
+                  ? evidence.container
+                  : undefined,
+            },
+            pendingBlockers: Array.isArray(finding.pendingBlockers)
+              ? (finding.pendingBlockers as Finding["pendingBlockers"])
+              : [],
+            details: Array.isArray(finding.details)
+              ? (finding.details as Finding["details"])
+              : [],
+            nextSteps: Array.isArray(finding.nextSteps)
+              ? finding.nextSteps.filter(
+                  (step): step is string => typeof step === "string",
+                )
+              : [],
+          },
+        ];
+      })
+    : [];
+  return {
+    items,
+    total: count(source.total, items.length),
+    partial: flag(source.partial),
+    notice: text(source.notice),
+  };
+}
+export function normalizeScope(value: unknown): InvestigationScope {
+  const source = record(value) ?? {};
+  const root = record(source.root) ?? {};
+  return {
+    root: {
+      kind: text(root.kind),
+      namespace: text(root.namespace),
+      name: text(root.name),
+    },
+    resources: normalizeResources(source.resources),
+    relationships: Array.isArray(source.relationships)
+      ? (source.relationships as InvestigationScope["relationships"])
+      : [],
+    version: text(source.version),
+    truncated: flag(source.truncated),
+    partial: flag(source.partial),
+    notice: text(source.notice),
+  };
+}
+export function normalizeLogResult(value: unknown): LogResult {
+  const source = record(value) ?? {};
+  return {
+    text: text(source.text),
+    truncated: flag(source.truncated),
+    notice: text(source.notice),
+  };
+}
+export function normalizeGraph(value: unknown): Graph {
+  const source = record(value) ?? {};
+  return {
+    nodes: normalizeResources(source.nodes),
+    edges: Array.isArray(source.edges) ? (source.edges as Graph["edges"]) : [],
+    truncated: flag(source.truncated),
+    partial: flag(source.partial),
+    notice: text(source.notice),
+  };
+}
+export function normalizeResourceList(value: unknown): {
+  items: Resource[];
+  total: number;
+} {
+  const source = record(value) ?? {};
+  const items = normalizeResources(source.items);
+  return { items, total: count(source.total, items.length) };
+}
+export function normalizeModels(value: unknown): AIModel[] {
+  const source = record(value) ?? {};
+  return Array.isArray(source.models)
+    ? source.models.flatMap((item) => {
+        const model = record(item);
+        if (!model || typeof model.id !== "string") return [];
+        return [
+          {
+            id: model.id,
+            name: text(model.name, model.id),
+            free: flag(model.free),
+            contextLength:
+              typeof model.contextLength === "number"
+                ? model.contextLength
+                : undefined,
+          },
+        ];
+      })
+    : [];
+}

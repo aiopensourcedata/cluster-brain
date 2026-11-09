@@ -8,7 +8,7 @@ import {
   GitBranch,
 } from "lucide-react";
 import { ThemeToggle, type Appearance } from "./Appearance";
-import { APIError, request, type Status } from "../api";
+import { APIError, request, normalizeStatus, type Status } from "../api";
 
 const features = [
   {
@@ -54,16 +54,10 @@ export function Login({
     setError("");
     setInvalid(false);
     try {
-      const status = await request<Status>(
-        "status",
-        candidate,
-        controller.signal,
-      );
-      if (
-        typeof status.version !== "string" ||
-        typeof status.synced !== "boolean"
-      )
+      const raw = await request<Status>("status", candidate, controller.signal);
+      if (typeof raw.version !== "string" || typeof raw.synced !== "boolean")
         throw new Error("Invalid server response");
+      const status = normalizeStatus(raw);
       if (!controller.signal.aborted) {
         setDraft("");
         onConnect(candidate, status);

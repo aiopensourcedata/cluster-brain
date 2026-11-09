@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Select } from "@radix-ui/themes";
-import { request, type Resource, type LogResult } from "../api";
+import {
+  request,
+  normalizeLogResult,
+  type Resource,
+  type LogResult,
+} from "../api";
 export function LogViewer({
   resource,
   token,
@@ -34,7 +39,7 @@ export function LogViewer({
         previous: String(previous),
       });
       const data = await request<LogResult>("logs?" + q, token, c.signal);
-      if (!c.signal.aborted) setResult(data);
+      if (!c.signal.aborted) setResult(normalizeLogResult(data));
     } catch (e) {
       if (!c.signal.aborted) setError((e as Error).message);
     } finally {

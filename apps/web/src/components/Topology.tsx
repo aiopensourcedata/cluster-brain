@@ -86,8 +86,8 @@ export function Topology({
   });
   const edges: Edge[] = graph.edges
     .filter((e) => ids.has(e.source) && ids.has(e.target))
-    .map((e, i) => ({
-      id: String(i),
+    .map((e) => ({
+      id: `${e.source}->${e.target}:${e.evidence}`,
       source: e.source,
       target: e.target,
       label: e.confidence === "inferred" ? "selector match" : undefined,
@@ -151,6 +151,13 @@ export function Topology({
         {graph.truncated && (
           <strong> The graph is truncated. Narrow the namespace filter.</strong>
         )}
+        {graph.partial && (
+          <strong>
+            {" "}
+            Inventory synchronization is incomplete; missing relationships may
+            be temporary.
+          </strong>
+        )}
       </div>
       {focus && (
         <div className="relationships">
@@ -165,8 +172,8 @@ export function Topology({
             Inspect resource
           </Button>
           {related.length ? (
-            related.map((e, i) => (
-              <p key={i}>
+            related.map((e) => (
+              <p key={`${e.source}->${e.target}`}>
                 <button
                   onClick={() =>
                     setFocus(e.source === focus ? e.target : e.source)

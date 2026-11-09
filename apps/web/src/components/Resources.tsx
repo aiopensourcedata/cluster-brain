@@ -77,7 +77,7 @@ export function Events({ items }: { items: Event[] }) {
     <div className="events">
       {items.length ? (
         items.map((e, i) => (
-          <div className="event" key={e.id || String(i)}>
+          <div className="event" key={`${e.id || "event"}-${i}`}>
             <span
               className={
                 "event-marker " + (e.type === "Warning" ? "warning" : "")
