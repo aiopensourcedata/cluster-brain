@@ -7,7 +7,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { NotificationChannelCard } from "./NotificationChannelCard";
-import { request } from "../api";
+import { request, normalizeNotificationConfig } from "../api";
 
 type Settings = {
   enabled: boolean;
@@ -82,7 +82,8 @@ export function NotificationSettings({ token }: { token: string }) {
   useEffect(() => {
     const controller = new AbortController();
     request<Config>("notifications/config", token, controller.signal)
-      .then((cfg) => {
+      .then((value) => {
+        const cfg = normalizeNotificationConfig(value);
         setConfig({ ...defaults, ...cfg });
         setDraft({
           enabled: cfg.enabled ?? false,
@@ -168,7 +169,7 @@ export function NotificationSettings({ token }: { token: string }) {
         setClearTelegram(false);
         setClearTeams(false);
       }
-      setConfig({ ...defaults, ...cfg });
+      setConfig({ ...defaults, ...normalizeNotificationConfig(cfg) });
       setMessage(
         refresh
           ? "Delivery status refreshed."

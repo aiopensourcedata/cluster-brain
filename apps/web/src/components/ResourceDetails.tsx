@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, Dialog } from "@radix-ui/themes";
-import { request, type Resource, type Event } from "../api";
+import {
+  request,
+  normalizeResourceDetails,
+  type Resource,
+  type Event,
+} from "../api";
 import { State, Events } from "./Resources";
 import { ResourceMetrics } from "./ResourceMetrics";
 import { LogViewer } from "./LogViewer";
@@ -45,10 +50,11 @@ export function ResourceDetails({
       token,
       c.signal,
     )
-      .then((r) => {
+      .then((value) => {
         if (c.signal.aborted) return;
-        setCurrent(r.resource);
-        setDetailEvents(r.events);
+        const details = normalizeResourceDetails(value);
+        setCurrent(details.resource);
+        setDetailEvents(details.events);
       })
       .catch((e) => {
         if (!c.signal.aborted) setDetailError((e as Error).message);

@@ -1,32 +1,12 @@
 import { useEffect, useState } from "react";
 import { Badge, Button } from "@radix-ui/themes";
-import { request, type Resource } from "../api";
+import {
+  request,
+  normalizeDrainPreview,
+  type DrainPreviewResult,
+  type Resource,
+} from "../api";
 import { State } from "./Resources";
-
-type PreviewPod = {
-  resource: Resource;
-  disposition: string;
-  warnings?: string[];
-  pdbs?: string[];
-};
-type Preview = {
-  node: Resource;
-  pods: PreviewPod[];
-  totalPods: number;
-  evictable: number;
-  skipped: number;
-  unmanaged: number;
-  budgets: {
-    namespace: string;
-    name: string;
-    matchingPods: number;
-    disruptionsAllowed: number;
-    allowanceKnown: boolean;
-  }[];
-  partial: boolean;
-  truncated: boolean;
-  notice: string;
-};
 
 export function DrainPreview({
   nodeName,
@@ -38,7 +18,7 @@ export function DrainPreview({
   inspect: (resource: Resource) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [preview, setPreview] = useState<Preview>();
+  const [preview, setPreview] = useState<DrainPreviewResult>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -47,12 +27,12 @@ export function DrainPreview({
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    request<Preview>(
+    request<DrainPreviewResult>(
       "drain-preview?" + new URLSearchParams({ node: nodeName }),
       token,
       controller.signal,
     )
-      .then((result) => setPreview(result))
+      .then((result) => setPreview(normalizeDrainPreview(result)))
       .catch((reason) => {
         if (!controller.signal.aborted)
           setError(reason instanceof Error ? reason.message : "Preview failed");

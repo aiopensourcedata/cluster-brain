@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { Badge, Select } from "@radix-ui/themes";
 import { Activity } from "lucide-react";
-import { request, type MetricsResult, type Resource } from "../api";
+import {
+  request,
+  normalizeMetricsResult,
+  type MetricsResult,
+  type Resource,
+} from "../api";
 
 function cpu(value?: number | null) {
   return value == null ? "Not set" : `${Number(value.toFixed(3))} mCPU`;
@@ -36,7 +41,7 @@ export function ResourceMetrics({
           controller.signal,
         );
         if (!controller.signal.aborted) {
-          setResult(data);
+          setResult(normalizeMetricsResult(data));
           setError("");
         }
       } catch (e) {

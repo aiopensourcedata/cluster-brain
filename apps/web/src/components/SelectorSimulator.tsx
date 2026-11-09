@@ -1,15 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, TextField } from "@radix-ui/themes";
-import { request, type Resource } from "../api";
+import {
+  request,
+  normalizeSelectorResult,
+  type Resource,
+  type SelectorResult,
+} from "../api";
 import { ResourceTable } from "./Resources";
-
-type Result = {
-  items: Resource[];
-  total: number;
-  truncated: boolean;
-  partial: boolean;
-  notice: string;
-};
 
 export function SelectorSimulator({
   token,
@@ -21,7 +18,7 @@ export function SelectorSimulator({
   select: (resource: Resource) => void;
 }) {
   const [selector, setSelector] = useState("");
-  const [result, setResult] = useState<Result>();
+  const [result, setResult] = useState<SelectorResult>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -33,7 +30,11 @@ export function SelectorSimulator({
     setLoading(true);
     setError("");
     try {
-      setResult(await request<Result>("selectors?" + query, token));
+      setResult(
+        normalizeSelectorResult(
+          await request<SelectorResult>("selectors?" + query, token),
+        ),
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Selector query failed");
       setResult(undefined);

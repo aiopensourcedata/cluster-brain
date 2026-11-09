@@ -1,27 +1,12 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@radix-ui/themes";
-import { request, type Resource } from "../api";
+import {
+  request,
+  normalizeJobHistory,
+  type JobHistoryResult,
+  type Resource,
+} from "../api";
 import { State } from "./Resources";
-
-type JobEntry = {
-  resource: Resource;
-  cronJob?: string;
-  active: number;
-  succeeded: number;
-  failed: number;
-  backoffLimit: number;
-  backoffLimitDefault: boolean;
-  backoffLimitReached: boolean;
-  startedAt?: string;
-  completedAt?: string;
-};
-type JobHistoryResult = {
-  items: JobEntry[];
-  total: number;
-  truncated: boolean;
-  partial: boolean;
-  notice: string;
-};
 
 export function JobHistory({
   token,
@@ -47,7 +32,7 @@ export function JobHistory({
       controller.signal,
     )
       .then((value) => {
-        if (!controller.signal.aborted) setResult(value);
+        if (!controller.signal.aborted) setResult(normalizeJobHistory(value));
       })
       .catch((reason) => {
         if (!controller.signal.aborted)

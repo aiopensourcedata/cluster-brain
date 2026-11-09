@@ -592,6 +592,448 @@ export function normalizeResourceList(value: unknown): {
   const items = normalizeResources(source.items);
   return { items, total: count(source.total, items.length) };
 }
+export type CRDSchemaField = {
+  path: string;
+  type: string;
+  required: boolean;
+  depth: number;
+};
+export type CRDVersion = {
+  name: string;
+  served: boolean;
+  storage: boolean;
+  schema: CRDSchemaField[];
+  schemaTruncated: boolean;
+};
+export type CRD = {
+  name: string;
+  group: string;
+  plural: string;
+  kind: string;
+  scope: string;
+  status: string;
+  versions: CRDVersion[];
+  truncated: boolean;
+};
+export type CRDResult = {
+  items: CRD[];
+  total: number;
+  truncated: boolean;
+  partial: boolean;
+  notice: string;
+};
+export function normalizeCRDResult(value: unknown): CRDResult {
+  const source = record(value) ?? {};
+  const items = Array.isArray(source.items)
+    ? source.items.flatMap((item) => {
+        const crd = record(item);
+        if (!crd || typeof crd.name !== "string") return [];
+        const versions = Array.isArray(crd.versions)
+          ? crd.versions.flatMap((rawVersion) => {
+              const version = record(rawVersion);
+              if (!version || typeof version.name !== "string") return [];
+              const schema = Array.isArray(version.schema)
+                ? version.schema.flatMap((rawField) => {
+                    const field = record(rawField);
+                    if (!field || typeof field.path !== "string") return [];
+                    return [
+                      {
+                        path: field.path,
+                        type: text(field.type),
+                        required: flag(field.required),
+                        depth: count(field.depth),
+                      },
+                    ];
+                  })
+                : [];
+              return [
+                {
+                  name: version.name,
+                  served: flag(version.served),
+                  storage: flag(version.storage),
+                  schema,
+                  schemaTruncated: flag(version.schemaTruncated),
+                },
+              ];
+            })
+          : [];
+        return [
+          {
+            name: crd.name,
+            group: text(crd.group),
+            plural: text(crd.plural),
+            kind: text(crd.kind),
+            scope: text(crd.scope),
+            status: text(crd.status),
+            versions,
+            truncated: flag(crd.truncated),
+          },
+        ];
+      })
+    : [];
+  return {
+    items,
+    total: count(source.total, items.length),
+    truncated: flag(source.truncated),
+    partial: flag(source.partial),
+    notice: text(source.notice),
+  };
+}
+
+export type JobEntry = {
+  resource: Resource;
+  cronJob?: string;
+  active: number;
+  succeeded: number;
+  failed: number;
+  backoffLimit: number;
+  backoffLimitDefault: boolean;
+  backoffLimitReached: boolean;
+  startedAt?: string;
+  completedAt?: string;
+};
+export type JobHistoryResult = {
+  items: JobEntry[];
+  total: number;
+  truncated: boolean;
+  partial: boolean;
+  notice: string;
+};
+export function normalizeJobHistory(value: unknown): JobHistoryResult {
+  const source = record(value) ?? {};
+  const items = Array.isArray(source.items)
+    ? source.items.flatMap((item) => {
+        const entry = record(item);
+        const resource = asResource(entry?.resource);
+        if (!entry || !resource) return [];
+        return [
+          {
+            resource,
+            cronJob:
+              typeof entry.cronJob === "string" ? entry.cronJob : undefined,
+            active: count(entry.active),
+            succeeded: count(entry.succeeded),
+            failed: count(entry.failed),
+            backoffLimit: count(entry.backoffLimit),
+            backoffLimitDefault: flag(entry.backoffLimitDefault),
+            backoffLimitReached: flag(entry.backoffLimitReached),
+            startedAt:
+              typeof entry.startedAt === "string" ? entry.startedAt : undefined,
+            completedAt:
+              typeof entry.completedAt === "string"
+                ? entry.completedAt
+                : undefined,
+          },
+        ];
+      })
+    : [];
+  return {
+    items,
+    total: count(source.total, items.length),
+    truncated: flag(source.truncated),
+    partial: flag(source.partial),
+    notice: text(source.notice),
+  };
+}
+
+export type SelectorResult = {
+  items: Resource[];
+  total: number;
+  truncated: boolean;
+  partial: boolean;
+  notice: string;
+};
+export function normalizeSelectorResult(value: unknown): SelectorResult {
+  const source = record(value) ?? {};
+  const items = normalizeResources(source.items);
+  return {
+    items,
+    total: count(source.total, items.length),
+    truncated: flag(source.truncated),
+    partial: flag(source.partial),
+    notice: text(source.notice),
+  };
+}
+
+export type DrainPreviewPod = {
+  resource: Resource;
+  disposition: string;
+  warnings?: string[];
+  pdbs?: string[];
+};
+export type DrainPreviewResult = {
+  node: Resource;
+  pods: DrainPreviewPod[];
+  totalPods: number;
+  evictable: number;
+  skipped: number;
+  unmanaged: number;
+  budgets: {
+    namespace: string;
+    name: string;
+    matchingPods: number;
+    disruptionsAllowed: number;
+    allowanceKnown: boolean;
+  }[];
+  partial: boolean;
+  truncated: boolean;
+  notice: string;
+};
+function emptyResource(): Resource {
+  return {
+    id: "",
+    kind: "",
+    namespace: "",
+    name: "",
+    version: "",
+    status: "",
+    created: "",
+    conditions: [],
+    containers: [],
+  };
+}
+export function normalizeDrainPreview(value: unknown): DrainPreviewResult {
+  const source = record(value) ?? {};
+  const pods = Array.isArray(source.pods)
+    ? source.pods.flatMap((item) => {
+        const pod = record(item);
+        const resource = asResource(pod?.resource);
+        if (!pod || !resource) return [];
+        return [
+          {
+            resource,
+            disposition: text(pod.disposition),
+            warnings: Array.isArray(pod.warnings)
+              ? pod.warnings.filter(
+                  (warning): warning is string => typeof warning === "string",
+                )
+              : [],
+            pdbs: Array.isArray(pod.pdbs)
+              ? pod.pdbs.filter((pdb): pdb is string => typeof pdb === "string")
+              : [],
+          },
+        ];
+      })
+    : [];
+  const budgets = Array.isArray(source.budgets)
+    ? source.budgets.flatMap((item) => {
+        const budget = record(item);
+        if (!budget || typeof budget.name !== "string") return [];
+        return [
+          {
+            namespace: text(budget.namespace),
+            name: budget.name,
+            matchingPods: count(budget.matchingPods),
+            disruptionsAllowed: count(budget.disruptionsAllowed),
+            allowanceKnown: flag(budget.allowanceKnown),
+          },
+        ];
+      })
+    : [];
+  return {
+    node: asResource(source.node) ?? emptyResource(),
+    pods,
+    totalPods: count(source.totalPods, pods.length),
+    evictable: count(source.evictable),
+    skipped: count(source.skipped),
+    unmanaged: count(source.unmanaged),
+    budgets,
+    partial: flag(source.partial),
+    truncated: flag(source.truncated),
+    notice: text(source.notice),
+  };
+}
+
+export type MetricResourcesResult = {
+  cpuMilliCores: number | null;
+  memoryBytes: number | null;
+};
+export type MetricContainerResult = {
+  name: string;
+  usage: MetricResourcesResult;
+  requests: MetricResourcesResult;
+  limits: MetricResourcesResult;
+};
+export function normalizeMetricsResult(value: unknown): MetricsResult {
+  const source = record(value) ?? {};
+  const metricResources = (raw: unknown): MetricResourcesResult => {
+    const resource = record(raw) ?? {};
+    return {
+      cpuMilliCores:
+        typeof resource.cpuMilliCores === "number"
+          ? resource.cpuMilliCores
+          : null,
+      memoryBytes:
+        typeof resource.memoryBytes === "number" ? resource.memoryBytes : null,
+    };
+  };
+  const items = Array.isArray(source.items)
+    ? source.items.flatMap((item) => {
+        const sample = record(item);
+        if (
+          !sample ||
+          typeof sample.id !== "string" ||
+          typeof sample.kind !== "string" ||
+          typeof sample.name !== "string"
+        )
+          return [];
+        const containers = Array.isArray(sample.containers)
+          ? sample.containers.flatMap((rawContainer) => {
+              const container = record(rawContainer);
+              if (!container || typeof container.name !== "string") return [];
+              return [
+                {
+                  name: container.name,
+                  usage: metricResources(container.usage),
+                  requests: metricResources(container.requests),
+                  limits: metricResources(container.limits),
+                },
+              ];
+            })
+          : [];
+        return [
+          {
+            id: sample.id,
+            kind: sample.kind,
+            namespace: text(sample.namespace),
+            name: sample.name,
+            timestamp: text(sample.timestamp),
+            windowSeconds: count(sample.windowSeconds),
+            stale: flag(sample.stale),
+            usage: metricResources(sample.usage),
+            requests: record(sample.requests)
+              ? metricResources(sample.requests)
+              : undefined,
+            limits: record(sample.limits)
+              ? metricResources(sample.limits)
+              : undefined,
+            allocatable: record(sample.allocatable)
+              ? metricResources(sample.allocatable)
+              : undefined,
+            containers,
+          },
+        ];
+      })
+    : [];
+  const kinds: MetricsResult["kinds"] = {};
+  for (const [kind, raw] of Object.entries(record(source.kinds) ?? {})) {
+    const availability = record(raw) ?? {};
+    kinds[kind] = {
+      status: text(availability.status),
+      reason:
+        typeof availability.reason === "string"
+          ? availability.reason
+          : undefined,
+      collectedAt:
+        typeof availability.collectedAt === "string"
+          ? availability.collectedAt
+          : undefined,
+      truncated: flag(availability.truncated),
+    };
+  }
+  return {
+    status: text(source.status),
+    reason: text(source.reason),
+    items,
+    total: count(source.total, items.length),
+    kinds,
+    notice: text(source.notice),
+  };
+}
+
+export type NotificationDelivery = {
+  status: string;
+  lastAttempt?: string;
+  lastSuccess?: string;
+};
+export type NotificationConfig = {
+  enabled: boolean;
+  shareMetadata: boolean;
+  telegramEnabled: boolean;
+  teamsEnabled: boolean;
+  slackEnabled: boolean;
+  discordEnabled: boolean;
+  customEnabled: boolean;
+  signalEnabled: boolean;
+  chatId: string;
+  minimumSeverity: string;
+  namespaces: string[];
+  repeatMinutes: number;
+  telegramConfigured: boolean;
+  teamsConfigured: boolean;
+  slackConfigured: boolean;
+  discordConfigured: boolean;
+  customConfigured: boolean;
+  signalConfigured: boolean;
+  customDelivery: NotificationDelivery;
+  signalDelivery: NotificationDelivery;
+  slackDelivery: NotificationDelivery;
+  discordDelivery: NotificationDelivery;
+  telegramDelivery: NotificationDelivery;
+  teamsDelivery: NotificationDelivery;
+  notice: string;
+};
+export function normalizeNotificationConfig(
+  value: unknown,
+): NotificationConfig {
+  const source = record(value) ?? {};
+  const delivery = (raw: unknown): NotificationDelivery => {
+    const item = record(raw) ?? {};
+    return {
+      status: text(item.status),
+      lastAttempt:
+        typeof item.lastAttempt === "string" ? item.lastAttempt : undefined,
+      lastSuccess:
+        typeof item.lastSuccess === "string" ? item.lastSuccess : undefined,
+    };
+  };
+  return {
+    enabled: flag(source.enabled),
+    shareMetadata: flag(source.shareMetadata),
+    telegramEnabled: flag(source.telegramEnabled),
+    teamsEnabled: flag(source.teamsEnabled),
+    slackEnabled: flag(source.slackEnabled),
+    discordEnabled: flag(source.discordEnabled),
+    customEnabled: flag(source.customEnabled),
+    signalEnabled: flag(source.signalEnabled),
+    chatId: text(source.chatId),
+    minimumSeverity: text(source.minimumSeverity, "critical"),
+    namespaces: Array.isArray(source.namespaces)
+      ? source.namespaces.filter(
+          (namespace): namespace is string => typeof namespace === "string",
+        )
+      : [],
+    repeatMinutes: count(source.repeatMinutes, 60),
+    telegramConfigured: flag(source.telegramConfigured),
+    teamsConfigured: flag(source.teamsConfigured),
+    slackConfigured: flag(source.slackConfigured),
+    discordConfigured: flag(source.discordConfigured),
+    customConfigured: flag(source.customConfigured),
+    signalConfigured: flag(source.signalConfigured),
+    customDelivery: delivery(source.customDelivery),
+    signalDelivery: delivery(source.signalDelivery),
+    slackDelivery: delivery(source.slackDelivery),
+    discordDelivery: delivery(source.discordDelivery),
+    telegramDelivery: delivery(source.telegramDelivery),
+    teamsDelivery: delivery(source.teamsDelivery),
+    notice: text(source.notice),
+  };
+}
+
+export type ResourceDetailsResult = {
+  resource: Resource;
+  events: Event[];
+};
+export function normalizeResourceDetails(
+  value: unknown,
+): ResourceDetailsResult {
+  const source = record(value) ?? {};
+  return {
+    resource: asResource(source.resource) ?? emptyResource(),
+    events: Array.isArray(source.events) ? (source.events as Event[]) : [],
+  };
+}
+
 export function normalizeModels(value: unknown): AIModel[] {
   const source = record(value) ?? {};
   return Array.isArray(source.models)

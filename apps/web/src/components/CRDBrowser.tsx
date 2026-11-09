@@ -1,40 +1,9 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, TextField } from "@radix-ui/themes";
-import { request } from "../api";
-
-type SchemaField = {
-  path: string;
-  type: string;
-  required: boolean;
-  depth: number;
-};
-type CRDVersion = {
-  name: string;
-  served: boolean;
-  storage: boolean;
-  schema: SchemaField[];
-  schemaTruncated: boolean;
-};
-type CRD = {
-  name: string;
-  group: string;
-  plural: string;
-  kind: string;
-  scope: string;
-  status: string;
-  versions: CRDVersion[];
-  truncated: boolean;
-};
-type Result = {
-  items: CRD[];
-  total: number;
-  truncated: boolean;
-  partial: boolean;
-  notice: string;
-};
+import { request, normalizeCRDResult, type CRDResult } from "../api";
 
 export function CRDBrowser({ token }: { token: string }) {
-  const [result, setResult] = useState<Result>();
+  const [result, setResult] = useState<CRDResult>();
   const [selected, setSelected] = useState("");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -43,14 +12,15 @@ export function CRDBrowser({ token }: { token: string }) {
   useEffect(() => {
     const controller = new AbortController();
     setError("");
-    request<Result>("crds", token, controller.signal)
+    request<CRDResult>("crds", token, controller.signal)
       .then((value) => {
         if (!controller.signal.aborted) {
-          setResult(value);
+          const normalized = normalizeCRDResult(value);
+          setResult(normalized);
           setSelected((current) =>
-            value.items.some((crd) => crd.name === current)
+            normalized.items.some((crd) => crd.name === current)
               ? current
-              : (value.items[0]?.name ?? ""),
+              : (normalized.items[0]?.name ?? ""),
           );
         }
       })
@@ -64,7 +34,6 @@ export function CRDBrowser({ token }: { token: string }) {
       });
     return () => controller.abort();
   }, [refresh, token]);
-
   const visible = (result?.items ?? []).filter((crd) =>
     `${crd.name} ${crd.group} ${crd.kind}`
       .toLowerCase()
