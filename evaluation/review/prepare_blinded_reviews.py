@@ -181,7 +181,7 @@ not answers or labels for this packet. Causal truth and incident-level diagnosis
 accuracy require a separate independently established incident record.
 
 Each condition file is a valid `cluster-brain/claim-review/v1` document. After
-both reviewers finish, return both edited files from both conditions. The study
+both reviewers finish, return both edited files from both conditions. The packet
 owner will apply the private condition key and summarize agreement only after
 all independent ratings are locked.
 """

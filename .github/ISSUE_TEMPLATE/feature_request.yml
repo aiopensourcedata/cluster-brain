@@ -1,0 +1,46 @@
+name: Feature request
+description: Suggest a scoped improvement to Cluster Brain.
+title: "feature: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What user or operational problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe the smallest useful change.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - API / backend
+        - Web UI
+        - Helm / installation
+        - Investigation CLI
+        - Scenario harness
+        - Evaluation tooling
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: Security and permissions
+      description: Describe any new cluster reads, writes, credentials or data sharing.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false

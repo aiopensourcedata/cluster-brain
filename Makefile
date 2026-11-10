@@ -1,9 +1,12 @@
 IMAGE_REPOSITORY ?= cluster-brain
 IMAGE_TAG ?= $(shell git rev-parse --short HEAD)-$(shell date -u +%Y%m%d%H%M%S)
 
-.PHONY: test bench build web image
+.PHONY: test test-evaluation bench build web image
 test:
 	go test -race ./...
+test-evaluation:
+	python3 evaluation/validate.py
+	python3 -m unittest discover -s evaluation -p 'test_*.py'
 bench:
 	go test -bench=. -benchmem ./...
 build:

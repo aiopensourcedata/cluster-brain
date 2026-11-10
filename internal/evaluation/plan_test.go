@@ -13,7 +13,7 @@ import (
 
 func TestPlanCoverageKeepsFailuresMissingRepeatsAndLegacySeparate(t *testing.T) {
 	root := t.TempDir()
-	report := testsupport.WritePilot(t, root, "run")
+	report := testsupport.WriteScenarioReport(t, root, "run")
 	cases, err := experiments.ImportCases(context.Background(), root, []string{report})
 	if err != nil {
 		t.Fatal(err)

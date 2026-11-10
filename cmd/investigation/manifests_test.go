@@ -23,7 +23,7 @@ func TestPlannedInvocationAcrossSDKAndCoverage(t *testing.T) {
 	t.Setenv("OLLAMA_AUTH", "false")
 	ctx := context.Background()
 	root, outputs, metadata := t.TempDir(), t.TempDir(), t.TempDir()
-	report := testsupport.WritePilot(t, root, "controller-private")
+	report := testsupport.WriteScenarioReport(t, root, "controller-private")
 	caseFile, planFile := filepath.Join(metadata, "cases.json"), filepath.Join(metadata, "plan.json")
 	if err := casesCommand(ctx, []string{"-root", root, "-report", report, "-out", caseFile}, &bytes.Buffer{}); err != nil {
 		t.Fatal(err)

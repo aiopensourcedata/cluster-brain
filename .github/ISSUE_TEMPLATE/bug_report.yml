@@ -1,0 +1,64 @@
+name: Bug report
+description: Report a reproducible defect in Cluster Brain.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include tokens, kubeconfigs, Secret values, provider keys or
+        production evidence. Report security issues through a private advisory.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction
+      description: Minimal steps, commands or configuration.
+      placeholder: |
+        1. Build at ...
+        2. Run ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: Revision
+      description: Output of `git rev-parse HEAD`.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - API / backend
+        - Web UI
+        - Helm / installation
+        - Investigation CLI
+        - Scenario harness
+        - Evaluation tooling
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Kubernetes, Go, Node, browser, Helm and provider versions.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs
+      description: Remove credentials, Secret data and sensitive resource context.
+      render: text
+    validations:
+      required: false

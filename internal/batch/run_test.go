@@ -22,7 +22,7 @@ import (
 func fixture(t *testing.T) Options {
 	t.Helper()
 	root := t.TempDir()
-	report := testsupport.WritePilot(t, root, "run")
+	report := testsupport.WriteScenarioReport(t, root, "run")
 	c, err := experiments.ImportCases(context.Background(), root, []string{report})
 	if err != nil {
 		t.Fatal(err)

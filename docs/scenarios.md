@@ -191,26 +191,20 @@ timeout, cancellation, authorization mismatches, artifact sanitization, image
 metadata and namespace cleanup. The fixture image was built and run as a non-root,
 read-only container: `/`, `/ready`, `/live` returned 200 and `/absent` returned 404.
 
-A live single-node Kubernetes 1.34 kind run completed on 2026-10-25: all five
-phases were verified, all five exported bundles passed offline validation, and
-the owned namespace was deleted. The cluster remained running with a Ready node.
-The full run took about 55 seconds including setup and cleanup; this is not a
-recovery-performance measurement. The observer's authorization gate completed;
-individual access-review responses were not archived separately.
+A live single-node Kubernetes 1.34 kind run verified all five phases, exported
+bundles, observer authorization and namespace deletion. This is a lifecycle
+check, not a recovery-performance measurement. The host must provide sufficient
+inotify instances for the kind node; the runner never changes host limits or
+removes existing clusters.
 
-Four snapshots reported bounded related-scope truncation. The runner binary was
-built from a modified working tree, as recorded in its report; repeat comparison
-runs should use a clean, pinned build. No model was called and no diagnosis
-accuracy was measured. Raw local artifacts remain private and are not committed.
+A clean-build repeated series verified distinct run/namespace identities, a
+constant runtime image and successful cleanup before each next run. Related-scope
+truncation and modified-build provenance remain recorded in the run artifacts;
+repeat comparisons should use a clean, pinned build. No model is called and no
+diagnosis accuracy is measured by this harness.
 
-An earlier bootstrap failed allocating a systemd inotify object. After the host
-limits were raised by the operator, the test cluster booted successfully. The
-runner never changes host limits or removes existing clusters.
-
-A subsequent clean-build three-run series on 27 October verified all 15 phases
-and six new injections, with distinct run/namespace identities, a constant runtime
-image and successful cleanup before each next run. The same Ready node and five
-pre-existing namespace identities remained afterward. All bundles passed offline
-inspection and manifest import as three groups. A separate one-response-per-case
-v3 plan passed dry-run; no AI was called. See the
-[fresh-capture record](evaluation/fresh-series-2026-10-27.md) for limits and paths.
+The extended coverage target is defined in
+[scenario coverage](architecture/scenario-coverage.md) and
+[`evaluation/cases/case-matrix.json`](../evaluation/cases/case-matrix.json).
+The matrix runner is additive; the historical five-phase lifecycle remains
+reproducible.

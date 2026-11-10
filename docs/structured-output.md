@@ -22,9 +22,9 @@ authorize invented causes; healthy assessments still use `possibleCauses: []`.
 The previous prompt described uncertainty arrays without explicitly distinguishing
 the cause field's string type, and its examples had empty cause lists. Local
 fixtures demonstrate that a cause-level array is rejected. This is a plausible
-formatting risk, **not a confirmed explanation** of the eight failures in the
-[first fixed batch](evaluation/pilot-batch-2026-10-27.md). Those rejected bodies
-were discarded and cannot be reconstructed. The original batch remains unchanged.
+formatting risk, not a confirmed explanation for historical rejected responses.
+Discarded provider bodies cannot be reconstructed. Treat prompt changes as new
+contract versions and keep earlier artifacts unchanged.
 
 ## Safe failure diagnostics
 
@@ -75,14 +75,12 @@ the retained 15-slot v2 batch with the new reporter produced exactly the same
 report content and identifiers; all 58 original artifact hashes were unchanged.
 The compatibility report was saved separately under private evaluation output.
 
-For a later live check, build the committed v3 executable and create a **new**
-plan and batch using the same case manifest and matched model/context/output
-settings. Preserve the v2 result set, retain every v3 failure, and report
-phase-level completion separately from human claim judgments. Do not overwrite
-old results or change a plan's prompt/build pins.
+For a later comparison, build a committed executable and create a **new** plan
+and batch using matched case, model and context/output settings. Preserve earlier
+results, retain every failure, and report phase-level completion separately from
+claim annotations. Do not overwrite old results or change a plan's prompt/build
+pins.
 
-The subsequent [separate v3 pilot](evaluation/pilot-v3-2026-10-27.md) recorded
-15/15 accepted responses, compared with 7/15 for v2 on the same five snapshots.
-That is an observed completion improvement on a development set. The 117 v3
-claims remain unreviewed, with selected temporal/causal statements flagged for
-scrutiny; semantic accuracy and general reliability are not established.
+A prompt version change is a development result, not evidence of semantic
+accuracy or general reliability. Validation remains limited to schema, field
+types and reference integrity unless independent annotations are supplied.

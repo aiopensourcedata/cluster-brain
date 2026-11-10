@@ -6,6 +6,7 @@
 go test -race ./...
 go vet ./...
 make build
+make test-evaluation
 cd apps/web
 npm ci
 npm run build
@@ -178,33 +179,17 @@ Current metrics collection is covered with Kubernetes test clients, HTTP integra
 
 NetworkPolicy enforcement, an in-cluster Ollama deployment, TLS gateways, other Kubernetes versions, and large-cluster performance have not been verified. Small-model answers can omit citations or misinterpret evidence; citation validation does not establish semantic correctness.
 
-On 27 October 2026, the first fixed live DeepSeek snapshot batch recorded all
-15 planned slots: seven accepted assessments and eight output-contract failures.
-All six fault-phase responses were rejected. Coverage validation, report/review
-template generation and a post-run ledger dry run passed; 51 accepted claims
-remain unreviewed. This is distinct from the earlier mixed-configuration smoke
-calls and from controlled SDK/process-kill tests. See the
-[run record](evaluation/pilot-batch-2026-10-27.md).
+Provider contract checks cover nonempty cause examples, safe schema-path and
+JSON-type diagnostics through controlled SDK output, and rejection of unsafe
+imported diagnostic metadata. The Go race suite and `go vet` cover the artifact,
+report and review plumbing. A structurally accepted response is a contract
+result, not evidence of semantic accuracy.
 
-Subsequent local contract checks cover nonempty cause examples, safe schema-path
-and JSON-type diagnostics through controlled SDK output, and rejection of unsafe
-imported diagnostic metadata. The full Go race suite and `go vet` passed. The new
-reporter reproduced the v2 batch report exactly and preserved all 58 original
-artifact hashes. `snapshot-v3` clarifies cause-level string uncertainty versus
-the top-level array.
-
-The subsequent [v3 live pilot](evaluation/pilot-v3-2026-10-27.md) accepted 15/15
-responses with no retries, including 6/6 fault-phase responses. Plan coverage,
-post-run ledger validation, cross-batch source/input matching and privacy checks
-passed. All 58 v2 artifact hashes were preserved. The 117 v3 claims remain
-unreviewed; these are completion/workflow checks, not semantic-accuracy tests.
-
-The subsequent repeated-capture workflow passed controlled-client tests, the full
-race suite and `go vet`. Clean-build live verification completed three new
-workload lifecycles on Kubernetes 1.34.0: 15 verified captures, six injections,
-constant runtime image, distinct identities and successful namespace cleanup.
-All 15 bundles passed offline inspection/import; the new v3 plan passed dry-run
-with no model calls. See the [record](evaluation/fresh-series-2026-10-27.md).
+Repeated-capture tests cover distinct workload lifecycles, namespace identity,
+runtime image stability, cleanup and offline bundle inspection. Case-matrix
+validation is separate from cluster execution and does not call a model. Live
+provider comparisons require explicit consent, a pinned build and independent
+annotations.
 
 ## Telegram and Teams notification checks (1 November 2026)
 

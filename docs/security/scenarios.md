@@ -48,7 +48,7 @@ Private expected outcomes never enter the observer's input. Evidence files can
 contain sensitive operational context despite redaction. No provider is called,
 no admin/observer credential is stored, and there are no automatic artifact
 uploads. Detailed failure messages from Kubernetes are reduced to error codes.
-The first live Kubernetes 1.34 pilot completed the observer self-access review
-gate before workload creation. Individual review responses were not archived.
-Credential-transport isolation also has controlled HTTP coverage; the selected
-reviews are not an exhaustive authorization proof.
+The live Kubernetes 1.34 validation run completed the observer self-access
+review gate before workload creation. Individual review responses were not
+archived. Credential-transport isolation also has controlled HTTP coverage; the
+selected reviews are not an exhaustive authorization proof.

@@ -34,7 +34,7 @@ the platform's schema/reference validation. Local servers may be much slower
 than hosted models; set a longer provider deadline with
 `CB_AI_DEADLINE_SECONDS` (30–3600) for the API, `-deadline-seconds` for
 `live-study`, or `-deadline-seconds` for snapshot diagnosis. The deadline is
-recorded in study manifests.
+recorded in live comparison manifests.
 
 Local endpoints are trusted infrastructure: the operator controls where the
 server routes requests, and cluster evidence leaves the process only after

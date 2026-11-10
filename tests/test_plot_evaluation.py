@@ -1,4 +1,4 @@
-"""Accounting regressions; fixtures are synthetic and never used as study data."""
+"""Accounting regressions; fixtures are synthetic and never used as evaluation data."""
 import importlib.util
 from pathlib import Path
 import unittest

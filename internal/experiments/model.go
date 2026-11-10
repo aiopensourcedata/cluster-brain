@@ -139,7 +139,7 @@ func (c Cases) Validate() error {
 		}
 		role, state, ok := phaseInfo(v.Phase)
 		if !ok || role != v.Role || state != v.ExpectedState || v.ID != hash([]string{v.IncidentGroup, v.Phase, v.SourceSHA256}) {
-			return errors.New("invalid pilot phase metadata")
+			return errors.New("invalid scenario phase metadata")
 		}
 	}
 	return nil

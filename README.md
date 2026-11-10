@@ -61,14 +61,29 @@ for kind installation and incident checks.
 - [Disposable incident checks](docs/scenarios.md)
 - [Diagnose saved snapshots (source-built CLI)](docs/snapshot-diagnosis.md)
 - [Offline reports and claim review](docs/evaluation.md)
-- [Fixed case manifests and planned model invocations](docs/experiments.md)
+- [Evaluation cases and reviewer tooling](evaluation/README.md)
+- [Scenario coverage target](docs/architecture/scenario-coverage.md)
 - [Run and resume a planned snapshot batch](docs/batch-runner.md)
 - [Structured-output contract checks](docs/structured-output.md)
 - [Reliable investigation roadmap](docs/architecture/investigation-roadmap.md)
 - [API](docs/api.md) and [architecture](docs/architecture/overview.md)
 - [Project comparison](docs/architecture/competitive-analysis.md)
 - [Security](docs/security/threat-model.md) and [permissions](docs/security/permissions.md)
-- [Known limitations](docs/limitations.md) and [contributing](CONTRIBUTING.md)
+- [Known limitations](docs/limitations.md)
+- [Contributing](CONTRIBUTING.md), [security policy](SECURITY.md) and
+  [code of conduct](CODE_OF_CONDUCT.md)
+
+## Project scope
+
+Cluster Brain is an open-source, self-hosted project. The dashboard never writes
+to Kubernetes. The separate scenario and investigation CLIs are opt-in
+evaluation tools, require explicit cluster context and mutation flags, and keep
+their artifacts local and private.
+
+The repository contains product documentation, unit/integration tests and the
+public evaluation cases under [`evaluation/`](evaluation/README.md). Private
+operational artifacts, credentials and retained cluster evidence are not part of
+the public source tree.
 
 Licensed under [Apache-2.0](LICENSE). Dependency notices are preserved in
 [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

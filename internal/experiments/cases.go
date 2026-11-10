@@ -59,7 +59,7 @@ func ImportCases(ctx context.Context, directory string, reports []string) (Cases
 		}
 		var r controllerReport
 		if jsoncheck.Unique(raw, 32) != nil || json.Unmarshal(raw, &r) != nil || r.SchemaVersion != "cluster-brain/scenarios/v1" || r.Outcome != "complete" || r.Cleanup != "deleted" || r.RunID == "" || r.Namespace == "" || r.NamespaceUID == "" || len(r.Phases) != 5 {
-			return c, errors.New("a complete verified five-phase pilot report with successful cleanup is required")
+			return c, errors.New("a complete verified five-phase scenario report with successful cleanup is required")
 		}
 		group := hash([]string{r.RunID, r.NamespaceUID})
 		if seen[group] {

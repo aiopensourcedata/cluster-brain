@@ -16,7 +16,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-func WritePilot(t testing.TB, root, run string) string {
+func WriteScenarioReport(t testing.TB, root, run string) string {
 	t.Helper()
 	dir := filepath.Join(root, run)
 	if err := os.Mkdir(dir, 0700); err != nil {

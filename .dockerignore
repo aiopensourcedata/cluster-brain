@@ -4,6 +4,8 @@ apps/web/dist
 .env
 .env.*
 artifacts
+.research
+evaluation
 *.kubeconfig
 kubeconfig
 *.key

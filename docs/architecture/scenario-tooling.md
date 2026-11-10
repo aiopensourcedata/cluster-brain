@@ -1,6 +1,6 @@
 # Scenario tooling decision
 
-The initial pilot uses a small standalone Go controller and the existing
+The current harness uses a small standalone Go controller and the existing
 Kubernetes client, evidence DTOs and tools. It covers one fixture and two
 namespace-local faults. It has no Python environment, Ansible, telemetry stack,
 model provider or deployment framework dependency.

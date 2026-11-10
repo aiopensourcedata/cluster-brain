@@ -15,7 +15,7 @@ import (
 func manifest(t *testing.T) (Cases, string) {
 	t.Helper()
 	root := t.TempDir()
-	file := testsupport.WritePilot(t, root, "pilot")
+	file := testsupport.WriteScenarioReport(t, root, "series")
 	c, err := ImportCases(context.Background(), root, []string{file})
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +31,7 @@ func settings() ai.Settings {
 
 func TestManifestAndPlanAreDeterministicAndRepetitionsStayGrouped(t *testing.T) {
 	c, root := manifest(t)
-	c2, err := ImportCases(context.Background(), root, []string{"pilot/report.json"})
+	c2, err := ImportCases(context.Background(), root, []string{"series/report.json"})
 	if err != nil || c.ID != c2.ID || len(c.Cases) != 5 {
 		t.Fatal(c2, err)
 	}
@@ -76,10 +76,10 @@ func TestImporterRefusesUnverifiedRunsChangedSourcesAndEscapes(t *testing.T) {
 	for _, which := range []string{"unverified", "wrong state", "symlink", "parent", "duplicate"} {
 		t.Run(which, func(t *testing.T) {
 			c, root := manifest(t)
-			reports := []string{"pilot/report.json"}
+			reports := []string{"series/report.json"}
 			switch which {
 			case "unverified":
-				file := filepath.Join(root, "pilot/report.json")
+				file := filepath.Join(root, "series/report.json")
 				raw, _ := os.ReadFile(file)
 				raw = []byte(strings.Replace(string(raw), `"verified":true`, `"verified":false`, 1))
 				if err := os.WriteFile(file, raw, 0600); err != nil {
@@ -93,7 +93,7 @@ func TestImporterRefusesUnverifiedRunsChangedSourcesAndEscapes(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "symlink":
-				if err := os.Symlink(filepath.Join(root, "pilot"), filepath.Join(root, "link")); err != nil {
+				if err := os.Symlink(filepath.Join(root, "series"), filepath.Join(root, "link")); err != nil {
 					t.Fatal(err)
 				}
 				reports = []string{"link/report.json"}
@@ -163,8 +163,8 @@ func TestHistoricalPromptCanBeInspectedButNotExecuted(t *testing.T) {
 
 func TestMultipleControllerRunsRemainSeparateAndCancellationStopsImport(t *testing.T) {
 	root := t.TempDir()
-	one := testsupport.WritePilot(t, root, "one")
-	two := testsupport.WritePilot(t, root, "two")
+	one := testsupport.WriteScenarioReport(t, root, "one")
+	two := testsupport.WriteScenarioReport(t, root, "two")
 	c, err := ImportCases(context.Background(), root, []string{two, one})
 	if err != nil || len(c.Cases) != 10 {
 		t.Fatal(err)

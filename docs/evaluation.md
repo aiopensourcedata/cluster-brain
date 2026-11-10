@@ -2,7 +2,7 @@
 
 `investigation report` inventories saved snapshot-diagnosis attempts without
 contacting Kubernetes or a model provider. It retains successful and failed
-attempts, checks artifact integrity, and groups recorded configurations. This is
+attempts, checks artifact integrity, and groups recorded configurations. It is
 an operational report, not an automatic diagnosis-accuracy score.
 
 ## Run
@@ -10,7 +10,7 @@ an operational report, not an automatic diagnosis-accuracy score.
 ```sh
 make build
 mkdir -p artifacts/evaluations
-CB_EVAL_DIR=$(mktemp -d artifacts/evaluations/pilot-XXXXX)
+CB_EVAL_DIR=$(mktemp -d artifacts/evaluations/report-XXXXX)
 ./bin/investigation report \
   -dir artifacts/investigations \
   -out "$CB_EVAL_DIR/report.json"
@@ -44,7 +44,7 @@ Schema: `cluster-brain/evaluation/v1`.
 | `rejected`, `ignored` | Relative filenames and static issue codes, without raw input/error bodies |
 | `mixedConfiguration` | More than one recorded configuration group is present |
 | `notices` | Interpretation and privacy limits |
-| `reviews` | Optional human-label coverage, per-reviewer judgments and disagreement counts; never automatic semantic accuracy |
+| `reviews` | Optional claim-annotation coverage, per-reviewer judgments and disagreement counts; never automatic semantic accuracy |
 | `planCoverage` | Optional fixed-plan slots, missing/repeated results, unplanned attempts and incompatible bindings |
 
 Input hashes are verified against compact JSON. Duplicate JSON keys, unknown
@@ -71,8 +71,8 @@ in arbitrary filenames or imported configuration strings.
   successful incident handling.
 - Keep first-attempt failures and all retries. Eventual completion alone conceals
   invalid responses, provider failures and additional latency.
-- Distinct snapshot hashes are not independent incidents. Five phases of one
-  application with two faults are not five independently reproduced failures.
+- Distinct snapshot hashes are not independent incidents. Multiple phases of one
+  application with two faults are not independently reproduced failures.
 - A cohort matches recorded metadata only. Unknown routed model identities,
   model aliases, modified/missing build information, and unrecorded environment
   settings still limit reproducibility. Aggregate mixed-configuration timings
@@ -80,35 +80,11 @@ in arbitrary filenames or imported configuration strings.
 - Elapsed interpretation time is not detection or recovery time. The report
   cannot measure availability, MTTR, actual tokens, monetary cost or policy
   violations from these artifacts; it does not invent zero measurements.
-- Without `-plan`, missing cases or unrecorded requests cannot be detected without an independent
-  case/run manifest. A directory containing only successes is still incomplete
-  evidence about reliability.
+- Without `-plan`, missing cases or unrecorded requests cannot be detected without
+  an independent case/run manifest. A directory containing only successes is
+  still incomplete evidence about reliability.
 
-Claim-review templates and review summaries are available below. [Fixed case
-manifests and planned single-slot execution](experiments.md) provide optional
-coverage checks. A [resumable runner](batch-runner.md) executes fixed slots and
-retains local intent records. Live retrieval comparisons remain subsequent work.
-Expected outcomes and human reviews stay outside model input.
-
-`scripts/prepare_blinded_reviews.py` creates private A/B reviewer packets from
-the retained templates and snapshots. The mapping stays in a separate private
-file; answer differences can still reveal the condition. Structural completion,
-claim support and independently adjudicated diagnosis accuracy remain separate
-measures.
-
-## Executed pilot inventory
-
-The first local report processed 18 retained attempts over five snapshot hashes:
-five structurally completed assessments, 13 failed attempts and five recorded
-configuration groups. No files were rejected. All five snapshots eventually had
-a completed interpretation, but none completed on its first retained attempt
-across that mixed-configuration history. These are descriptive workflow counts,
-not a diagnosis-accuracy rate or a controlled model comparison. Tests cover
-corruption, duplicate/conflicting records, bounds, private output, cancellation,
-path isolation and deterministic reporting. No new inference or cluster operation
-was needed to generate this report.
-
-## Independent claim review
+## Claim review
 
 Generate a private template from completed outputs. Failed attempts remain in
 report counts but have no accepted claims to review:
@@ -137,7 +113,8 @@ other's verdicts before adjudication.
 Edit only:
 
 - `reviewer`: a consistent reviewer identifier or pseudonym, not an API key.
-- `reviewedAt`: actual review time as an RFC3339 timestamp after the interpretation.
+- `reviewedAt`: actual review time as an RFC3339 timestamp after the
+  interpretation.
 - Each claim's `verdict`, `checkedEvidenceIds` and `rationale`.
 
 Do not rewrite the claim, qualifications, disposition, source hashes, attempt
@@ -180,54 +157,36 @@ labels stay separate; disagreements are counted without choosing a winner or
 manufacturing consensus. Invalid/stale annotations produce no annotated report.
 
 The optional `reviews` summary contains available claims, unique claims reviewed,
-per-reviewer judgment/verdict counts and disagreements. Raw claim text and human
-rationales are excluded from that summary. An unedited template produces zero
-reviewed claims, not perfect accuracy. This implements a review workflow; it does
-not supply independent expert judgments, case-level ground truth, reviewer
+per-reviewer judgment/verdict counts and disagreements. Raw claim text and
+reviewer rationales are excluded from that summary. An unedited template produces
+zero reviewed claims, not perfect accuracy. This implements a review workflow; it
+does not supply independent expert judgments, case-level ground truth, reviewer
 agreement statistics, or automated semantic accuracy scores.
 
-The actual pilot review template contains five completed outputs and 48 claims;
-all remain unreviewed. Applying it to the report yields zero reviewed claims.
-This verifies the annotation plumbing without fabricating expert judgments.
-Regression tests cover stale/altered claims, preserved causal/global uncertainty,
-unknown evidence, duplicate reviewers, disagreements, ambiguous verdict fields,
-private output and refusal to create reports from invalid annotations.
+## Planned snapshot runs
 
-## First fixed live batch
+Use a case manifest and run plan to freeze cases and model configuration before
+new calls. The CLI can import verified scenario runs, pin provider/model/output
+budgets, executable and build provenance, create repetition slots, execute one
+slot at a time, and report missing or repeated slots.
 
-On 27 October 2026, the frozen DeepSeek plan recorded all 15 slots in one
-configuration: seven accepted assessments and eight structural validation
-failures. All six fault-phase responses were rejected; the accepted responses
-were baseline/recovery assessments. No slots were retried or left missing.
-The new template contains 51 claims, all still unreviewed. See the
-[complete run record](evaluation/pilot-batch-2026-10-27.md) for phase-level
-outcomes, executed checks and limitations. This later batch remains separate
-from the earlier 18-attempt mixed-configuration history.
+```sh
+./bin/investigation case-manifest -root artifacts/scenarios \
+  -report run-001/report.json -out "$CB_EVAL_DIR/cases.json"
 
-New failed attempts can include safe `attempts[].validation` shape diagnostics;
-see [structured-output checks](structured-output.md). Historical generic failures
-are preserved without inferring missing details or changing their outcomes.
+./bin/investigation run-plan -cases "$CB_EVAL_DIR/cases.json" \
+  -provider ollama -model INSTALLED_MODEL \
+  -context-tokens 16384 -max-output-tokens 4096 -repetitions 3 \
+  -out "$CB_EVAL_DIR/plan.json"
+```
 
-## Separate v3 live batch
+See [batch execution](batch-runner.md) for the resumable runner and
+[snapshot diagnosis](snapshot-diagnosis.md) for the single-slot CLI. Direct cloud
+providers require their own credential file and explicit paid-model consent.
+Plans contain no API key. Expected outcomes and controller expectations are never
+sent to the model.
 
-The [v3 run record](evaluation/pilot-v3-2026-10-27.md) reports 15/15 structurally
-accepted responses on matched snapshots/settings, including 6/6 fault-phase
-responses, without retries. Its template has 117 claims, all unreviewed. Selected
-temporal and causal statements still need semantic scrutiny. The observed
-completion improvement is a development-set result, not diagnosis accuracy or
-a randomized prompt-only comparison; all v2 artifacts remain unchanged.
-
-On 28 October 2026, v3 completed structurally on 15/15 fresh snapshots; v2
-completed on 8/15 of the same snapshots. Seven v2 results failed schema
-validation, while all v3 results passed. The fresh v3 review template contains
-120 unreviewed claims. Together with the earlier 117-claim v3 cohort, 237 claim
-instances remain unreviewed. This is an exploratory structural comparison: v2
-used a modified build, the comparison was post hoc, and the provider's routed
-model identity is unknown. These same-family results do not establish diagnosis
-accuracy or superiority. Private artifacts remain under
-`artifacts/evaluations/` and are not committed.
-
-### Latency, accounting, and charts
+## Charts and accounting
 
 New snapshot diagnoses include optional `measurements`: elapsed generation time,
 first nonempty content time, provider-reported model ID, and token counts where
@@ -251,8 +210,8 @@ python3 -m venv /tmp/cluster-brain-plots
 The chart tool includes failed attempts in snapshot latency, exports point-level
 CSV and coverage counts, and skips cost or claim-support plots when observations
 are absent. This is snapshot interpretation latency, not live investigation or
-incident recovery time. To plot human claim judgments, generate the report with
-validated `-reviews` inputs; reviewers remain separate and their claim support
+incident recovery time. To plot claim judgments, generate the report with
+validated `-reviews` inputs; reviewers remain separate and their claim-support
 labels are not diagnosis accuracy.
 
 Optional `--pricing PRICING.json` produces a separate **uncached list-price
@@ -265,86 +224,10 @@ rates, discounts, hosting, taxes and invoice adjustments are not modeled.
 Independent incident labels and adjudicated semantic judgments are still required
 before reporting diagnostic accuracy. No script assigns those labels automatically.
 
-### Local matched live-pipeline controls
+## Scope
 
-`cmd/live-study` runs the production investigator locally against synchronized
-client-go inventory. It is separate from snapshot interpretation and introduces
-no public API mode or write operation. Three conditions share the same approved
-related-resource scope, question, retrieval strategy and explicit call/byte caps:
-
-- `deterministic-findings`: fixed status, health findings, events and relationship
-  tools; no provider is constructed. Its output is observations, not a diagnosis.
-- `fixed-tools-model`: the same fixed collection plus one structured interpretation.
-- `bounded-live`: the existing model tool-selection, bounded collection and
-  structured interpretation path, normally two provider calls.
-
-The fixed control is a prespecified retrieval baseline, not an oracle supplied
-with the live condition's resulting evidence. Different evidence sets are an
-intended treatment effect; all tool targets still come from platform approval.
-The interpretation prompt/schema are shared. Planning adds a provider request and
-its cost; the runner records it rather than concealing it in a latency average.
-
-Create a private case file with evaluator identifiers, a verified resource UID
-and explicit budgets (example values below are configuration, not study results):
-
-```json
-{
-  "id": "incident-001",
-  "incidentGroup": "realization-001",
-  "application": "application-a",
-  "faultFamily": "controller-verified-family",
-  "split": "development",
-  "target": {"kind": "Deployment", "namespace": "study-001", "name": "application"},
-  "expectedUid": "REPLACE_WITH_ACTUAL_RESOURCE_UID",
-  "question": "Assess the workload state, supported causes, uncertainty and next checks.",
-  "maxToolCalls": 12,
-  "evidenceBudgetBytes": 16384
-}
-```
-
-Case/application/fault/split labels are withheld from model prompts. They are
-operator assertions, not independently verified ground truth. Independently verify
-incidents and labels, use opaque resource names, freeze tuning choices, and group
-held-out splits by application and fault mechanism before running the study.
-Lifecycle phases and repeated responses remain nested within `incidentGroup`.
-
-Build from a clean committed revision and run with an existing **read-only**
-Kubernetes credential, installed local model, and explicit sharing consent:
-
-```sh
-go build -o bin/live-study ./cmd/live-study
-bin/live-study -kubeconfig /path/to/read-only.kubeconfig \
-  -case /path/to/private-case.json -provider ollama -model INSTALLED_MODEL \
-  -endpoint http://127.0.0.1:11434 -seed 20261029 \
-  -share-context -out artifacts/evaluations/live-incident-001
-```
-
-Cloud runs additionally need `-api-key-file` and `-allow-paid-models`. No key is
-accepted directly as an argument. Unknown/modified builds are rejected unless
-`-allow-development-build` is explicitly supplied; those runs are development
-checks, not frozen confirmatory evidence. The manifest pins the binary digest,
-revision, configuration, case digest, seed and randomized condition order. One
-global seed produces case-specific orders; preserve all planned slots and failed
-outcomes. Results are private files with mode 0600 in a new 0700 directory.
-
-Each completed condition is saved immediately, with evidence, retrieval accounting,
-structured outputs, prompts and prompt hashes, provider accounting where reported,
-and safe failure diagnostics. Bounded generation outputs are retained privately,
-including malformed responses; oversized outputs are marked truncated and omitted.
-Do not publish these files without checking them for sensitive cluster data.
-
-Namespace inventory UID/resourceVersion fingerprints before and after each
-condition flag drift relative to the case's initial state. Changed scope identities
-fail approval checks. Fingerprints do not establish atomic state, freshness, or
-current watch connectivity; sync and historical watch warnings are retained.
-Missing result files are unexecuted/missing planned conditions, not successes.
-An interrupted run must be accounted for from its manifest and saved conditions.
-
-These are local service comparisons, excluding HTTP authentication, browser
-transport and distributed deployment overhead. The runner uses warm informer
-inventory and fresh service/provider instances per condition. It does not test
-Kubernetes RBAC attacks, inject faults, establish case truth, enforce disjoint
-splits across case files, perform human review, or calculate semantic accuracy.
-Software regression fixtures are synthetic and must never enter study denominators.
-Principal effectiveness, adversarial, overhead and graceful-degradation experiments
-remain to be executed; the earlier snapshot cohorts remain unchanged.
+This workflow reports structural completion, claim references and separately
+supplied annotations. It does not establish diagnosis accuracy, model
+superiority, live incident recovery, security properties or cost by itself.
+See [scenario coverage](architecture/scenario-coverage.md) and
+[disposable incident checks](scenarios.md) for cluster-side evaluation.

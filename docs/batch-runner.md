@@ -7,7 +7,8 @@ or cluster changes are involved.
 
 ## Prepare and preview
 
-Use the [case manifest and run-plan instructions](experiments.md) to create a plan
+Use the [evaluation guide](../evaluation/README.md) and
+[planned snapshot runs](evaluation.md#planned-snapshot-runs) to create a plan
 with the **same CLI executable** you will run. Updating or rebuilding the CLI
 requires a new plan; existing plans and results remain inspectable. Do not edit
 an old plan's build pin to make it execute. The manifest can be reused unchanged

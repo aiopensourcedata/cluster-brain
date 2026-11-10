@@ -8,8 +8,8 @@ The dashboard supports inventory, deterministic health findings, topology, optio
 - Provider configuration is in memory (environment/Secret defaults for restarts). Conversations stay in browser memory with at most six bounded prior messages sent per request; no durable conversations, shared sessions or investigation audit store yet.
 - The optional capture CLI exports private evidence bundles. Offline inspection flags old/unknown observations and UID/version/status conflicts; it does not refresh evidence or establish semantic correctness. Source observation times are currently available for metrics samples only. Per-tool UID checks use cached inventory and are not atomic with upstream Pod log requests. Exact inference replay and UI exports are not available yet.
 - Retrieval defaults to status-first ordering; priority ordering is opt-in through the API/capture request. It uses cached summaries and one bounded status recheck on version drift, not causal inference or synchronous API refresh. Exact evidence JSON bytes and registry-call limits are enforced; token usage and diagnostic quality improvements are not measured. The dashboard has no retrieval strategy selector yet.
-- Structured answers are opt-in and validated for schema/reference integrity, not semantic truth. Models can fail the format; rejected output is not shown or silently retried. Scope hints and next checks are suggestions with no execution or approval authority. Live DeepSeek snapshot responses have passed validation across all five pilot phases over retained attempts, with mixed prompt versions/output budgets; other model combinations and systematic semantic quality remain unverified.
-- The disposable scenario runner is an initial one-application/two-fault smoke harness with evidence-only snapshots. It requires a dedicated loopback kind context and separate controller credentials. Client and fixture-container tests passed, followed by a live Kubernetes 1.34 kind run verifying all five phases, observer access-review gates and namespace cleanup. Four captures had bounded scope truncation and the runner recorded a modified build; clean pinned repetitions remain necessary for comparisons. Multi-service adapters, live model investigations, missing-data scenarios and comparative scoring are remaining work.
+- Structured answers are opt-in and validated for schema/reference integrity, not semantic truth. Models can fail the format; rejected output is not shown or silently retried. Scope hints and next checks are suggestions with no execution or approval authority. Schema/reference validation does not establish factual support, diagnosis accuracy or model superiority; independent annotations are required for semantic evaluation.
+- The disposable scenario runner is an initial one-application/two-fault smoke harness with evidence-only snapshots. It requires a dedicated loopback kind context and separate controller credentials. Client and fixture-container tests cover the five-phase lifecycle, observer access-review gates and namespace cleanup. The extended [case matrix](../evaluation/cases/case-matrix.json) is a coverage target; broader applications, additional mutators, live model investigations, missing-data scenarios and comparative scoring remain work. Clean pinned builds and dedicated clusters are required for comparisons.
 - Pod logs require an opt-in feature flag and `get pods/log`. Viewer: 100 lines; API: up to 500 lines; both max 32 KiB / last hour. AI uses the first regular container, only with separate consent. No following, log persistence or aggregate multi-Pod log retrieval.
 - Current CPU/memory samples require `features.metrics=true` and a compatible `metrics.k8s.io/v1beta1` API. Metrics are sampled every 30 seconds; samples older than two minutes are stale. No historical metrics, Prometheus, throttling, network, disk or cost integration. The collector caps each kind at 5000 samples and reports truncation.
 - The dashboard has no history database, change feed, rollout timeline or incident store. Current deployment revision is metadata, not historical storage. Scenario artifacts are separate developer output.
@@ -29,20 +29,9 @@ known routed-model identity, or automatic semantic scoring. It does not inherit
 the dashboard's AI-disabled flag or provider configuration: local invocation and
 explicit sharing consent are separate operator decisions.
 
-The first fixed 15-slot DeepSeek batch subsequently recorded seven accepted
-assessments and eight structural validation failures. All six fault-phase
-responses were rejected, so it has not demonstrated usable fault diagnosis for
-that configuration. No retries were substituted. All 51 accepted claims remain
-unreviewed. See the [27 October run record](evaluation/pilot-batch-2026-10-27.md).
-
-A separate v3 batch subsequently accepted all 15 responses on the same snapshots,
-including all six fault-phase answers. That establishes structural completion
-for those calls, not correct diagnosis: all 117 claims remain unreviewed, with
-selected temporal and causal claims needing scrutiny. It is a small development
-set with no new incident injections or held-out evaluation. See the
-[v3 comparison](evaluation/pilot-v3-2026-10-27.md).
-
-Direct GPT/DeepSeek integration is covered by controlled SDK and browser tests.
-Earlier mixed-configuration DeepSeek calls included accepted outputs for each of the five snapshots across retained attempts, with their main observations inspected. The initial final-recovery response was rejected and a revised-prompt retry completed. Some causal hypotheses were weakly supported, and prompt versions/output budgets differed. Those selected successes do not override the later fixed-batch failures above; systematic semantic scoring remains pending. Live GPT inference has not been executed. Model catalogs
-do not guarantee text/JSON compatibility, and direct providers require explicit
-paid consent; no monetary spending limit is enforced by Cluster Brain.
+Provider integration is covered by controlled SDK and browser tests. Completed
+structured responses demonstrate contract compatibility for the tested
+configuration only; they do not establish correct diagnosis, and claims require
+independent annotation. Model catalogs do not guarantee text/JSON compatibility,
+and direct providers require explicit paid consent; no monetary spending limit is
+enforced by Cluster Brain.

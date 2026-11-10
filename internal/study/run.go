@@ -44,11 +44,11 @@ func (c Case) Validate() error {
 		return errors.New("case split must be development or held-out")
 	}
 	if c.Target.Namespace == "" {
-		return errors.New("study cases must target namespaced resources")
+		return errors.New("comparison cases must target namespaced resources")
 	}
 	r := ai.Investigation{Target: c.Target, Question: c.Question, ShareContext: true, MaxToolCalls: c.MaxToolCalls, EvidenceBudgetBytes: c.EvidenceBudgetBytes}
 	if c.MaxToolCalls < 1 || c.EvidenceBudgetBytes < 512 {
-		return errors.New("study requires explicit call and evidence budgets")
+		return errors.New("comparison requires explicit call and evidence budgets")
 	}
 	return r.Validate()
 }
@@ -84,7 +84,7 @@ func Order(seed int64) []ai.EvaluationCondition {
 	return v
 }
 
-// OrderForCase derives a reproducible within-case order from a study seed.
+// OrderForCase derives a reproducible within-case order from a comparison seed.
 // Reusing one global seed does not force every incident into the same order.
 func OrderForCase(seed int64, caseID string) []ai.EvaluationCondition {
 	raw, _ := json.Marshal([]interface{}{seed, caseID})
@@ -137,7 +137,7 @@ func (r Runner) Run(ctx context.Context, c Case, seed int64, save func(Result) e
 				return nil
 			}
 			if len(result.Events) >= 96 || len(raw) > 256<<10 {
-				return errors.New("study event limit")
+				return errors.New("comparison event limit")
 			}
 			result.Events = append(result.Events, Event{Name: name, Data: raw})
 			return nil

@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "cluster-brain/q1-case-matrix/v1",
-  "notice": "Private study design artifact. Expected outcomes must remain outside observer and model inputs.",
+  "schemaVersion": "cluster-brain/case-matrix/v1",
+  "notice": "Evaluation case matrix. Expected outcomes must remain outside observer and model inputs.",
   "repetitions": 3,
   "applications": [
     {

@@ -13,7 +13,7 @@ import (
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 )
 
-// EvaluationCondition selects local study controls, not an HTTP authorization mode.
+// EvaluationCondition selects local comparison controls, not an HTTP authorization mode.
 // Every condition uses the same scope validation, registry and retrieval budget.
 type EvaluationCondition string
 
@@ -37,7 +37,7 @@ type EvaluationCall struct {
 
 // EvaluateInvestigation runs the actual investigation implementation with a
 // prespecified control. Service configuration, authorization and sharing consent
-// are still required. No public API flag can select these study controls.
+// are still required. No public API flag can select these comparison controls.
 // Outputs and prompts are sensitive: the caller must retain them privately.
 func (s *Service) EvaluateInvestigation(ctx context.Context, p policy.Principal, r Investigation, condition EvaluationCondition, emit Emit) error {
 	if ctx.Err() != nil {

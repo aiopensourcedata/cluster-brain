@@ -1,4 +1,4 @@
-// live-study is an opt-in local study runner. It has read-only Kubernetes
+// live-study is an opt-in local comparison runner. It has read-only Kubernetes
 // collection, uses the production investigation service and never injects faults.
 package main
 
@@ -139,7 +139,7 @@ func run(ctx context.Context, args []string) error {
 		}
 	}
 	if (revision == "unknown" || modified != "false") && !*development {
-		return errors.New("study requires a clean versioned build; use -allow-development-build only for development checks")
+		return errors.New("comparison requires a clean versioned build; use -allow-development-build only for development checks")
 	}
 	if err := os.Mkdir(*out, 0700); err != nil {
 		return errors.New("output directory must be new and writable")

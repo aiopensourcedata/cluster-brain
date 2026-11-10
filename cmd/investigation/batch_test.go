@@ -24,7 +24,7 @@ import (
 func batchPlan(t *testing.T, cfg ai.Settings) (string, string, string, experiments.BuildPin) {
 	t.Helper()
 	root, meta := t.TempDir(), t.TempDir()
-	r := testsupport.WritePilot(t, root, "private-controller")
+	r := testsupport.WriteScenarioReport(t, root, "private-controller")
 	c, err := experiments.ImportCases(context.Background(), root, []string{r})
 	if err != nil {
 		t.Fatal(err)

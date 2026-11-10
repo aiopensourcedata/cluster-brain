@@ -34,7 +34,7 @@ func main() {
 
 func run(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: investigation <capture|inspect|diagnose|report|review-template|case-manifest|run-plan|run-batch> [flags]; see docs/investigations.md, docs/evaluation.md and docs/experiments.md")
+		return errors.New("usage: investigation <capture|inspect|diagnose|report|review-template|case-manifest|run-plan|run-batch> [flags]; see docs/investigations.md and docs/evaluation.md")
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	flags.SetOutput(io.Discard)

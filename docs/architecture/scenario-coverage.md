@@ -1,14 +1,14 @@
-# Q1 scenario coverage plan
+# Scenario coverage
 
-This document defines the coverage target for the principal evaluation and the
-runner changes needed to reach it. The current `internal/scenarios` harness is
-intentionally small: one `Deployment`, one `Service`, five fixed phases, and two
-fault mechanisms. That was sufficient for the feasibility study, but it is not
-sufficient for a Q1 evaluation.
+This document defines the extended coverage target for the disposable scenario
+harness and the runner changes needed to reach it. The current
+`internal/scenarios` implementation is intentionally small: one `Deployment`,
+one `Service`, five fixed phases, and two fault mechanisms. That is sufficient
+for a smoke harness, but not for broad Kubernetes failure coverage.
 
 The machine-readable target is
-[`tests/scenarios/q1-case-matrix.json`](../../tests/scenarios/q1-case-matrix.json),
-validated by [`tests/test_q1_case_matrix.py`](../../tests/test_q1_case_matrix.py).
+[`evaluation/cases/case-matrix.json`](../../evaluation/cases/case-matrix.json),
+validated by [`evaluation/validate.py`](../../evaluation/validate.py).
 
 ## Coverage target
 
@@ -34,7 +34,7 @@ validated by [`tests/test_q1_case_matrix.py`](../../tests/test_q1_case_matrix.py
 
 ## Case and phase contract
 
-Each case is a private manifest with:
+Each case is a private runner manifest with:
 
 - stable case ID, application, fault family and expected outcome;
 - a baseline manifest and image digest/tag;
@@ -85,19 +85,11 @@ observer snapshot, never from controller metadata.
 - Controller expectations and fault labels never enter observer/model input.
 - Snapshots pass offline structural inspection.
 - The case/build/expected-outcome ledger is private and reproducible.
-- The human-review and security-suite artifacts are stored separately.
-
-## Current blocker
-
-The host used for this audit cannot create a reliable disposable kind cluster:
-`fs.inotify.max_user_instances=128` causes node systemd to exit with "Too many
-open files", and the shared scenario cluster could not synchronize its
-informers under current load. The matrix and validator are ready; live runner
-integration requires a dedicated/less-loaded Kubernetes host.
+- Review and security artifacts are stored separately from model input.
 
 ## Migration policy
 
-The existing five-phase/two-fault harness remains unchanged so the historical
-paper artifacts stay reproducible. The matrix runner should be additive and
-selected by an explicit case-matrix flag. Do not silently change the historical
-`scenarios/v1` plan or regenerate the paper's captures with new semantics.
+The existing five-phase/two-fault harness remains unchanged so historical
+captures stay reproducible. The matrix runner should be additive and selected
+by an explicit case-matrix flag. Do not silently change the historical
+`scenarios/v1` plan or regenerate earlier captures with new semantics.
