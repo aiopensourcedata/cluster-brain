@@ -75,6 +75,7 @@ func run(ctx context.Context, args []string) error {
 	paid := flags.Bool("allow-paid-models", false, "explicit consent to possible provider charges")
 	development := flags.Bool("allow-development-build", false, "allow unknown or modified builds for development only; never a frozen confirmatory run")
 	seed := flags.Int64("seed", 0, "prespecified condition-order randomization seed")
+	deadlineSeconds := flags.Int("deadline-seconds", 120, "per-condition provider deadline, 30–3600")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -113,6 +114,10 @@ func run(ctx context.Context, args []string) error {
 	if err := service.Configure(policy.Operator(), settings, key); err != nil {
 		return err
 	}
+	if *deadlineSeconds < 30 || *deadlineSeconds > 3600 {
+		return errors.New("deadline-seconds must be 30–3600")
+	}
+	service.SetDeadline(time.Duration(*deadlineSeconds) * time.Second)
 	binary, err := os.Executable()
 	if err != nil {
 		return err
@@ -139,7 +144,7 @@ func run(ctx context.Context, args []string) error {
 	if err := os.Mkdir(*out, 0700); err != nil {
 		return errors.New("output directory must be new and writable")
 	}
-	manifest := map[string]interface{}{"schemaVersion": study.Schema, "case": c, "seed": *seed, "order": study.OrderForCase(*seed, c.ID), "settings": settings, "revision": revision, "modified": modified, "binarySha256": fmt.Sprintf("%x", sha256.Sum256(image)), "createdAt": time.Now().UTC(), "caseSha256": fmt.Sprintf("%x", sha256.Sum256(raw)), "notice": "Case labels are local evaluator metadata, not independently verified truth. Fixed and deterministic conditions use the same fixed tool list; live condition selects tools through the model. All conditions retain platform authorization and scope limits. No fault injection or cluster mutation occurs."}
+	manifest := map[string]interface{}{"schemaVersion": study.Schema, "case": c, "seed": *seed, "order": study.OrderForCase(*seed, c.ID), "settings": settings, "deadlineSeconds": *deadlineSeconds, "revision": revision, "modified": modified, "binarySha256": fmt.Sprintf("%x", sha256.Sum256(image)), "createdAt": time.Now().UTC(), "caseSha256": fmt.Sprintf("%x", sha256.Sum256(raw)), "notice": "Case labels are local evaluator metadata, not independently verified truth. Fixed and deterministic conditions use the same fixed tool list; live condition selects tools through the model. All conditions retain platform authorization and scope limits. No fault injection or cluster mutation occurs."}
 	if err := write(*out+"/manifest.json", manifest); err != nil {
 		return err
 	}

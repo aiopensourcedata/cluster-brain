@@ -47,13 +47,14 @@ type Service struct {
 	available    bool
 	configCtx    context.Context
 	configCancel context.CancelFunc
+	deadline     time.Duration
 }
 
 func New(registry *tools.Registry, allowed []string, known ...string) *Service {
 	if len(allowed) == 0 {
-		allowed = []string{"http://127.0.0.1:11434", "http://localhost:11434", OpenRouterOrigin, OpenAIOrigin, DeepSeekOrigin, GeminiOrigin, AnthropicOrigin, GLMOrigin}
+		allowed = []string{"http://127.0.0.1:11434", "http://localhost:11434", "http://127.0.0.1:8000", "http://localhost:8000", OpenRouterOrigin, OpenAIOrigin, DeepSeekOrigin, GeminiOrigin, AnthropicOrigin, GLMOrigin}
 	}
-	s := &Service{registry: registry, allowed: []string{}, known: known, factory: NewProvider, slots: make(chan struct{}, 2), available: true}
+	s := &Service{registry: registry, allowed: []string{}, known: known, factory: NewProvider, slots: make(chan struct{}, 2), available: true, deadline: 120 * time.Second}
 	s.configCtx, s.configCancel = context.WithCancel(context.Background())
 	for _, endpoint := range allowed {
 		if origin, err := Origin(endpoint); err == nil {
@@ -96,7 +97,7 @@ func (s *Service) Configure(p policy.Principal, cfg Settings, key string) error 
 		return tools.ErrForbidden
 	}
 	if !SupportedProvider(cfg.Provider) {
-		return errors.New("supported providers: ollama, openrouter, openai, deepseek, gemini, anthropic, glm")
+		return errors.New("supported providers: ollama, local, openrouter, openai, deepseek, gemini, anthropic, glm")
 	}
 	origin, err := Origin(cfg.Endpoint)
 	if err != nil {
@@ -149,7 +150,7 @@ func (s *Service) Configure(p policy.Principal, cfg Settings, key string) error 
 	if key == "" && cfg.Provider == s.settings.Provider && cfg.Endpoint == s.settings.Endpoint {
 		key = s.key
 	}
-	if cfg.Enabled && cfg.Provider != "ollama" && strings.TrimSpace(key) == "" {
+	if cfg.Enabled && cfg.Provider != "ollama" && cfg.Provider != "local" && strings.TrimSpace(key) == "" {
 		return errors.New("an API key is required for the selected provider")
 	}
 	if !cfg.Enabled {
@@ -162,6 +163,29 @@ func (s *Service) Configure(p policy.Principal, cfg Settings, key string) error 
 	return nil
 }
 func (s *Service) Close() { s.mu.Lock(); defer s.mu.Unlock(); s.configCancel() }
+
+// SetDeadline sets the per-investigation provider deadline. Local models can
+// legitimately need much longer than the default 120 seconds.
+func (s *Service) SetDeadline(d time.Duration) {
+	if d < 30*time.Second {
+		d = 30 * time.Second
+	}
+	if d > time.Hour {
+		d = time.Hour
+	}
+	s.mu.Lock()
+	s.deadline = d
+	s.mu.Unlock()
+}
+
+func (s *Service) Deadline() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.deadline <= 0 {
+		return 120 * time.Second
+	}
+	return s.deadline
+}
 func (s *Service) session() (Settings, string, context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

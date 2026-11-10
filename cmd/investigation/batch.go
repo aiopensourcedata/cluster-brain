@@ -30,11 +30,15 @@ func batchWithPin(ctx context.Context, args []string, out io.Writer, getPin func
 	paid := f.Bool("allow-paid-models", false, "runtime paid-model consent; must match the plan")
 	dry := f.Bool("dry-run", false, "validate sources and show progress without calls or disk changes")
 	limit := f.Int("max-slots", experiments.MaxSlots, "maximum new sequential slot invocations in this command, 1–512")
+	deadlineSeconds := f.Int("deadline-seconds", 120, "provider deadline, 30–3600")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
 	if *planFile == "" || *root == "" || *directory == "" || f.NArg() != 0 {
 		return errors.New("run-batch requires -plan FILE -root DIRECTORY -dir DIRECTORY")
+	}
+	if *deadlineSeconds < 30 || *deadlineSeconds > 3600 {
+		return errors.New("deadline-seconds must be 30–3600")
 	}
 	if !*dry && !*share {
 		return errors.New("execution requires -share-context consent; use -dry-run for local inspection")
@@ -83,7 +87,7 @@ func batchWithPin(ctx context.Context, args []string, out io.Writer, getPin func
 		if err != nil {
 			return err
 		}
-		return saveSnapshot(ctx, b, p.Settings, key, true, p.MaxOutputTokens, path, io.Discard, &p, slot.ID, pin)
+		return saveSnapshot(ctx, b, p.Settings, key, true, p.MaxOutputTokens, *deadlineSeconds, path, io.Discard, &p, slot.ID, pin)
 	}
 	r, runErr := batch.Run(ctx, batch.Options{Plan: p, Build: pin, SourceRoot: *root, Directory: *directory, MaxSlots: *limit, DryRun: *dry}, check, invoke)
 	if err := json.NewEncoder(out).Encode(r); err != nil {

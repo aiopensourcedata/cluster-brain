@@ -1,6 +1,6 @@
 # AI providers and bounded logs
 
-Cluster Brain supports Ollama, OpenRouter, direct OpenAI GPT, DeepSeek, Google Gemini, Anthropic Claude and Z.ai GLM models. Ollama uses its official MIT-licensed SDK; OpenRouter uses its official Apache-2.0 SDK. OpenAI, DeepSeek, Gemini and Z.ai GLM share the official Apache-2.0 OpenAI Go SDK, pinned at v3.86.0. Anthropic uses its native official Apache-2.0 Go SDK, pinned at v2.4.0. Dependencies are pinned in go.mod and license copies are in [THIRD_PARTY_LICENSES.txt](../THIRD_PARTY_LICENSES.txt). **Go 1.26.10+** is required; the Dockerfile supplies it. Ollama models must already be installed. Cluster Brain never pulls a model, runs a shell, or sends a write request to Kubernetes.
+Cluster Brain supports Ollama, a local OpenAI-compatible server, OpenRouter, direct OpenAI GPT, DeepSeek, Google Gemini, Anthropic Claude and Z.ai GLM models. Ollama uses its official MIT-licensed SDK; OpenRouter uses its official Apache-2.0 SDK. Local, OpenAI, DeepSeek, Gemini and Z.ai GLM share the official Apache-2.0 OpenAI Go SDK, pinned at v3.86.0. Anthropic uses its native official Apache-2.0 Go SDK, pinned at v2.4.0. Dependencies are pinned in go.mod and license copies are in [THIRD_PARTY_LICENSES.txt](../THIRD_PARTY_LICENSES.txt). **Go 1.26.10+** is required; the Dockerfile supplies it. Ollama models must already be installed. Cluster Brain never pulls a model, runs a shell, or sends a write request to Kubernetes.
 
 ## Local backend
 
@@ -19,6 +19,27 @@ Runtime configuration is in process memory. To preserve it across restarts, set 
 
 Endpoint configuration is restricted to exact origins in the administrator allowlist; URL userinfo, paths, queries and redirects are rejected. No proxy environment or automatic cloud authentication is used. The endpoint's operator still controls where inference actually runs. Ollama cloud aliases ending in `-cloud` or containing `:cloud` are rejected, but a trusted endpoint could still route requests externally. Use a server/network configuration appropriate for your data.
 
+## Local OpenAI-compatible server
+
+Select **Local OpenAI-compatible** in Settings and enter a bare origin such as
+`http://127.0.0.1:8000` (the adapter appends `/v1`). Enter the model ID returned
+by `GET /v1/models`; for the local Qwen3.6 server this is `qwen3.6-colibri`.
+Loopback servers usually need no API key. The endpoint must be in the
+administrator allowlist; the default allowlist includes
+`http://127.0.0.1:8000` and `http://localhost:8000`.
+
+The local provider does not send OpenAI `response_format` grammars because some
+local engines reject them. Structured answers still use a JSON instruction and
+the platform's schema/reference validation. Local servers may be much slower
+than hosted models; set a longer provider deadline with
+`CB_AI_DEADLINE_SECONDS` (30–3600) for the API, `-deadline-seconds` for
+`live-study`, or `-deadline-seconds` for snapshot diagnosis. The deadline is
+recorded in study manifests.
+
+Local endpoints are trusted infrastructure: the operator controls where the
+server routes requests, and cluster evidence leaves the process only after
+per-investigation consent.
+
 ## OpenRouter
 
 1. Create a key at [OpenRouter API keys](https://openrouter.ai/settings/keys).
@@ -30,7 +51,7 @@ Endpoint configuration is restricted to exact origins in the administrator allow
 
 The model list is public and can be loaded before saving a key; that request sends no key or cluster data. Inference always requires a key. Requests use `provider.data_collection=deny`, which can reduce available routes; this is not a zero-retention guarantee. Review your OpenRouter account privacy settings and upstream terms. See [free models](https://openrouter.ai/docs/guides/routing/model-variants/free), [provider routing](https://openrouter.ai/docs/guides/routing/provider-selection), and [data collection](https://openrouter.ai/docs/guides/privacy/data-collection).
 
-The default endpoint allowlist includes Ollama loopback origins and the fixed HTTPS origins for OpenRouter, OpenAI, DeepSeek, Gemini, Anthropic and Z.ai. If `CB_AI_ALLOWED_ENDPOINTS` / `ai.allowedEndpoints` is set, it **replaces** those defaults: add the OpenRouter origin to allow this provider. OpenRouter is restricted to that HTTPS origin; custom OpenAI-compatible endpoints are not supported. Switching providers or endpoints clears the previous credential; disabling AI erases it. Runtime settings are lost on backend restart. For persistent configuration, set `CB_AI_PROVIDER=openrouter`, `CB_AI_ENABLED=true`, `CB_AI_MODEL=openrouter/free`, and supply `CB_AI_API_KEY` through a secret manager.
+The default endpoint allowlist includes Ollama loopback origins, local OpenAI-compatible loopback origins (`http://127.0.0.1:8000` and `http://localhost:8000`) and the fixed HTTPS origins for OpenRouter, OpenAI, DeepSeek, Gemini, Anthropic and Z.ai. If `CB_AI_ALLOWED_ENDPOINTS` / `ai.allowedEndpoints` is set, it **replaces** those defaults: add the OpenRouter origin to allow this provider. OpenRouter is restricted to that HTTPS origin. The local provider accepts an explicitly allowlisted bare loopback/private origin; arbitrary public OpenAI-compatible endpoints are not enabled by default. Switching providers or endpoints clears the previous credential; disabling AI erases it. Runtime settings are lost on backend restart. For persistent configuration, set `CB_AI_PROVIDER=openrouter`, `CB_AI_ENABLED=true`, `CB_AI_MODEL=openrouter/free`, and supply `CB_AI_API_KEY` through a secret manager.
 
 ## Direct GPT and DeepSeek
 

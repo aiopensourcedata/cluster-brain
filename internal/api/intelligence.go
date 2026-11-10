@@ -127,7 +127,7 @@ func (s *Server) intelligence(w http.ResponseWriter, r *http.Request) bool {
 		}
 		selected := r.URL.Query().Get("provider")
 		if selected != "" && !ai.SupportedProvider(selected) {
-			fail(w, 400, "invalid_provider", "supported providers: ollama, openrouter, openai, deepseek, gemini, anthropic, glm")
+			fail(w, 400, "invalid_provider", "supported providers: ollama, local, openrouter, openai, deepseek, gemini, anthropic, glm")
 			return true
 		}
 		models, err := s.AI.Catalog(r.Context(), principal, selected)
@@ -193,7 +193,7 @@ func (s *Server) intelligence(w http.ResponseWriter, r *http.Request) bool {
 			return true
 		}
 		// Override the normal REST write deadline only for this bounded, cancellable stream.
-		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(125 * time.Second))
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(s.AI.Deadline() + 5*time.Second))
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("X-Accel-Buffering", "no")
 		flusher, ok := w.(http.Flusher)

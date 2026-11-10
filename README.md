@@ -1,6 +1,6 @@
 # Cluster Brain
 
-A self-hosted Kubernetes dashboard with resource inventory, health findings, optional resource metrics, topology, and optional Ollama, OpenRouter, OpenAI GPT, DeepSeek, Google Gemini, Anthropic Claude or Z.ai GLM investigations with reviewed related-resource scopes.
+A self-hosted Kubernetes dashboard with resource inventory, health findings, optional resource metrics, topology, and optional Ollama, local OpenAI-compatible, OpenRouter, OpenAI GPT, DeepSeek, Google Gemini, Anthropic Claude or Z.ai GLM investigations with reviewed related-resource scopes.
 
 - Browse nodes, namespaces, workloads, services, ingresses, and events.
 - Inspect resource conditions, containers, and bounded Pod logs.

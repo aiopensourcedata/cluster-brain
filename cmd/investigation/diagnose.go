@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/aiopensourcedata/cluster-brain/internal/ai"
 	"github.com/aiopensourcedata/cluster-brain/internal/evidence"
@@ -31,11 +32,12 @@ func diagnoseWithPin(ctx context.Context, args []string, out io.Writer, pinExecu
 	slotID := f.String("slot", "", "planned invocation slot ID")
 	cfg := ai.Settings{}
 	maxOutputTokens := f.Int("max-output-tokens", ai.DefaultSnapshotOutputTokens, "requested output tokens, 256–4096; larger budgets can increase provider cost")
-	f.StringVar(&cfg.Provider, "provider", "ollama", "ollama, openrouter, openai, deepseek, gemini, anthropic or glm")
+	f.StringVar(&cfg.Provider, "provider", "ollama", "ollama, local, openrouter, openai, deepseek, gemini, anthropic or glm")
 	f.StringVar(&cfg.Endpoint, "endpoint", "", "provider origin; omitted uses the selected provider default")
 	f.BoolVar(&cfg.AllowPaidModels, "allow-paid-models", false, "explicitly allow paid inference (required for direct cloud providers)")
 	f.StringVar(&cfg.Model, "model", "", "explicit model ID available to the selected provider")
 	f.IntVar(&cfg.ContextTokens, "context-tokens", 16384, "context size 2048–16384 (byte budget is a heuristic)")
+	deadlineSeconds := f.Int("deadline-seconds", 120, "provider deadline, 30–3600")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -115,10 +117,10 @@ func diagnoseWithPin(ctx context.Context, args []string, out io.Writer, pinExecu
 	if *planFile != "" {
 		binding = &plan
 	}
-	return saveSnapshot(ctx, b, cfg, key, *share, *maxOutputTokens, *output, out, binding, *slotID, pin)
+	return saveSnapshot(ctx, b, cfg, key, *share, *maxOutputTokens, *deadlineSeconds, *output, out, binding, *slotID, pin)
 }
 
-func saveSnapshot(ctx context.Context, b evidence.Bundle, cfg ai.Settings, key string, share bool, maxOutputTokens int, output string, out io.Writer, plan *experiments.Plan, slotID string, pin experiments.BuildPin) error {
+func saveSnapshot(ctx context.Context, b evidence.Bundle, cfg ai.Settings, key string, share bool, maxOutputTokens, deadlineSeconds int, output string, out io.Writer, plan *experiments.Plan, slotID string, pin experiments.BuildPin) error {
 	// Reserve before provider construction/calls, including when the destination
 	// is the input file or a symlink. Never alter a saved source capture.
 	destination, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
@@ -132,7 +134,7 @@ func saveSnapshot(ctx context.Context, b evidence.Bundle, cfg ai.Settings, key s
 			_ = os.Remove(output)
 		}
 	}()
-	result, runErr := ai.DiagnoseSnapshot(ctx, b, cfg, key, share, ai.SnapshotOptions{MaxOutputTokens: maxOutputTokens})
+	result, runErr := ai.DiagnoseSnapshot(ctx, b, cfg, key, share, ai.SnapshotOptions{MaxOutputTokens: maxOutputTokens, Deadline: time.Duration(deadlineSeconds) * time.Second})
 	if result.SchemaVersion == "" {
 		return runErr
 	}

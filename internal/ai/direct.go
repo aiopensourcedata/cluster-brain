@@ -18,9 +18,10 @@ const OpenAIOrigin = "https://api.openai.com"
 const DeepSeekOrigin = "https://api.deepseek.com"
 const GeminiOrigin = "https://generativelanguage.googleapis.com"
 const GLMOrigin = "https://api.z.ai"
+const LocalOrigin = "http://127.0.0.1:8000"
 
 func SupportedProvider(provider string) bool {
-	return provider == "ollama" || provider == "openrouter" || provider == "openai" || provider == "deepseek" || provider == "gemini" || provider == "anthropic" || provider == "glm"
+	return provider == "ollama" || provider == "openrouter" || provider == "openai" || provider == "deepseek" || provider == "gemini" || provider == "anthropic" || provider == "glm" || provider == "local"
 }
 
 func DefaultEndpoint(provider string) string {
@@ -39,6 +40,8 @@ func DefaultEndpoint(provider string) string {
 		return GeminiOrigin
 	case "deepseek":
 		return DeepSeekOrigin
+	case "local":
+		return LocalOrigin
 	}
 	return ""
 }
@@ -124,18 +127,34 @@ func (t directTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func NewDirect(s Settings, key string) (Provider, error) {
-	if s.Provider != "openai" && s.Provider != "deepseek" && s.Provider != "gemini" && s.Provider != "glm" || s.Endpoint != DefaultEndpoint(s.Provider) {
-		return nil, errors.New("direct providers require their fixed HTTPS origin")
-	}
-	if strings.TrimSpace(key) == "" || len(key) > 4096 || strings.ContainsAny(key, "\r\n") {
-		return nil, errors.New("an explicit valid provider API key is required")
-	}
-	if !s.AllowPaidModels {
-		return nil, errors.New("direct inference requires explicit paid-model consent")
+	if s.Provider == "local" {
+		if strings.TrimSpace(s.Endpoint) == "" {
+			return nil, errors.New("local provider requires an explicit origin")
+		}
+		// Many local OpenAI-compatible servers ignore the key but the SDK
+		// expects a non-empty value. Keep a non-secret placeholder.
+		if strings.TrimSpace(key) == "" {
+			key = "local"
+		}
+		if len(key) > 4096 || strings.ContainsAny(key, "\r\n") {
+			return nil, errors.New("invalid local provider credential")
+		}
+	} else {
+		if s.Provider != "openai" && s.Provider != "deepseek" && s.Provider != "gemini" && s.Provider != "glm" || s.Endpoint != DefaultEndpoint(s.Provider) {
+			return nil, errors.New("direct providers require their fixed HTTPS origin")
+		}
+		if strings.TrimSpace(key) == "" || len(key) > 4096 || strings.ContainsAny(key, "\r\n") {
+			return nil, errors.New("an explicit valid provider API key is required")
+		}
+		if !s.AllowPaidModels {
+			return nil, errors.New("direct inference requires explicit paid-model consent")
+		}
 	}
 	prefix := directPrefix(s.Provider)
 	t := &http.Transport{Proxy: nil, DialContext: (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 120 * time.Second, MaxIdleConnsPerHost: 2, IdleConnTimeout: 60 * time.Second}
-	h := &http.Client{Transport: directTransport{base: t, origin: s.Endpoint, prefix: prefix, key: key, provider: s.Provider}, Timeout: 120 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	// The context deadline is the authoritative bound; the client timeout is a
+	// backstop for local engines that can legitimately generate for minutes.
+	h := &http.Client{Transport: directTransport{base: t, origin: s.Endpoint, prefix: prefix, key: key, provider: s.Provider}, Timeout: time.Hour, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	sdk := openai.NewClient(option.WithAPIKey(key), option.WithBaseURL(s.Endpoint+prefix+"/"), option.WithHTTPClient(h), option.WithMaxRetries(0), option.WithOrganization(""), option.WithProject(""))
 	return &directProvider{sdk: sdk, http: h, transport: t, settings: s}, nil
 }
@@ -197,9 +216,11 @@ func (p *directProvider) Stream(ctx context.Context, g Generation, emit func(str
 			options = append(options, option.WithJSONSet("thinking", map[string]string{"type": "disabled"}))
 		}
 	}
-	if g.JSON {
+	if g.JSON && p.settings.Provider != "local" {
 		request.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{OfJSONObject: &shared.ResponseFormatJSONObjectParam{}}
 	}
+	// Local OpenAI-compatible engines may reject response_format grammars. The
+	// prompt still requests JSON and the platform validator enforces the schema.
 	stream := p.sdk.Chat.Completions.NewStreaming(ctx, request, options...)
 	defer stream.Close()
 	complete := false
@@ -273,6 +294,12 @@ func (p *directProvider) Models(ctx context.Context) ([]string, error) {
 		// Gemini's OpenAI-compatible catalog may return "models/<id>"; the
 		// chat endpoint expects the bare model ID.
 		id := strings.TrimPrefix(m.ID, "models/")
+		if p.settings.Provider == "local" {
+			if id != "" {
+				ids = append(ids, id)
+			}
+			continue
+		}
 		if p.settings.Provider == "deepseek" && strings.HasPrefix(id, "deepseek-") || p.settings.Provider == "openai" && chatGPTModel(id) || p.settings.Provider == "gemini" && strings.HasPrefix(id, "gemini-") {
 			ids = append(ids, id)
 		}
@@ -304,6 +331,8 @@ func directPrefix(provider string) string {
 		return "/api/paas/v4"
 	case "gemini":
 		return "/v1beta/openai"
+	case "local":
+		return "/v1"
 	default:
 		return ""
 	}

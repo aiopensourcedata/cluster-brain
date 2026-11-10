@@ -15,6 +15,13 @@ export const aiProviders: Record<
     model: "",
     keysURL: "",
   },
+  local: {
+    label: "Local OpenAI-compatible",
+    keyLabel: "Local server",
+    endpoint: "http://127.0.0.1:8000",
+    model: "qwen3.6-colibri",
+    keysURL: "",
+  },
   openrouter: {
     label: "OpenRouter",
     keyLabel: "OpenRouter",
@@ -59,13 +66,17 @@ export const aiProviders: Record<
   },
 };
 
+const localOrigin = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/;
+
 export function providerEndpoints(provider: string, allowed: string[]) {
   const cloudOrigins = Object.entries(aiProviders)
-    .filter(([name]) => name !== "ollama")
+    .filter(([name]) => name !== "ollama" && name !== "local")
     .map(([, info]) => info.endpoint);
   return allowed.filter((origin) =>
     provider === "ollama"
-      ? !cloudOrigins.includes(origin)
-      : origin === aiProviders[provider]?.endpoint,
+      ? !cloudOrigins.includes(origin) && !localOrigin.test(origin)
+      : provider === "local"
+        ? localOrigin.test(origin)
+        : origin === aiProviders[provider]?.endpoint,
   );
 }

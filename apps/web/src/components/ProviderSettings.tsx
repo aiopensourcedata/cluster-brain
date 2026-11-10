@@ -78,11 +78,13 @@ export function ProviderSettings({ token }: { token: string }) {
       setMessage(
         provider === "openrouter"
           ? "OpenRouter catalog loaded. Free models are shown first; availability and quotas depend on your account."
-          : provider !== "ollama"
-            ? "Available models loaded from the saved provider. Access depends on your account."
-            : items.length
-              ? "Installed models loaded from the saved endpoint."
-              : "No installed models returned. Cluster Brain never downloads models automatically.",
+          : provider === "local"
+            ? "Models loaded from the local OpenAI-compatible endpoint."
+            : provider !== "ollama"
+              ? "Available models loaded from the saved provider. Access depends on your account."
+              : items.length
+                ? "Installed models loaded from the saved endpoint."
+                : "No installed models returned. Cluster Brain never downloads models automatically.",
       );
     } catch (e) {
       setError((e as Error).message);
@@ -91,7 +93,7 @@ export function ProviderSettings({ token }: { token: string }) {
     }
   }
   const router = provider === "openrouter";
-  const cloud = provider !== "ollama";
+  const cloud = provider !== "ollama" && provider !== "local";
   const info = aiProviders[provider] || aiProviders.ollama;
   const editable = !!config?.available && !busy;
   const visibleModels = models.filter(
@@ -108,9 +110,11 @@ export function ProviderSettings({ token }: { token: string }) {
       <p className="muted">
         {router
           ? "OpenRouter sends cluster evidence to an external model provider only after approval. Free models have usage limits; account privacy settings apply."
-          : cloud
-            ? `${info.keyLabel} receives cluster evidence only after approval. Direct inference may incur provider charges; account privacy and retention settings apply.`
-            : "Connect to an Ollama server you trust. The server may route requests elsewhere."}{" "}
+          : provider === "local"
+            ? "Connect to a local OpenAI-compatible server you trust. The server may route requests elsewhere, and local inference can be slow."
+            : cloud
+              ? `${info.keyLabel} receives cluster evidence only after approval. Direct inference may incur provider charges; account privacy and retention settings apply.`
+              : "Connect to an Ollama server you trust. The server may route requests elsewhere."}{" "}
         Cluster data is shared only with consent for each investigation.
       </p>
       {error && (
@@ -300,7 +304,9 @@ export function ProviderSettings({ token }: { token: string }) {
                   ? "Credential stored; leave blank to preserve"
                   : cloud
                     ? `Enter your ${info.keyLabel} API key`
-                    : "Local Ollama normally requires no key"
+                    : provider === "local"
+                      ? "Local OpenAI-compatible servers usually need no key"
+                      : "Local Ollama normally requires no key"
               }
             />
             <small>

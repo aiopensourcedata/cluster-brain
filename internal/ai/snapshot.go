@@ -27,6 +27,7 @@ const MaxSnapshotOutputTokens = 4096
 // Zero MaxOutputTokens retains the original 1024-token default.
 type SnapshotOptions struct {
 	MaxOutputTokens int
+	Deadline        time.Duration
 }
 
 func (o SnapshotOptions) outputTokens() (int, error) {
@@ -211,7 +212,17 @@ func diagnoseSnapshot(ctx context.Context, b evidence.Bundle, cfg Settings, key 
 		result.FailureDetails = &details
 		return result, errors.New("snapshot diagnosis failed: " + code + ": " + details.Message)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 120*time.Second)
+	deadline := options.Deadline
+	if deadline <= 0 {
+		deadline = 120 * time.Second
+	}
+	if deadline < 30*time.Second {
+		deadline = 30 * time.Second
+	}
+	if deadline > time.Hour {
+		deadline = time.Hour
+	}
+	ctx, cancel := context.WithTimeout(ctx, deadline)
 	defer cancel()
 	if ctx.Err() != nil {
 		return fail(ctx.Err())

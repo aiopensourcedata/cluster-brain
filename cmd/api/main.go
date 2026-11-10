@@ -80,6 +80,13 @@ func run() error {
 	}
 	intelligence := ai.New(registry, allowed, token)
 	defer intelligence.Close()
+	if value := os.Getenv("CB_AI_DEADLINE_SECONDS"); value != "" {
+		seconds, err := strconv.Atoi(value)
+		if err != nil || seconds < 30 || seconds > 3600 {
+			return errors.New("CB_AI_DEADLINE_SECONDS must be 30–3600")
+		}
+		intelligence.SetDeadline(time.Duration(seconds) * time.Second)
+	}
 	initial := intelligence.Config().Settings
 	initial.Enabled = os.Getenv("CB_AI_ENABLED") == "true"
 	initial.AllowPaidModels = os.Getenv("CB_AI_ALLOW_PAID_MODELS") == "true"
