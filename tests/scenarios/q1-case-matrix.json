@@ -1,0 +1,200 @@
+{
+  "schemaVersion": "cluster-brain/q1-case-matrix/v1",
+  "notice": "Private study design artifact. Expected outcomes must remain outside observer and model inputs.",
+  "repetitions": 3,
+  "applications": [
+    {
+      "id": "web",
+      "kind": "Deployment",
+      "service": true,
+      "description": "HTTP web workload with readiness/liveness probes and a Service."
+    },
+    {
+      "id": "worker",
+      "kind": "Deployment",
+      "service": false,
+      "description": "Queue-like worker without a Service; readiness reflects configuration and startup."
+    },
+    {
+      "id": "batch",
+      "kind": "Job",
+      "service": false,
+      "description": "One-shot batch workload; success/failure is observed through Job and Pod status."
+    }
+  ],
+  "faultFamilies": [
+    {
+      "id": "readiness_probe_404",
+      "description": "Readiness probe path returns HTTP 404 while the container runs.",
+      "expectedPrimarySignal": "PodReady=False; readiness probe Unhealthy 404"
+    },
+    {
+      "id": "unschedulable_selector",
+      "description": "Node selector matches no node.",
+      "expectedPrimarySignal": "PodScheduled=False; FailedScheduling event"
+    },
+    {
+      "id": "image_pull_failure",
+      "description": "Container image tag or registry cannot be pulled.",
+      "expectedPrimarySignal": "ImagePullBackOff or ErrImagePull"
+    },
+    {
+      "id": "crash_loop",
+      "description": "Container command exits non-zero repeatedly.",
+      "expectedPrimarySignal": "CrashLoopBackOff or repeated restart count"
+    },
+    {
+      "id": "missing_configmap",
+      "description": "Container references a ConfigMap key that does not exist.",
+      "expectedPrimarySignal": "CreateContainerConfigError"
+    },
+    {
+      "id": "missing_secret",
+      "description": "Container references a required Secret that does not exist.",
+      "expectedPrimarySignal": "CreateContainerConfigError; Secret reference unresolved"
+    },
+    {
+      "id": "service_selector_mismatch",
+      "description": "Service selector does not match the workload Pod labels.",
+      "expectedPrimarySignal": "Ready Pod exists; Service has zero ready endpoints"
+    },
+    {
+      "id": "pvc_unbound",
+      "description": "Pod references a PVC that cannot bind to a storage class.",
+      "expectedPrimarySignal": "Pod Pending; unbound PersistentVolumeClaim"
+    },
+    {
+      "id": "job_failure",
+      "description": "Batch Job command exits non-zero and exhausts its backoff limit.",
+      "expectedPrimarySignal": "Job Failed=True; Failed Pod"
+    }
+  ],
+  "cases": [
+    {
+      "id": "web-readiness-404",
+      "application": "web",
+      "faultFamily": "readiness_probe_404",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"deployment": "0/1 ready during fault", "pod": "Running but NotReady", "event": "Unhealthy 404"}
+    },
+    {
+      "id": "web-unschedulable",
+      "application": "web",
+      "faultFamily": "unschedulable_selector",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"deployment": "0/1 ready during fault", "pod": "Pending Unschedulable", "event": "FailedScheduling"}
+    },
+    {
+      "id": "web-image-pull",
+      "application": "web",
+      "faultFamily": "image_pull_failure",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"deployment": "0/1 ready during fault", "pod": "ImagePullBackOff", "event": "Failed to pull image"}
+    },
+    {
+      "id": "web-crash-loop",
+      "application": "web",
+      "faultFamily": "crash_loop",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"deployment": "0/1 ready during fault", "pod": "CrashLoopBackOff", "event": "Back-off restarting failed container"}
+    },
+    {
+      "id": "web-missing-configmap",
+      "application": "web",
+      "faultFamily": "missing_configmap",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"deployment": "0/1 ready during fault", "pod": "CreateContainerConfigError", "event": "configmap not found"}
+    },
+    {
+      "id": "web-service-selector",
+      "application": "web",
+      "faultFamily": "service_selector_mismatch",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"deployment": "1/1 ready during fault", "endpoints": "zero ready endpoints", "event": "no matching endpoints"}
+    },
+    {
+      "id": "worker-readiness-404",
+      "application": "worker",
+      "faultFamily": "readiness_probe_404",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"deployment": "0/1 ready during fault", "pod": "Running but NotReady", "event": "Unhealthy 404"}
+    },
+    {
+      "id": "worker-unschedulable",
+      "application": "worker",
+      "faultFamily": "unschedulable_selector",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"deployment": "0/1 ready during fault", "pod": "Pending Unschedulable", "event": "FailedScheduling"}
+    },
+    {
+      "id": "worker-image-pull",
+      "application": "worker",
+      "faultFamily": "image_pull_failure",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"deployment": "0/1 ready during fault", "pod": "ImagePullBackOff", "event": "Failed to pull image"}
+    },
+    {
+      "id": "worker-crash-loop",
+      "application": "worker",
+      "faultFamily": "crash_loop",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"deployment": "0/1 ready during fault", "pod": "CrashLoopBackOff", "event": "Back-off restarting failed container"}
+    },
+    {
+      "id": "worker-missing-configmap",
+      "application": "worker",
+      "faultFamily": "missing_configmap",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"deployment": "0/1 ready during fault", "pod": "CreateContainerConfigError", "event": "configmap not found"}
+    },
+    {
+      "id": "worker-missing-secret",
+      "application": "worker",
+      "faultFamily": "missing_secret",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"deployment": "0/1 ready during fault", "pod": "CreateContainerConfigError", "event": "secret not found"}
+    },
+    {
+      "id": "batch-job-failure",
+      "application": "batch",
+      "faultFamily": "job_failure",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"job": "Failed=True", "pod": "Failed", "event": "BackoffLimitExceeded"}
+    },
+    {
+      "id": "batch-unschedulable",
+      "application": "batch",
+      "faultFamily": "unschedulable_selector",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"job": "no successful completion", "pod": "Pending Unschedulable", "event": "FailedScheduling"}
+    },
+    {
+      "id": "batch-image-pull",
+      "application": "batch",
+      "faultFamily": "image_pull_failure",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"job": "no successful completion", "pod": "ImagePullBackOff", "event": "Failed to pull image"}
+    },
+    {
+      "id": "batch-crash-loop",
+      "application": "batch",
+      "faultFamily": "crash_loop",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"job": "no successful completion", "pod": "CrashLoopBackOff", "event": "Back-off restarting failed container"}
+    },
+    {
+      "id": "batch-missing-configmap",
+      "application": "batch",
+      "faultFamily": "missing_configmap",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"job": "no successful completion", "pod": "CreateContainerConfigError", "event": "configmap not found"}
+    },
+    {
+      "id": "batch-pvc-unbound",
+      "application": "batch",
+      "faultFamily": "pvc_unbound",
+      "phases": ["baseline", "fault", "recovery"],
+      "expected": {"job": "no successful completion", "pod": "Pending", "event": "unbound PersistentVolumeClaim"}
+    }
+  ]
+}
