@@ -1,6 +1,6 @@
-// Package study runs local matched controls through the production investigator.
+// Package livecompare runs local matched controls through the production investigator.
 // Case labels are evaluator metadata and are never passed into model context.
-package study
+package livecompare
 
 import (
 	"context"
@@ -19,7 +19,7 @@ import (
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 )
 
-const Schema = "cluster-brain/live-study/v1"
+const Schema = "cluster-brain/live-comparison/v1"
 
 type Case struct {
 	ID                  string       `json:"id"`

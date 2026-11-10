@@ -33,7 +33,7 @@ local engines reject them. Structured answers still use a JSON instruction and
 the platform's schema/reference validation. Local servers may be much slower
 than hosted models; set a longer provider deadline with
 `CB_AI_DEADLINE_SECONDS` (30–3600) for the API, `-deadline-seconds` for
-`live-study`, or `-deadline-seconds` for snapshot diagnosis. The deadline is
+`live-compare`, or `-deadline-seconds` for snapshot diagnosis. The deadline is
 recorded in live comparison manifests.
 
 Local endpoints are trusted infrastructure: the operator controls where the

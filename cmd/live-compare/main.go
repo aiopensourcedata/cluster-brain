@@ -1,4 +1,4 @@
-// live-study is an opt-in local comparison runner. It has read-only Kubernetes
+// live-compare is an opt-in local comparison runner. It has read-only Kubernetes
 // collection, uses the production investigation service and never injects faults.
 package main
 
@@ -21,7 +21,7 @@ import (
 	"github.com/aiopensourcedata/cluster-brain/internal/cluster"
 	"github.com/aiopensourcedata/cluster-brain/internal/jsoncheck"
 	"github.com/aiopensourcedata/cluster-brain/internal/policy"
-	"github.com/aiopensourcedata/cluster-brain/internal/study"
+	"github.com/aiopensourcedata/cluster-brain/internal/livecompare"
 	"github.com/aiopensourcedata/cluster-brain/internal/tools"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/tools/clientcmd"
@@ -63,7 +63,7 @@ func write(path string, value any) error {
 	return f.Sync()
 }
 func run(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("live-study", flag.ContinueOnError)
+	flags := flag.NewFlagSet("live-compare", flag.ContinueOnError)
 	kube := flags.String("kubeconfig", "", "explicit read-only Kubernetes credential file")
 	source := flags.String("case", "", "private case JSON; labels are withheld from models")
 	out := flags.String("out", "", "new private output directory")
@@ -86,7 +86,7 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	var c study.Case
+	var c livecompare.Case
 	decoder := json.NewDecoder(strings.NewReader(string(raw)))
 	decoder.DisallowUnknownFields()
 	if jsoncheck.Unique(raw, 16) != nil || decoder.Decode(&c) != nil {
@@ -144,7 +144,7 @@ func run(ctx context.Context, args []string) error {
 	if err := os.Mkdir(*out, 0700); err != nil {
 		return errors.New("output directory must be new and writable")
 	}
-	manifest := map[string]interface{}{"schemaVersion": study.Schema, "case": c, "seed": *seed, "order": study.OrderForCase(*seed, c.ID), "settings": settings, "deadlineSeconds": *deadlineSeconds, "revision": revision, "modified": modified, "binarySha256": fmt.Sprintf("%x", sha256.Sum256(image)), "createdAt": time.Now().UTC(), "caseSha256": fmt.Sprintf("%x", sha256.Sum256(raw)), "notice": "Case labels are local evaluator metadata, not independently verified truth. Fixed and deterministic conditions use the same fixed tool list; live condition selects tools through the model. All conditions retain platform authorization and scope limits. No fault injection or cluster mutation occurs."}
+	manifest := map[string]interface{}{"schemaVersion": livecompare.Schema, "case": c, "seed": *seed, "order": livecompare.OrderForCase(*seed, c.ID), "settings": settings, "deadlineSeconds": *deadlineSeconds, "revision": revision, "modified": modified, "binarySha256": fmt.Sprintf("%x", sha256.Sum256(image)), "createdAt": time.Now().UTC(), "caseSha256": fmt.Sprintf("%x", sha256.Sum256(raw)), "notice": "Case labels are local evaluator metadata, not independently verified truth. Fixed and deterministic conditions use the same fixed tool list; live condition selects tools through the model. All conditions retain platform authorization and scope limits. No fault injection or cluster mutation occurs."}
 	if err := write(*out+"/manifest.json", manifest); err != nil {
 		return err
 	}
@@ -176,7 +176,7 @@ func run(ctx context.Context, args []string) error {
 		case <-ticker.C:
 		}
 	}
-	return (study.Runner{Service: service, Registry: registry}).Run(ctx, c, *seed, func(result study.Result) error {
+	return (livecompare.Runner{Service: service, Registry: registry}).Run(ctx, c, *seed, func(result livecompare.Result) error {
 		if err := write(fmt.Sprintf("%s/%02d-%s.json", *out, result.Position, result.Condition), result); err != nil {
 			return err
 		}

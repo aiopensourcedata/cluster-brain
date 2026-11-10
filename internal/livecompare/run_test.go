@@ -1,4 +1,4 @@
-package study
+package livecompare
 
 import (
 	"context"
