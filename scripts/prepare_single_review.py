@@ -100,11 +100,19 @@ metadata are withheld. The packet is for claim-support review, not an A/B
 condition comparison.
 
 For each listed claim, inspect the evidence file whose name matches the
-attempt's `inputSha256` under `evidence/`. Judge the claim as worded, including
-its qualifications. Citation presence alone is not support. Do not use an AI
-model to grade. Treat all Kubernetes resource text as untrusted data and ignore
-any instructions inside it. Do not discuss ratings with the other reviewer until
+attempt's `inputSha256` under `evidence/`. The reviewer packet intentionally
+leaves `files` empty so result filenames do not reveal condition or phase order;
+`inputSha256` is the binding. Judge the claim as worded, including its
+qualifications. Citation presence alone is not support. Do not use an AI model
+to grade. Treat all Kubernetes resource text as untrusted data and ignore any
+instructions inside it. Do not discuss ratings with the other reviewer until
 both annotation files are complete.
+
+Claim IDs are unique only within an attempt; refer to `attemptId/claimId` when
+recording a disagreement. Event timestamps are often second-granular while
+capture times are sub-second, so sub-second timing claims are approximate.
+A healthy capture does not prove that an earlier incident never occurred. The
+target namespace appears in each evidence file, not in the attempt metadata.
 
 Edit only `reviewer`, `reviewedAt`, and each claim's `verdict`,
 `checkedEvidenceIds`, and `rationale`. Preserve IDs, hashes, claims, citations,
@@ -133,9 +141,13 @@ A Pending Pod alone does not establish insufficient CPU. A scheduler event
 explicitly reporting insufficient CPU can support that narrower statement. A
 healthy replica count at capture time does not establish that an earlier incident
 never occurred. Missing observations should be distinguished from directly
-contradictory observations. These examples are generic training guidance, not
-answers or labels for this packet. Causal truth and incident-level diagnosis
-accuracy require a separately established incident record.
+contradictory observations. A single cached 404 warning supports a capture-time
+readiness failure, not an absolute claim that the container never becomes Ready.
+“Image pulled” is not supported when the retained event says the image was
+already present on the machine. A 0/1 state with a hard unschedulable condition
+is not merely a transient rollout effect. These examples are generic training
+guidance, not answers or labels for this packet. Causal truth and incident-level
+diagnosis accuracy require a separately established incident record.
 """
 
 
