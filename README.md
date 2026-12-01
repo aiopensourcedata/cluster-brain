@@ -13,6 +13,32 @@ Light and dark themes follow your initial system preference and can be changed f
 
 Kubernetes access is read-only. AI, logs and notifications are disabled by default. The dashboard needs neither a model provider nor a database.
 
+## How it works
+
+The server, not the model, owns Kubernetes access. The model may only suggest registered tool names; Cluster Brain fixes the target, scope, authorization, call budget, and evidence byte budget.
+
+```mermaid
+flowchart LR
+    operator[Operator] --> ui[Cluster Brain web UI]
+    ui --> api[Go API]
+    api --> auth{Authenticated operator?}
+    auth -->|No| deny[Reject request]
+    auth -->|Yes| scope[Server builds bounded evidence scope]
+    scope --> consent{Operator approves related resources?}
+    consent -->|No| stop[No investigation]
+    consent -->|Yes| plan[Server plans bounded read-only tool calls]
+    plan --> tools[UID-pinned read-only tool registry]
+    tools --> k8s[Kubernetes API]
+    k8s --> evidence[Evidence with provenance, limits, and omissions]
+    evidence --> provider[Optional AI provider]
+    provider --> answer[Structured diagnosis]
+    answer --> validate{Evidence references valid?}
+    validate -->|No| reject[Reject answer]
+    validate -->|Yes| display[Show cited answer in UI]
+    evidence --> capture[CLI capture]
+    capture --> offline[Offline report and blinded claim review]
+```
+
 ## Install
 
 Requires Git, Make, Docker, Helm, kubectl, OpenSSL, and a Kubernetes cluster. Tested with Kubernetes 1.34. Build the image locally; no registry image is published yet.
